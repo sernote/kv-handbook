@@ -8,7 +8,7 @@
       "default_severity": "high",
       "summary": "Нестабильный префикс.",
       "search": "datetime, uuid, request_id, trace_id, user, tenant, cwd.",
-      "fix": "Перенести волатильные поля в конец промпта.",
+      "fix": "Перенести изменчивые поля в конец промпта.",
       "avoid": "Маскировать дрейф префикса с помощью cache keys.",
       "validation": "Хэш префикса стабилен между запросами."
     },
@@ -149,7 +149,7 @@
       "summary": "Смешение совместимости cross-process хэшей с изоляцией кэша.",
       "search": "prefix_caching_hash_algo, PYTHONHASHSEED, seed mismatch, разные версии vLLM, общий FS/OBJ/P2P уровень KV, отсутствие cache_salt.",
       "fix": "Внутри авторизованной группы шаринга согласовать алгоритм, эффективный seed и сериализацию, сохранив отдельную границу cache_salt.",
-      "avoid": "Логировать сырой seed, использовать PYTHONHASHSEED вместо изоляции тенантов или заменять им cache_salt.",
+      "avoid": "Логировать сырой seed, хранить или передавать общий xxhash seed вне защищённой конфигурации секретов, использовать предсказуемый некриптографический seed, применять PYTHONHASHSEED вместо изоляции тенантов или заменять им cache_salt.",
       "validation": "Для P2P проверить handshake и отказ при несовпадении; для FS/OBJ подтвердить реальное cross-process чтение без раскрытия seed."
     },
     {
@@ -158,8 +158,8 @@
       "default_severity": "medium",
       "summary": "Смена уровня effort или reasoning между запросами одного кэшируемого диалога.",
       "search": "reasoning.effort, reasoning_effort, output_config.effort, thinking budget_tokens, configuration_update, role system output_config.",
-      "fix": "Держать request-level effort/thinking постоянным; в стандартном single-agent GPT-6 добавлять configuration_update; в поддерживаемых моделях Claude использовать per-message output_config.effort с нужным beta-заголовком.",
-      "avoid": "Переключать верхнеуровневый effort на каждом шаге или считать смену effort бесплатной без подтверждения в cache-read телеметрии.",
+      "fix": "Держать request-level effort/thinking постоянным; в стандартном single-agent gpt-6/gpt-6-astra/gpt-6-sol/gpt-6-luna/gpt-6.1-sol добавлять элемент configuration_update; в claude-fable-5-2/claude-mythos-5-2/Fable 5.1/Mythos 5.1/Opus 5/claude-opus-5-5/claude-sonnet-5-5/claude-haiku-5-5 добавлять сообщение role: system только с effort и beta-заголовком mid-conversation-output-config; на claude-sonnet-5-5/claude-haiku-5-5 менять effort только при adaptive thinking.",
+      "avoid": "Переключать верхнеуровневый effort на каждом шаге, применять configuration_update в pro mode или на неподдерживаемых моделях, отправлять per-message output_config моделям без его поддержки, менять per-message effort в режимах between_tools (claude-sonnet-5-5) или disabled thinking (claude-haiku-5-5), либо считать смену effort бесплатной без подтверждения в cache-read телеметрии.",
       "validation": "Поля чтения кэша сохраняются на следующем шаге после изменения; usage разбит по уровню effort."
     }
   ]

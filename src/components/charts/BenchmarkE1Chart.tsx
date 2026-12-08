@@ -13,6 +13,7 @@ const PREFIX_LABELS = ['1K', '2K', '4K', '8K', '16K'];
 
 export default function BenchmarkE1Chart({ locale }: Props) {
   const isRu = locale === 'ru';
+  const numLocale = isRu ? 'ru-RU' : 'en-US';
   const [tab, setTab] = useState<TabMode>('sweep');
   const [scale, setScale] = useState<ScaleMode>('log');
   const [showBs32, setShowBs32] = useState(true);
@@ -22,6 +23,9 @@ export default function BenchmarkE1Chart({ locale }: Props) {
   const bs32 = e1Data.block_sweep.filter((r) => r.block_size === 32);
   const activeRow16 = bs16[selectedIdx] ?? bs16[bs16.length - 1];
   const activeRow32 = bs32[selectedIdx] ?? bs32[bs32.length - 1];
+
+  const tail16 = e1Data.unaligned_tail_probe.find((r) => r.block_size === 16 && r.prefix_tokens === 4127);
+  const tail32 = e1Data.unaligned_tail_probe.find((r) => r.block_size === 32 && r.prefix_tokens === 4127);
 
   // SVG plot geometry for Tab 1
   const W = 720;
@@ -33,16 +37,27 @@ export default function BenchmarkE1Chart({ locale }: Props) {
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
-  const xPos = (i: number) => padL + (i / (bs16.length - 1)) * plotW;
+  const minTokens = bs16[0].prefix_tokens;
+  const maxTokens = bs16[bs16.length - 1].prefix_tokens;
+
+  // Honest X axis: log2 in Log–Log mode, true linear in Linear mode (zero Lie Factor)
+  const xPos = (i: number) => {
+    if (scale === 'log') {
+      return padL + (i / (bs16.length - 1)) * plotW;
+    }
+    const tokens = bs16[i].prefix_tokens;
+    return padL + ((tokens - minTokens) / (maxTokens - minTokens)) * plotW;
+  };
 
   const yMinLog = Math.log10(40);
   const yMaxLog = Math.log10(8000);
+  const yMaxLin = 6500;
   const yPos = (ms: number) => {
     if (scale === 'log') {
       const norm = (Math.log10(Math.max(40, ms)) - yMinLog) / (yMaxLog - yMinLog);
       return padT + plotH * (1 - norm);
     }
-    const norm = Math.min(1, ms / 6200);
+    const norm = Math.min(1, ms / yMaxLin);
     return padT + plotH * (1 - norm);
   };
 
@@ -51,11 +66,15 @@ export default function BenchmarkE1Chart({ locale }: Props) {
   const toPolyline = (rows: typeof bs16, key: 'cold_ttft_ms' | 'warm_p50_ms') =>
     rows.map((r, i) => `${xPos(i).toFixed(1)},${yPos(r[key]).toFixed(1)}`).join(' ');
 
-  // SVG geometry for Tab 2 (1-Token Drift Bar Chart)
-  const driftMax = 1350;
+  const fmtMs = (val: number, digits = 1) =>
+    `${val.toLocaleString(numLocale, { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${isRu ? 'мс' : 'ms'}`;
+
+  // SVG geometry for Tab 2 (1-Token Drift Stacked Bar Chart)
+  const driftMax = 1400;
   const driftY = (ms: number) => padT + plotH * (1 - Math.min(1, ms / driftMax));
   const coldBase = e1Data.drift_probe_4k[0].cold_baseline_ms;
   const warmBase = e1Data.drift_probe_4k[0].warm_baseline_ms;
+  const vramGb = Math.round(e1Data.gpu_vram_mb / 1024);
 
   return (
     <figure className="wide-breakout my-10">
@@ -64,7 +83,7 @@ export default function BenchmarkE1Chart({ locale }: Props) {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
           <div>
             <div className="font-mono text-[10px] font-bold tracking-widest uppercase text-[var(--color-evict)]">
-              {isRu ? 'Эксперимент E1 · Figure 2.2' : 'Experiment E1 · Figure 2.2'}
+              {isRu ? 'Эксперимент E1 · Рисунок 2.2' : 'Experiment E1 · Figure 2.2'}
             </div>
             <div className="mt-0.5 font-editorial text-lg font-bold text-[var(--text-primary)]">
               {tab === 'sweep'
@@ -110,11 +129,11 @@ export default function BenchmarkE1Chart({ locale }: Props) {
               <div className="flex flex-wrap items-center gap-4">
                 <span className="inline-flex items-center gap-1.5 text-[var(--text-primary)]">
                   <span className="h-2.5 w-2.5 rounded-full bg-[var(--color-write)]"></span>
-                  Cold Prefill (bs=16)
+                  {isRu ? 'Холодный prefill (bs=16)' : 'Cold Prefill (bs=16)'}
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-[var(--text-primary)]">
                   <span className="h-2.5 w-2.5 rounded-full bg-[var(--color-hit)]"></span>
-                  Warm APC p50 (bs=16)
+                  {isRu ? 'Тёплый APC p50 (bs=16)' : 'Warm APC p50 (bs=16)'}
                 </span>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 text-[var(--text-secondary)]">
                   <input
@@ -123,7 +142,7 @@ export default function BenchmarkE1Chart({ locale }: Props) {
                     onChange={(e) => setShowBs32(e.target.checked)}
                     className="accent-[var(--color-evict)]"
                   />
-                  bs=32 overlay
+                  {isRu ? 'Наложение bs=32' : 'bs=32 overlay'}
                 </label>
               </div>
 
@@ -135,7 +154,7 @@ export default function BenchmarkE1Chart({ locale }: Props) {
                     scale === 'log' ? 'bg-[var(--text-primary)] text-[var(--bg-page)]' : 'text-[var(--text-secondary)]'
                   }`}
                 >
-                  Log Y
+                  {isRu ? 'Лог–Лог' : 'Log–Log'}
                 </button>
                 <button
                   type="button"
@@ -144,13 +163,13 @@ export default function BenchmarkE1Chart({ locale }: Props) {
                     scale === 'linear' ? 'bg-[var(--text-primary)] text-[var(--bg-page)]' : 'text-[var(--text-secondary)]'
                   }`}
                 >
-                  Linear Y
+                  {isRu ? 'Линейная' : 'Linear'}
                 </button>
               </div>
             </div>
 
             {/* Scientific SVG Coordinate Plot */}
-            <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="Cold vs Warm TTFT plot">
+            <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={isRu ? 'График TTFT холодный против тёплого' : 'Cold vs Warm TTFT plot'}>
               {/* Y Gridlines & Labels */}
               {yTicks.map((tick) => {
                 const y = yPos(tick);
@@ -173,7 +192,9 @@ export default function BenchmarkE1Chart({ locale }: Props) {
                       fontSize="10"
                       fontFamily="JetBrains Mono, monospace"
                     >
-                      {tick >= 1000 ? `${(tick / 1000).toFixed(tick % 1000 === 0 ? 0 : 1)}s` : `${tick}ms`}
+                      {tick >= 1000
+                        ? `${(tick / 1000).toLocaleString(numLocale, { maximumFractionDigits: 1 })}${isRu ? 'с' : 's'}`
+                        : `${tick}${isRu ? 'мс' : 'ms'}`}
                     </text>
                   </g>
                 );
@@ -272,17 +293,29 @@ export default function BenchmarkE1Chart({ locale }: Props) {
                 fontWeight="700"
                 fontFamily="JetBrains Mono, monospace"
               >
-                {bs16[4].speedup}×
+                {bs16[4].speedup.toLocaleString(numLocale, { maximumFractionDigits: 1 })}×
               </text>
 
-              {/* Interactive Data Points */}
+              {/* Accessible Interactive Data Points */}
               {bs16.map((row, i) => (
                 <g
                   key={row.prefix_tokens}
-                  className="cursor-pointer"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${PREFIX_LABELS[i]}: cold ${row.cold_ttft_ms}ms, warm ${row.warm_p50_ms}ms`}
+                  className="cursor-pointer focus:outline-none"
                   onMouseEnter={() => setSelectedIdx(i)}
+                  onFocus={() => setSelectedIdx(i)}
                   onClick={() => setSelectedIdx(i)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedIdx(i);
+                    }
+                  }}
                 >
+                  <circle cx={xPos(i)} cy={yPos(row.cold_ttft_ms)} r={18} fill="transparent" />
+                  <circle cx={xPos(i)} cy={yPos(row.warm_p50_ms)} r={18} fill="transparent" />
                   <circle
                     cx={xPos(i)}
                     cy={yPos(row.cold_ttft_ms)}
@@ -306,28 +339,58 @@ export default function BenchmarkE1Chart({ locale }: Props) {
             {/* Tabular Point Inspection Readout */}
             <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3 font-mono text-xs tabular-nums">
               <span className="font-bold text-[var(--text-primary)]">
-                {activeRow16.prefix_tokens.toLocaleString('en-US')} tokens
+                {activeRow16.prefix_tokens.toLocaleString(numLocale)} {isRu ? 'токенов' : 'tokens'}
               </span>
               <span>
-                <span className="text-[var(--text-muted)]">Cold (bs=16): </span>
-                <span className="font-bold text-[var(--color-write)]">{activeRow16.cold_ttft_ms.toFixed(1)} ms</span>
+                <span className="text-[var(--text-muted)]">{isRu ? 'Холодный (bs=16): ' : 'Cold (bs=16): '}</span>
+                <span className="font-bold text-[var(--color-write)]">{fmtMs(activeRow16.cold_ttft_ms)}</span>
               </span>
               <span>
-                <span className="text-[var(--text-muted)]">Warm p50: </span>
-                <span className="font-bold text-[var(--color-hit)]">{activeRow16.warm_p50_ms.toFixed(1)} ms</span>
+                <span className="text-[var(--text-muted)]">{isRu ? 'Тёплый p50 / p95: ' : 'Warm p50 / p95: '}</span>
+                <span className="font-bold text-[var(--color-hit)]">
+                  {fmtMs(activeRow16.warm_p50_ms)} / {fmtMs(activeRow16.warm_p95_ms)}
+                </span>
               </span>
               <span>
-                <span className="text-[var(--text-muted)]">Speedup: </span>
-                <span className="font-bold text-[var(--color-hit)]">{activeRow16.speedup}×</span>
+                <span className="text-[var(--text-muted)]">{isRu ? 'Ускорение: ' : 'Speedup: '}</span>
+                <span className="font-bold text-[var(--color-hit)]">
+                  {activeRow16.speedup.toLocaleString(numLocale, { maximumFractionDigits: 1 })}×
+                </span>
                 {showBs32 && (
-                  <span className="ml-1.5 text-[var(--text-muted)]">(bs=32: {activeRow32.speedup}×)</span>
+                  <span className="ml-1.5 text-[var(--text-muted)]">
+                    (bs=32: {activeRow32.speedup.toLocaleString(numLocale, { maximumFractionDigits: 1 })}×)
+                  </span>
                 )}
               </span>
             </div>
+
+            {tail16 && tail32 && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--bg-subtle)]/70 px-3 py-1.5 font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+                <span>
+                  {isRu ? 'Невыровненный хвост (4 127 ток): ' : 'Unaligned tail probe (4,127 tok): '}
+                  <strong>bs=16</strong> → {tail16.expected_tail_loss_tokens} {isRu ? 'ток потерь' : 'tok lost'} ({fmtMs(tail16.warm_p50_ms)}) ·{' '}
+                  <strong>bs=32</strong> → {tail32.expected_tail_loss_tokens} {isRu ? 'ток потерь' : 'tok lost'} ({fmtMs(tail32.warm_p50_ms)})
+                </span>
+                <span className="text-[10px] text-[var(--text-muted)]">
+                  CUDA Graphs · N={e1Data.cold_runs} cold / N={e1Data.warm_runs} warm · suffix={e1Data.suffix_tokens}
+                </span>
+              </div>
+            )}
           </div>
         ) : (
           <div className="mt-3.5">
-            <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="1-token drift bar chart">
+            <div className="mb-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-[var(--text-secondary)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-xs bg-[var(--color-hit)]"></span>
+                {isRu ? 'Тёплая база (суффикс 32 ток)' : 'Warm baseline (32-tok suffix)'}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-xs bg-[var(--color-drift)]"></span>
+                {isRu ? 'Штраф пересчёта от дрейфа' : 'Drift recompute penalty'}
+              </span>
+            </div>
+
+            <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={isRu ? 'Столбчатая диаграмма дрейфа 1 токена' : '1-token drift bar chart'}>
               {/* Cold & Warm Reference Lines */}
               <line
                 x1={padL}
@@ -347,7 +410,8 @@ export default function BenchmarkE1Chart({ locale }: Props) {
                 fontFamily="JetBrains Mono, monospace"
                 fontWeight="600"
               >
-                Cold baseline: {coldBase.toFixed(1)} ms
+                {isRu ? 'Холодная база: ' : 'Cold baseline: '}
+                {fmtMs(coldBase)}
               </text>
 
               <line
@@ -368,39 +432,39 @@ export default function BenchmarkE1Chart({ locale }: Props) {
                 fontFamily="JetBrains Mono, monospace"
                 fontWeight="600"
               >
-                Warm baseline: {warmBase.toFixed(1)} ms
+                {isRu ? 'Тёплая база: ' : 'Warm baseline: '}
+                {fmtMs(warmBase)}
               </text>
 
               {/* Baseline X-axis */}
               <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} stroke="var(--border-subtle)" strokeWidth="1.2" />
 
-              {/* Vertical Bars */}
+              {/* Stacked Vertical Bars: Warm Base (Hit) + Drift Penalty (Coral) */}
               {e1Data.drift_probe_4k.map((pt, i) => {
                 const slotW = plotW / e1Data.drift_probe_4k.length;
                 const barW = Math.min(72, slotW * 0.52);
                 const x = padL + i * slotW + (slotW - barW) / 2;
-                const y = driftY(pt.ttft_ms);
-                const barH = Math.max(4, H - padB - y);
-                const fill =
-                  pt.offset_pct <= 25
-                    ? 'var(--color-drift)'
-                    : pt.offset_pct <= 75
-                      ? 'var(--color-write)'
-                      : 'var(--color-hit)';
+                const yTotal = driftY(pt.ttft_ms);
+                const yWarm = driftY(Math.min(pt.ttft_ms, warmBase));
+                const baseH = Math.max(2, H - padB - yWarm);
+                const penaltyH = Math.max(0, yWarm - yTotal);
 
                 return (
                   <g key={pt.offset_pct}>
-                    <rect x={x} y={y} width={barW} height={barH} rx="4" fill={fill} opacity="0.88" />
+                    <rect x={x} y={yWarm} width={barW} height={baseH} fill="var(--color-hit)" opacity="0.85" />
+                    {penaltyH > 0 && (
+                      <rect x={x} y={yTotal} width={barW} height={penaltyH} rx="3" fill="var(--color-drift)" opacity="0.88" />
+                    )}
                     <text
                       x={x + barW / 2}
-                      y={y - 7}
+                      y={yTotal - 7}
                       textAnchor="middle"
                       fill="var(--text-primary)"
                       fontSize="10.5"
                       fontWeight="700"
                       fontFamily="JetBrains Mono, monospace"
                     >
-                      {pt.ttft_ms.toFixed(0)} ms
+                      {fmtMs(pt.ttft_ms, 0)}
                     </text>
                     <text
                       x={x + barW / 2}
@@ -421,7 +485,8 @@ export default function BenchmarkE1Chart({ locale }: Props) {
                       fontSize="9"
                       fontFamily="JetBrains Mono, monospace"
                     >
-                      tok {pt.mutated_token_idx}
+                      {isRu ? 'ток ' : 'tok '}
+                      {pt.mutated_token_idx}
                     </text>
                   </g>
                 );
@@ -433,8 +498,8 @@ export default function BenchmarkE1Chart({ locale }: Props) {
 
       <figcaption className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[var(--text-muted)]">
         <span>
-          {isRu ? 'Рисунок 2.2' : 'Figure 2.2'} — {e1Data.gpu_name} ({Math.round(e1Data.gpu_vram_mb / 1024)} GB) · vLLM{' '}
-          {e1Data.vllm_version} · {e1Data.model}
+          {isRu ? 'Рисунок 2.2' : 'Figure 2.2'} — {e1Data.gpu_name} ({vramGb} {isRu ? 'ГБ' : 'GB'}) · vLLM{' '}
+          {e1Data.vllm_version} · {e1Data.model} · CUDA Graphs
         </span>
         <span>{e1Data.timestamp_utc.slice(0, 10)} · notebooks/e1_vllm_apc_block_sweep.py</span>
       </figcaption>

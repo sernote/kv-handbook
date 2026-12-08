@@ -17,25 +17,25 @@ import Callout from '@/components/editorial/Callout.astro';
 
 <DecisionSummary
   locale="en"
-  cost="In a 20-turn coding agent, 90%+ of tokens are repeated input; breaking the prefix mid-loop multiplies trajectory cost by 5x–10x."
+  cost="In a 20-turn coding agent, 90%+ of tokens are repeated input; breaking the prefix mid-loop multiplies trajectory cost by 5×–10×."
   latency="Stable prefixes keep each agent step responsive even as conversation history grows past 100K tokens."
   risk="Naive rolling-window truncation, dynamic tool injection, or per-step reasoning effort toggles silently reset cache reuse to 0%."
   takeaway="Keep tools, schemas, and early anchors immutable; use allow-lists/deferred loading, native effort updates (AP-15), and checkpoint compaction."
 />
 
-<h2 id="prompt-anatomy">Prompt Anatomy & Segment Stability</h2>
+## Prompt Anatomy & Segment Stability
 
-Orders every request segment from static to volatile (tools → schemas → system → static docs → semi-static memory → append-only history → volatile turn metadata) and shows why «shorter prompt ≠ cheaper prompt».
+Orders every request segment from static to volatile (tools → schemas → system → static docs → semi-static memory → append-only history → volatile turn metadata) and shows why “shorter prompt ≠ cheaper prompt”.
 
-<h2 id="dynamic-tools-mcp">Dynamic Tools & MCP Drift (AP-4)</h2>
+## Dynamic Tools & MCP Drift (AP-4)
 
 Analyzes why mutating `activeTools` or MCP server catalogs mid-session destroys prefix hits, and compares stable full catalogs + verified `allowed_tools`, tool search, and deferred loading.
 
-<h2 id="effort-continuity-ap15">Mid-Conversation Reasoning & Effort Changes (AP-15)</h2>
+## Mid-Conversation Reasoning & Effort Changes (AP-15)
 
 Explains why toggling request-level `reasoning.effort` or thinking budgets rewrites the prefix, and documents native workarounds (`configuration_update` on GPT-6 standard single-agent routes; per-message `output_config.effort` on supported Claude models).
 
-<h2 id="compaction-oss-cases">Cache-Preserving Compaction & Real AI Harness Architectures</h2>
+## Cache-Preserving Compaction & Real AI Harness Architectures
 
 Contrasts rolling-window eviction against **warm-cache `/compact` summarization** (Anthropic / Claude Code), **logit/state-machine tool masking & filesystem pointers** (Manus), and anchor-preserving compaction. Includes side-by-side harness breakdowns of **Claude Code**, **OpenAI Codex CLI**, **Cline**, **Aider** (`--cache-prompts`), **OpenCode**, **HumanLayer**, and **Warp**.
 

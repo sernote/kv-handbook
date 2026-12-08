@@ -6,7 +6,7 @@
   "description": "The Prefix & KV Caching Handbook — bilingual (EN + RU) interactive engineering reference",
   "scripts": {
     "dev": "astro dev",
-    "build": "npm run check:i18n && astro build",
+    "build": "npm run sync:check && npm run check:i18n && npx tsc --noEmit && astro build",
     "preview": "astro preview",
     "sync:skill": "node scripts/sync-skill-data.mjs",
     "sync:check": "node scripts/sync-skill-data.mjs --check",
@@ -26,6 +26,7 @@
     "tailwindcss": "^4.1.0"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "typescript": "^5.8.0"

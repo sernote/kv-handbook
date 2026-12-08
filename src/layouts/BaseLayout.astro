@@ -18,6 +18,10 @@ const pageTitle = title === dict.site.title ? title : `${title} — ${dict.site.
 const pageDesc = description ?? dict.site.subtitle;
 const enAlt = chapterSlug ? chapterUrl('en', chapterSlug) : localeHome('en');
 const ruAlt = chapterSlug ? chapterUrl('ru', chapterSlug) : localeHome('ru');
+const siteBase = Astro.site ?? new URL('https://kv-prefix-cache-handbook.pages.dev');
+const enAltUrl = new URL(enAlt, siteBase).toString();
+const ruAltUrl = new URL(ruAlt, siteBase).toString();
+const canonicalUrl = locale === 'ru' ? ruAltUrl : enAltUrl;
 ---
 
 <!doctype html>
@@ -27,12 +31,14 @@ const ruAlt = chapterSlug ? chapterUrl('ru', chapterSlug) : localeHome('ru');
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{pageTitle}</title>
     <meta name="description" content={pageDesc} />
-    <link rel="alternate" hreflang="en" href={enAlt} />
-    <link rel="alternate" hreflang="ru" href={ruAlt} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="alternate" hreflang="en" href={enAltUrl} />
+    <link rel="alternate" hreflang="ru" href={ruAltUrl} />
+    <link rel="alternate" hreflang="x-default" href={enAltUrl} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400;1,8..60,600&display=swap"
       rel="stylesheet"
     />
     <script is:inline>

@@ -91,7 +91,9 @@ const syncedDate = manifest.synced_at.slice(0, 10);
         <div class="mt-6 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-[11px] text-[var(--text-secondary)]">
           <div class="font-semibold text-[var(--text-primary)]">{dict.site.syncedBadge}</div>
           <div class="mt-1 font-mono text-[10px] text-[var(--text-muted)]">
-            {manifest.rules_count} rules · {manifest.providers_count} providers · {syncedDate}
+            {locale === 'ru'
+              ? `${manifest.rules_count} правил · ${manifest.providers_count} провайдеров · ${syncedDate}`
+              : `${manifest.rules_count} rules · ${manifest.providers_count} providers · ${syncedDate}`}
           </div>
         </div>
       </div>

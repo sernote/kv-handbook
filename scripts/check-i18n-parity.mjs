@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -10,13 +11,25 @@ const CHAPTERS_EN = path.join(ROOT, 'src', 'content', 'chapters', 'en');
 const CHAPTERS_RU = path.join(ROOT, 'src', 'content', 'chapters', 'ru');
 const RULES_EN = path.join(ROOT, 'src', 'data', 'synced', 'rules.en.json');
 const RULES_RU = path.join(ROOT, 'src', 'data', 'synced', 'rules.ru.json');
+const PROVIDERS_JSON = path.join(ROOT, 'src', 'data', 'providers.json');
 const I18N_EN = path.join(ROOT, 'src', 'i18n', 'en.ts');
 const I18N_RU = path.join(ROOT, 'src', 'i18n', 'ru.ts');
 
 const errors = [];
 
+function normalizeNewlines(src) {
+  return src.replace(/\r\n/g, '\n');
+}
+
+function stripFrontmatterAndFences(content) {
+  const normalized = normalizeNewlines(content);
+  const body = normalized.replace(/^---\n[\s\S]*?\n---/, '');
+  return body.replace(/^```[\s\S]*?^```/gm, '');
+}
+
 function parseFrontmatter(content, filePath) {
-  const match = content.match(/^---\n([\s\S]*?)\n---/);
+  const normalized = normalizeNewlines(content);
+  const match = normalized.match(/^---\n([\s\S]*?)\n---/);
   if (!match) {
     errors.push(`Missing YAML frontmatter in ${filePath}`);
     return {};
@@ -41,10 +54,12 @@ function parseFrontmatter(content, filePath) {
       fm[key] = [];
       currentListKey = key;
     } else if (val.startsWith('[') && val.endsWith(']')) {
-      const inner = val.slice(1, -1).trim();
-      fm[key] = inner
-        ? inner.split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, ''))
-        : [];
+      try {
+        fm[key] = JSON.parse(val);
+      } catch {
+        const inner = val.slice(1, -1).trim();
+        fm[key] = inner ? inner.split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, '')) : [];
+      }
     } else {
       fm[key] = val.replace(/^['"]|['"]$/g, '');
     }
@@ -53,44 +68,48 @@ function parseFrontmatter(content, filePath) {
 }
 
 function extractMdxComponents(content) {
-  const body = content.replace(/^---\n[\s\S]*?\n---/, '');
+  const body = stripFrontmatterAndFences(content);
   const matches = [...body.matchAll(/<([A-Z][A-Za-z0-9]+)/g)].map((m) => m[1]);
   return [...new Set(matches)].sort();
 }
 
-function extractSectionAnchors(content) {
-  const body = content.replace(/^---\n[\s\S]*?\n---/, '');
-  const matches = [...body.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
-  return matches;
+function countH2Headings(content) {
+  const body = stripFrontmatterAndFences(content);
+  const matches = body.match(/^##\s+.+$/gm);
+  return matches ? matches.length : 0;
 }
 
 function extractTsKeys(filePath) {
   const src = fs.readFileSync(filePath, 'utf8');
+  const sf = ts.createSourceFile(filePath, src, ts.ScriptTarget.Latest, true);
   const keys = [];
-  const stack = [];
-  for (const rawLine of src.split('\n')) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('//') || line.startsWith('export ') || line.startsWith('import ')) {
-      continue;
-    }
-    const objOpen = line.match(/^([a-zA-Z0-9_]+):\s*\{$/);
-    if (objOpen) {
-      stack.push(objOpen[1]);
-      continue;
-    }
-    if (line === '},' || line === '}') {
-      stack.pop();
-      continue;
-    }
-    const leaf = line.match(/^([a-zA-Z0-9_]+):\s*(.+)$/);
-    if (leaf) {
-      const fullKey = [...stack, leaf[1]].join('.');
-      keys.push(fullKey);
-      if (leaf[2].trim() === "''" || leaf[2].trim() === '""') {
-        errors.push(`${path.basename(filePath)}: empty value for key "${fullKey}"`);
+
+  function visitObject(objLit, prefix) {
+    for (const prop of objLit.properties) {
+      if (!ts.isPropertyAssignment(prop)) continue;
+      const name = ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) ? prop.name.text : null;
+      if (!name) continue;
+      const fullKey = prefix ? `${prefix}.${name}` : name;
+      if (ts.isObjectLiteralExpression(prop.initializer)) {
+        visitObject(prop.initializer, fullKey);
+      } else {
+        keys.push(fullKey);
+        if (ts.isStringLiteral(prop.initializer) && prop.initializer.text.trim() === '') {
+          errors.push(`${path.basename(filePath)}: empty value for key "${fullKey}"`);
+        }
       }
     }
   }
+
+  function walk(node) {
+    if (ts.isVariableDeclaration(node) && node.initializer && ts.isObjectLiteralExpression(node.initializer)) {
+      visitObject(node.initializer, '');
+      return;
+    }
+    ts.forEachChild(node, walk);
+  }
+
+  walk(sf);
   return new Set(keys);
 }
 
@@ -117,23 +136,41 @@ for (const f of enFiles) {
   const enFm = parseFrontmatter(enSrc, `en/${f}`);
   const ruFm = parseFrontmatter(ruSrc, `ru/${f}`);
 
+  if (enFm.locale !== 'en') errors.push(`en/${f}: expected locale="en", got "${enFm.locale}"`);
+  if (ruFm.locale !== 'ru') errors.push(`ru/${f}: expected locale="ru", got "${ruFm.locale}"`);
+
   if (enFm.partNumber !== ruFm.partNumber) {
     errors.push(`${f}: partNumber mismatch (EN=${enFm.partNumber}, RU=${ruFm.partNumber})`);
   }
   if (enFm.chapterSlug !== ruFm.chapterSlug) {
     errors.push(`${f}: chapterSlug mismatch (EN=${enFm.chapterSlug}, RU=${ruFm.chapterSlug})`);
   }
-
-  const enSections = JSON.stringify(enFm.sectionIds ?? []);
-  const ruSections = JSON.stringify(ruFm.sectionIds ?? []);
-  if (enSections !== ruSections) {
-    errors.push(`${f}: sectionIds mismatch (EN=${enSections}, RU=${ruSections})`);
+  if (enFm.status !== ruFm.status) {
+    errors.push(`${f}: status mismatch (EN=${enFm.status}, RU=${ruFm.status})`);
+  }
+  if (JSON.stringify(enFm.readingPaths ?? []) !== JSON.stringify(ruFm.readingPaths ?? [])) {
+    errors.push(`${f}: readingPaths mismatch`);
+  }
+  if ((enFm.simulators?.length ?? 0) !== (ruFm.simulators?.length ?? 0)) {
+    errors.push(`${f}: simulators count mismatch`);
+  }
+  if ((enFm.experiments?.length ?? 0) !== (ruFm.experiments?.length ?? 0)) {
+    errors.push(`${f}: experiments count mismatch`);
   }
 
-  const enAnchors = JSON.stringify(extractSectionAnchors(enSrc));
-  const ruAnchors = JSON.stringify(extractSectionAnchors(ruSrc));
-  if (enAnchors !== ruAnchors) {
-    errors.push(`${f}: HTML section anchors mismatch (EN=${enAnchors}, RU=${ruAnchors})`);
+  const enSections = enFm.sectionIds ?? [];
+  const ruSections = ruFm.sectionIds ?? [];
+  if (JSON.stringify(enSections) !== JSON.stringify(ruSections)) {
+    errors.push(`${f}: sectionIds mismatch (EN=${JSON.stringify(enSections)}, RU=${JSON.stringify(ruSections)})`);
+  }
+
+  const enH2Count = countH2Headings(enSrc);
+  const ruH2Count = countH2Headings(ruSrc);
+  if (enH2Count !== enSections.length) {
+    errors.push(`en/${f}: has ${enH2Count} "##" headings but sectionIds has ${enSections.length} entries`);
+  }
+  if (ruH2Count !== ruSections.length) {
+    errors.push(`ru/${f}: has ${ruH2Count} "##" headings but sectionIds has ${ruSections.length} entries`);
   }
 
   const enComps = JSON.stringify(extractMdxComponents(enSrc));
@@ -143,7 +180,7 @@ for (const f of enFiles) {
   }
 }
 
-// 2. i18n dictionary key parity
+// 2. i18n dictionary key parity (via TypeScript AST)
 if (!fs.existsSync(I18N_EN) || !fs.existsSync(I18N_RU)) {
   errors.push('Missing src/i18n/en.ts or src/i18n/ru.ts');
 } else {
@@ -158,6 +195,7 @@ if (!fs.existsSync(I18N_EN) || !fs.existsSync(I18N_RU)) {
 }
 
 // 3. Synced rules EN/RU parity
+let rulesCount = 0;
 if (!fs.existsSync(RULES_EN) || !fs.existsSync(RULES_RU)) {
   errors.push('Missing rules.en.json or rules.ru.json');
 } else {
@@ -165,11 +203,22 @@ if (!fs.existsSync(RULES_EN) || !fs.existsSync(RULES_RU)) {
   const ruRules = JSON.parse(fs.readFileSync(RULES_RU, 'utf8')).rules ?? [];
   const enIds = new Set(enRules.map((r) => r.id));
   const ruIds = new Set(ruRules.map((r) => r.id));
+  rulesCount = enIds.size;
   for (const id of enIds) {
     if (!ruIds.has(id)) errors.push(`rules.ru.json missing "${id}"`);
   }
   for (const id of ruIds) {
     if (!enIds.has(id)) errors.push(`rules.en.json missing "${id}"`);
+  }
+}
+
+// 4. Providers EN/RU notes parity
+if (fs.existsSync(PROVIDERS_JSON)) {
+  const providers = JSON.parse(fs.readFileSync(PROVIDERS_JSON, 'utf8')).providers ?? [];
+  for (const p of providers) {
+    if (!p.notes_en?.trim() || !p.notes_ru?.trim()) {
+      errors.push(`providers.json "${p.id}": missing notes_en or notes_ru`);
+    }
   }
 }
 
@@ -180,5 +229,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `OK: i18n parity passed (${enFiles.length} EN/RU chapters, section anchors, MDX components, i18n keys, and 16/16 rules match).`,
+  `OK: i18n parity passed (${enFiles.length} EN/RU chapters, sectionIds === "##" headings, MDX components, TS i18n keys, providers, and ${rulesCount}/${rulesCount} rules match).`,
 );

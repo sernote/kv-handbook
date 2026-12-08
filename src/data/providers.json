@@ -10,8 +10,8 @@
       "last_reviewed": "2026-09-30",
       "source_sha256": "de60ddbe328911ed40371a298fb65ad03f1c5edc0d2481e4f3cf431505ead1b9",
       "official_doc_url": "https://developers.openai.com/api/docs/guides/prompt-caching",
-      "notes_en": "Strict 1,024-token minimum on GPT-5.6+; supports implicit & explicit breakpoints, paid writes (1.25x), optional prompt_cache_key for isolation/accounting, and configuration_update for AP-15.",
-      "notes_ru": "Строгий порог 1 024 токена на GPT-5.6+; автоматический (implicit) и явный (explicit) режимы, платная запись (1,25x), опциональный prompt_cache_key для изоляции/учёта и configuration_update против AP-15."
+      "notes_en": "Strict 1,024-token minimum on GPT-5.6+; supports implicit & explicit breakpoints, paid writes (1.25×), optional prompt_cache_key for isolation/accounting, and configuration_update for AP-15.",
+      "notes_ru": "Строгий порог 1 024 токена на GPT-5.6+; автоматический (implicit) и явный (explicit) режимы, платная запись (1,25×), опциональный prompt_cache_key для изоляции/учёта и configuration_update против AP-15."
     },
     {
       "id": "anthropic",
@@ -227,7 +227,7 @@
       "source_sha256": "bb7726282ac23f19fbce2332146ff46b7d89d52a2ca600bb0407ea0998f3d833",
       "official_doc_url": "https://ai-sdk.dev/docs/ai-sdk-core",
       "notes_en": "Client/agent SDK wrapper: inspect providerOptions, convertToModelMessages, and prepareStep activeTools for silent prefix or schema mutations.",
-      "notes_ru": "Клиентский SDK для агентов: проверять providerOptions, convertToModelMessages и prepareStep activeTools на скрытые мутации префикса и схем."
+      "notes_ru": "Клиентский SDK для агентов: проверять providerOptions, convertToModelMessages и prepareStep activeTools на скрытые изменения префикса и схем."
     },
     {
       "id": "mastra",

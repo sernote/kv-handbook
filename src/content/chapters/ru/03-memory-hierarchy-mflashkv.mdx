@@ -23,23 +23,23 @@ import Callout from '@/components/editorial/Callout.astro';
   takeaway="Сначала считайте Roofline «загрузить vs пересчитать», а затем разворачивайте внешний уровень хранения — и никогда не путайте hash seed с изоляцией тенантов."
 />
 
-<h2 id="recompute-vs-transfer">Roofline «Recompute vs Transfer»</h2>
+## Roofline «Recompute vs Transfer»
 
 Выводим точную точку пересечения пропускной способности и FLOP: когда чтение KV из CPU RAM (PCIe Gen5), локальных NVMe SSD, RDMA или S3 действительно обгоняет пересчёт prefill.
 
-<h2 id="mflashkv-case-study">Кейс-стади: MiniMax MFlashKV (связка модели и NVMe)</h2>
+## Кейс-стади: MiniMax MFlashKV (связка модели и NVMe)
 
 Разбираем, как **MFlashKV** закрывает разрыв между HBM и SSD для контекстов на миллионы токенов:
-- **Выравнивание под 4 KiB страницы NVMe:** 8-битный KV укладывает 16 токенов ровно в одну страницу SSD 4 KiB.
+- **Выравнивание под 4 KiB страницы NVMe:** 8-битный KV укладывает 16 токенов ровно в одну страницу SSD 4 KiB **на одну KV-голову одного слоя** (`16 × 2 × 128 × 1 Б = 4 096 Б`).
 - **Многоуровневое хранение:** HBM держит индекс, начальные sink-блоки, недавнее окно и горячие блоки; NVMe хранит холодную историю.
 - **Предиктивный lookahead на 2 слоя вперёд:** в связке с разреженным вниманием (MSA2) подгружает нужные блоки до остановки GPU.
 - **GPU-driven async NVMe I/O:** обходит CPU и накладные расходы Linux VFS.
 
-<h2 id="external-kv-ecosystems">vLLM OffloadingConnector, Mooncake, LMCache, HiCache и CXL</h2>
+## vLLM OffloadingConnector, Mooncake, LMCache, HiCache и CXL
 
 Сравниваем ключевые открытые экосистемы внешнего KV: **vLLM `OffloadingConnector` / `TieringOffloadingSpec`** (асинхронный DMA-перенос `cudaMemcpyAsync`), **Mooncake (`kvcache.ai`)** (`Mooncake Store` DRAM+NVMe, `Mooncake Transfer Engine` GPUDirect RDMA, `MooncakeStoreConnector`), **LMCache** (подключаемый SERDE), **SGLang HiCache** и CXL-память.
 
-<h2 id="cross-process-hashing">Cross-process и cross-tier хэширование (AP-14)</h2>
+## Cross-process и cross-tier хэширование (AP-14)
 
 Разбираем все параметры, которые обязаны совпадать между процессами и уровнями хранения (`prefix_caching_hash_algo`, seed, версия рантайма, геометрия блоков), при сохранении отдельной границы `cache_salt` для изоляции.
 

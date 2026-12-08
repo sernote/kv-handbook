@@ -7,7 +7,7 @@ interface Props {
 
 type EngineMode = 'vllm' | 'sglang';
 type BlockSize = 8 | 16 | 32;
-type PresetId = 'clean' | 'ap1' | 'ap2' | 'ap3' | 'salt';
+type PresetId = 'clean' | 'ap1' | 'ap2' | 'ap3' | 'salt' | 'custom';
 
 const BASE_TOKENS: { text: string; segment: 'system' | 'tools' | 'context' | 'user' }[] = [
   { text: '<|sys|>', segment: 'system' },
@@ -106,7 +106,7 @@ export default function KvBlockHashSimulator({ locale }: Props) {
       setMutatedTokenIdx(21);
     } else if (id === 'ap3') {
       setTenantB(false);
-      setMutatedTokenIdx(44);
+      setMutatedTokenIdx(29);
     } else if (id === 'salt') {
       setTenantB(true);
       setMutatedTokenIdx(58);
@@ -174,7 +174,7 @@ export default function KvBlockHashSimulator({ locale }: Props) {
           broken = true;
           isFirstBreak = true;
         }
-        status = start >= 56 && !tenantB && (mutatedTokenIdx === null || mutatedTokenIdx >= 56) ? 'write' : 'drift';
+        status = !tenantB && mutatedTokenIdx !== null && mutatedTokenIdx >= 56 ? 'write' : 'drift';
       }
 
       blocks.push({ index: b, start, end, hashA, hashB, status, isFirstBreak });
@@ -271,21 +271,29 @@ export default function KvBlockHashSimulator({ locale }: Props) {
           </div>
 
           <div className="flex items-center gap-1.5 font-mono text-[11px]">
-            <span className="text-[var(--text-muted)]">block_size:</span>
+            <span className="text-[var(--text-muted)]">
+              {engine === 'vllm' ? 'block_size:' : 'page_size:'}
+            </span>
             {([8, 16, 32] as BlockSize[]).map((bs) => (
               <button
                 key={bs}
                 type="button"
+                disabled={engine === 'sglang'}
                 onClick={() => setBlockSize(bs)}
-                className={`cursor-pointer rounded border px-2 py-0.5 font-semibold transition ${
-                  blockSize === bs
-                    ? 'border-[var(--color-hit)] bg-[var(--color-hit-soft)] text-[var(--color-hit)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                className={`rounded border px-2 py-0.5 font-semibold transition ${
+                  engine === 'sglang'
+                    ? 'cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-muted)] opacity-45'
+                    : blockSize === bs
+                      ? 'cursor-pointer border-[var(--color-hit)] bg-[var(--color-hit-soft)] text-[var(--color-hit)]'
+                      : 'cursor-pointer border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
                 }`}
               >
                 {bs}
               </button>
             ))}
+            {engine === 'sglang' && (
+              <span className="ml-1 text-[10px] text-[var(--text-muted)]">(--page-size 1)</span>
+            )}
           </div>
         </div>
 
@@ -301,16 +309,20 @@ export default function KvBlockHashSimulator({ locale }: Props) {
           </div>
           <div className="flex h-6 w-full overflow-hidden rounded-md border border-[var(--border-subtle)] font-mono text-[10px] font-semibold">
             <div className="flex w-[25%] items-center justify-center border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
-              SYSTEM (0–15)
+              <span className="hidden sm:inline">SYSTEM (0–15)</span>
+              <span className="sm:hidden">SYS</span>
             </div>
             <div className="flex w-[37.5%] items-center justify-center border-r border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
-              TOOLS (16–39)
+              <span className="hidden sm:inline">TOOLS (16–39)</span>
+              <span className="sm:hidden">TOOLS</span>
             </div>
             <div className="flex w-[25%] items-center justify-center border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
-              CONTEXT (40–55)
+              <span className="hidden sm:inline">CONTEXT (40–55)</span>
+              <span className="sm:hidden">CTX</span>
             </div>
             <div className="flex w-[12.5%] items-center justify-center bg-[var(--color-write-soft)] text-[var(--color-write)]">
-              USER
+              <span className="hidden sm:inline">USER</span>
+              <span className="sm:hidden">USR</span>
             </div>
           </div>
         </div>
@@ -357,8 +369,12 @@ export default function KvBlockHashSimulator({ locale }: Props) {
                 ? 'Кликните по любому блоку, чтобы изменить 1 токен и проследить каскад стрелок Hᵢ → Hᵢ₊₁:'
                 : 'Click any block to change 1 token and watch the chained hash arrows Hᵢ → Hᵢ₊₁ cascade-invalidate:'}
             </div>
-            <div className="flex flex-wrap items-center gap-y-2.5">
-              {sim.blocks.map((blk, i) => {
+            <div
+              className={`grid gap-2.5 ${
+                sim.blocks.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'
+              }`}
+            >
+              {sim.blocks.map((blk) => {
                 const isHit = blk.status === 'hit';
                 const isWrite = blk.status === 'write';
                 const color = isHit
@@ -373,48 +389,33 @@ export default function KvBlockHashSimulator({ locale }: Props) {
                     : 'var(--color-drift-soft)';
 
                 return (
-                  <div key={blk.index} className="flex items-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTenantB(false);
-                        setPreset('clean');
-                        setMutatedTokenIdx(blk.start + 1);
-                      }}
-                      className="w-[148px] cursor-pointer rounded-lg border px-2.5 py-2 text-left transition hover:-translate-y-0.5"
-                      style={{ borderColor: color, backgroundColor: bg }}
-                    >
-                      <div className="flex items-center justify-between font-mono text-[10px] font-bold">
-                        <span className="text-[var(--text-primary)]">
-                          B{blk.index} [{blk.start}–{blk.end - 1}]
-                        </span>
-                        <span style={{ color }}>
-                          {isHit ? 'HIT' : isWrite ? 'TAIL' : blk.isFirstBreak ? 'DRIFT!' : 'MISS'}
-                        </span>
-                      </div>
-                      <div className="mt-1.5 font-mono text-[10px] leading-tight text-[var(--text-secondary)] tabular-nums">
-                        <div>A: 0x{blk.hashA}</div>
-                        <div style={{ color }}>B: 0x{blk.hashB}</div>
-                      </div>
-                    </button>
-
-                    {i < sim.blocks.length - 1 && (
-                      <svg width="20" height="16" viewBox="0 0 20 16" className="shrink-0" aria-hidden="true">
-                        <line
-                          x1="2"
-                          y1="8"
-                          x2="14"
-                          y2="8"
-                          stroke={isHit ? 'var(--color-hit)' : 'var(--color-drift)'}
-                          strokeWidth="1.5"
-                        />
-                        <path
-                          d="M 12 4.5 L 18 8 L 12 11.5 Z"
-                          fill={isHit ? 'var(--color-hit)' : 'var(--color-drift)'}
-                        />
-                      </svg>
-                    )}
-                  </div>
+                  <button
+                    key={blk.index}
+                    type="button"
+                    onClick={() => {
+                      setTenantB(false);
+                      setPreset('custom');
+                      setMutatedTokenIdx(blk.start + 1);
+                    }}
+                    className="w-full cursor-pointer rounded-lg border px-2.5 py-2 text-left transition hover:-translate-y-0.5"
+                    style={{ borderColor: color, backgroundColor: bg }}
+                  >
+                    <div className="flex items-center justify-between font-mono text-[10px] font-bold">
+                      <span className="text-[var(--text-primary)]">
+                        B{blk.index} [{blk.start}–{blk.end - 1}]
+                      </span>
+                      <span style={{ color }}>
+                        {isHit ? 'HIT' : isWrite ? 'TAIL' : blk.isFirstBreak ? 'DRIFT!' : 'MISS'}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 font-mono text-[10px] leading-tight text-[var(--text-secondary)] tabular-nums">
+                      <div>A: 0x{blk.hashA}</div>
+                      <div style={{ color }}>B: 0x{blk.hashB}</div>
+                    </div>
+                    <div className="mt-1 font-mono text-[9px] text-[var(--text-muted)]">
+                      {blk.index === 0 ? 'H₀(root, salt)' : `H${blk.index - 1} → H${blk.index}`}
+                    </div>
+                  </button>
                 );
               })}
             </div>
@@ -479,8 +480,8 @@ export default function KvBlockHashSimulator({ locale }: Props) {
       </div>
       <figcaption className="mt-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-muted)]">
         {isRu
-          ? 'Рисунок 2.1 — Детерминированная симуляция цепочки хэшей Hᵢ = Hash(Hᵢ₋₁, Tᵢ, salt) в vLLM APC и подблочного совпадения в SGLang RadixAttention.'
-          : 'Figure 2.1 — Deterministic simulation of chained block hashes Hᵢ = Hash(Hᵢ₋₁, Tᵢ, salt) in vLLM APC vs exact token-level matching in SGLang RadixAttention.'}
+          ? 'Рисунок 2.1 — Детерминированная симуляция цепочки хэшей vLLM V1 (H₀ = Hash(root, T₀, cache_salt), далее Hᵢ = Hash(Hᵢ₋₁, Tᵢ)) и токенного совпадения в SGLang RadixAttention при --page-size 1 (в проде с --page-size 16/64 под FA3/FP8/HiCache SGLang также выравнивается по page_size).'
+          : 'Figure 2.1 — Deterministic simulation of vLLM V1 chained block hashes (H₀ = Hash(root, T₀, cache_salt), then Hᵢ = Hash(Hᵢ₋₁, Tᵢ)) vs token-level matching in SGLang RadixAttention at --page-size 1 (in production with --page-size 16/64 for FA3/FP8/HiCache, SGLang also aligns to page_size).'}
       </figcaption>
     </figure>
   );

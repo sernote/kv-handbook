@@ -17,25 +17,25 @@ import Callout from '@/components/editorial/Callout.astro';
 
 <DecisionSummary
   locale="en"
-  cost="Paid cache writes (e.g., 1.25x on GPT-5.6+ or Anthropic TTL tiers) can increase your bill if prefixes churn before break-even reads."
+  cost="Paid cache writes (e.g., 1.25× on GPT-5.6+ or Anthropic TTL tiers) can increase your bill if prefixes churn before break-even reads."
   latency="Multi-provider gateways (OpenRouter fallback, cross-region Bedrock) silently reset cache locality whenever traffic shifts upstream."
   risk="Confusing inclusive vs additive usage counters or treating missing/null fields as zero invalidates every ROI calculation."
   takeaway="Verify the exact wire endpoint, normalize usage under one contract, and check Freshness Gate dates before committing to vendor assumptions."
 />
 
-<h2 id="implicit-vs-explicit">Implicit vs Explicit Caching Across Major Providers</h2>
+## Implicit vs Explicit Caching Across Major Providers
 
 Compares OpenAI (GPT-5.6+ paid writes, `prompt_cache_options`, `prewarm`), Anthropic (`cache_control`, 5m/1h TTL), Gemini (Context Caching vs `previous_interaction_id`), Bedrock, Azure, DeepSeek, Moonshot/Kimi, Qwen, MiniMax, xAI, Mistral, YandexGPT, and z.ai — backed by our 3-tier synced `providers.json`.
 
-<h2 id="wrappers-gateways">The Wrapper & Gateway Minefield</h2>
+## The Wrapper & Gateway Minefield
 
 Inspects OpenRouter sticky routing and fallback, LiteLLM, Vercel AI SDK (`prepareStep`, `convertToModelMessages`), and Mastra (`ResponseCache` vs provider prefix reuse).
 
-<h2 id="batch-and-cache">Batch API & Prefix Caching</h2>
+## Batch API & Prefix Caching
 
 Clarifies how Batch APIs interact with prompt caching across Anthropic and OpenAI.
 
-<h2 id="usage-evidence-contract">The Usage Evidence Contract</h2>
+## The Usage Evidence Contract
 
 Distinguishes inclusive (`cached_tokens`, `total_cached_tokens`) from additive (`cache_read_input_tokens`) counters, explicit `0` from absent/`null`, and traces I/O-level telemetry loss.
 

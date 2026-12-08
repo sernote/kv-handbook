@@ -4,13 +4,16 @@ import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
+import remarkSectionIds from './src/lib/remark-section-ids.mjs';
+import rehypeWrapTables from './src/lib/rehype-wrap-tables.mjs';
 
 export default defineConfig({
+  site: process.env.SITE_URL || 'https://kv-prefix-cache-handbook.pages.dev',
   output: 'static',
   integrations: [mdx(), react()],
   markdown: {
-    remarkPlugins: [remarkMath],
-    rehypePlugins: [rehypeKatex],
+    remarkPlugins: [remarkMath, remarkSectionIds],
+    rehypePlugins: [rehypeKatex, rehypeWrapTables],
     shikiConfig: {
       themes: {
         light: 'github-light',

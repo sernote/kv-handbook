@@ -79,8 +79,8 @@ export default function ReadingPathPicker({ locale }: Props) {
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-        <span className="hidden xl:inline">{current.focus}</span>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+        <span className="leading-snug">{current.focus}</span>
         <div className="flex items-center gap-1">
           {activeParts.map((num) => (
             <a

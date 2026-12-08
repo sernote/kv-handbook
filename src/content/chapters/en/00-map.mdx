@@ -25,21 +25,21 @@ import TwoAxesDiagram from '@/components/editorial/TwoAxesDiagram.astro';
   takeaway="Run the Applicability Gate before touching prompts, cache controls, or routers. Sometimes the right engineering decision is not to cache."
 />
 
-<h2 id="mystery-zero-cached">Two Common Production Surprises</h2>
+## Two Common Production Surprises
 
 Most teams run into the same two surprises on their first caching rollout:
 
-1. **Caching is «enabled», yet `cached_tokens` stays at `0`.** A dynamic timestamp in the system header, an unsorted JSON tool list, a trailing whitespace difference across templates, or a round-robin load balancer scattering turns across replicas silently invalidates the entire suffix.
+1. **Caching is “enabled”, yet `cached_tokens` stays at `0`.** A dynamic timestamp in the system header, an unsorted JSON tool list, or a trailing whitespace difference across templates silently invalidates the entire suffix — and a round-robin load balancer routes consecutive turns to cold replicas that hold no cached prefix at all.
 2. **Input hit rate reaches 90%, yet the monthly bill drops by only ~18–20%.** The dashboard looks green, but **output tokens cost 4×–5× more than input tokens** and are never cached — and paid cache writes (1.25×) on rapidly churning prefixes eat back the read discount.
 
 Take a simple worked example. A route sends **4,000 input tokens** (3,600 cached at 90% hit rate, 400 uncached) and generates **1,000 output tokens** on a model priced at \$2 / \$0.20 / \$10 per 1M tokens (ordinary input / cache read / output).
 
 - **Without caching:** `4,000 × $2 + 1,000 × $10 = $0.0080 + $0.0100 = $0.0180` per request.
-- **With 90% input hit rate:** `(3,600 × $0.20 + 400 × $2) + 1,000 × $10 = $0.00152 + $0.0100 = $0.01152` per request.
+- **With 90% input hit rate (assuming free `1.0×` cache writes):** `(3,600 × $0.20 + 400 × $2) + 1,000 × $10 = $0.00152 + $0.0100 = $0.01152` per request.
 
 A 90% cache hit rate produced a **36% total cost reduction**. If output grows to 2,500 tokens (common for reasoning models), the same 90% hit rate yields only **~19% total savings**. That is why this handbook treats **effective cost** and **end-to-end latency**, not raw hit rate, as the ground truth.
 
-<h2 id="two-axes-kv-vs-prefix">Two Axes: KV Cache vs Prefix Reuse</h2>
+## Two Axes: KV Cache vs Prefix Reuse
 
 Much of the confusion in LLM infrastructure comes from treating **KV Cache** and **Prefix Caching** as synonyms — or studying them in two disconnected worlds. They are two orthogonal axes of the same physical object:
 
@@ -50,14 +50,14 @@ Much of the confusion in LLM infrastructure comes from treating **KV Cache** and
 
 Every application-level surprise traces back to KV physics (why did an Anthropic cache expire? finite HBM/DRAM budget; why did a hybrid Mamba model miss? recurrent SSM state boundaries), and every infrastructure innovation (`MFlashKV`, `DualPath`, `llm-d`) exists to make cross-turn reuse cheaper and faster.
 
-<h2 id="five-cache-planes">The Five Cache Planes</h2>
+## The Five Cache Planes
 
 Before diagnosing a miss, auditing a codebase, or comparing vendors, state explicitly which cache planes are in scope. Running multiple planes at once is normal; **merging them in telemetry is a bug**.
 
 | Plane | What is reused | Typical stack | Primary metric | Classic failure mode |
 |---|---|---|---|---|
 | `engine_kv` | Attention KV blocks in GPU HBM | vLLM APC, SGLang Radix, TensorRT-LLM | Prefix hit ratio, prefill TTFT | Prefix drift, block rounding, LRU eviction cliff |
-| `external_kv` | Offloaded / pooled KV tensors | `OffloadingConnector`, Mooncake, LMCache, `MFlashKV` | Tier hit rate, transfer vs recompute ms | Cross-process hash mismatch (AP-14), PCIe/NIC saturation |
+| `external_kv` | Offloaded / pooled KV tensors | `OffloadingConnector`, Mooncake, LMCache, `MFlashKV` | Tier hit rate, transfer vs recompute ms | Cross-process hash mismatch (anti-pattern `AP-14` from `audit-prompt-caching`), PCIe/NIC saturation |
 | `provider_prompt` | Vendor-managed prefix KV | OpenAI, Anthropic, Gemini, Bedrock, DeepSeek | `cached_tokens`, `cache_read_input_tokens` | Paid-write churn, wrapper fallback, usage denominator bugs |
 | `gateway_response` | Exact full HTTP/LLM response | LiteLLM, Cloudflare AI Gateway, Mastra | Response hit rate | Counted as prefix hit; stale answers |
 | `semantic_response` | Similar prior response (embeddings) | Vector cache, semantic routers | Cosine threshold hit rate | False-positive semantic collisions, latency overhead |
@@ -66,7 +66,7 @@ Before diagnosing a miss, auditing a codebase, or comparing vendors, state expli
 Tools such as <code>vLLM Semantic Router</code> solve semantic intent routing and response caching — they are <strong>not</strong> prefix-aware KV routers like <code>vllm-router</code>, <code>llm-d</code>, or NVIDIA Dynamo. Mixing planes in dashboards hides real prefill waste.
 </Callout>
 
-<h2 id="applicability-gate">The Applicability Gate: When NOT to Cache</h2>
+## The Applicability Gate: When NOT to Cache
 
 Caching is not always worth the complexity. Before adding cache controls or deploying a sticky router, pass every hot path through five checks:
 
@@ -77,10 +77,10 @@ Caching is not always worth the complexity. Before adding cache controls or depl
 5. **Trust & privacy boundary:** Do per-tenant isolation, Zero Data Retention (ZDR), or regional data residency rules slice traffic so finely that reuse collapses?
 
 <MarginNote locale="en" label="Rule of thumb for CTOs">
-If a route is rare, short, unique per user, or 80% output-token spend, answer <strong>«Change needed: no»</strong> and invest engineering time elsewhere. Part 7 codifies this into the full 7-dimension Cache Clinic scorecard.
+If a route is rare, short, unique per user, or 80% output-token spend, answer <strong>“Change needed: no”</strong> and invest engineering time elsewhere. Part 7 codifies this into the full 7-dimension Cache Clinic scorecard.
 </MarginNote>
 
-<h2 id="reading-paths">How to Read This Handbook</h2>
+## How to Read This Handbook
 
 This book keeps an **~12% physics / ~88% production practice** ratio:
 

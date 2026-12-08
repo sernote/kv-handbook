@@ -17,25 +17,25 @@ import Callout from '@/components/editorial/Callout.astro';
 
 <DecisionSummary
   locale="ru"
-  cost="Платная запись кэша (например, 1,25x на GPT-5.6+ или варианты TTL у Anthropic) способна увеличить счёт, если префиксы обновляются быстрее точки окупаемости."
+  cost="Платная запись кэша (например, 1,25× на GPT-5.6+ или варианты TTL у Anthropic) способна увеличить счёт, если префиксы обновляются быстрее точки окупаемости."
   latency="Мультипровайдерские шлюзы (OpenRouter fallback, cross-region Bedrock) тихо сбрасывают локальность при каждом переключении апстрима."
   risk="Путаница счётчиков usage (входят ли кэшированные токены в input_tokens или считаются отдельно) и трактовка пустого поля как нуля ломают любой расчёт ROI."
   takeaway="Проверяйте фактический wire-эндпоинт, нормализуйте usage по единому контракту и сверяйте даты Freshness Gate перед оценкой вендора."
 />
 
-<h2 id="implicit-vs-explicit">Автоматическое (неявное) и явное кэширование у провайдеров</h2>
+## Автоматическое (неявное) и явное кэширование у провайдеров
 
 Сравниваем автоматический (`implicit`) и явный (`explicit`) режимы у OpenAI (включая GPT-5.6+ paid writes, `prompt_cache_options`, `prewarm`), Anthropic (`cache_control`, TTL 5m/1h), Gemini (Context Caching против `previous_interaction_id`), Bedrock, Azure, DeepSeek, Moonshot/Kimi, Qwen, MiniMax, xAI, Mistral, YandexGPT и z.ai — на базе синхронизированного `providers.json`.
 
-<h2 id="wrappers-gateways">Минное поле обёрток и шлюзов</h2>
+## Минное поле обёрток и шлюзов
 
 Разбираем sticky routing и fallback в OpenRouter, LiteLLM, Vercel AI SDK (`prepareStep`, `convertToModelMessages`) и Mastra (`ResponseCache` против префикс-кэша провайдера).
 
-<h2 id="batch-and-cache">Batch API и префикс-кэш</h2>
+## Batch API и префикс-кэш
 
 Уточняем, как сочетаются Batch API и кэширование префиксов у Anthropic и OpenAI.
 
-<h2 id="usage-evidence-contract">Контракт учёта usage (Usage Evidence Contract)</h2>
+## Контракт учёта usage (Usage Evidence Contract)
 
 Разводим счётчики, входящие в общий `input_tokens` (`cached_tokens`, `total_cached_tokens`), и раздельные счётчики сверх `input_tokens` (`cache_read_input_tokens`), отличаем явный `0` от `null`/пропуска и разбираем потери телеметрии на границе I/O.
 

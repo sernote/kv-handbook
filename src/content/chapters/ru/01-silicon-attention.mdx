@@ -23,21 +23,21 @@ import Callout from '@/components/editorial/Callout.astro';
   takeaway="При выборе модели под длинный контекст или агентов оценивайте объём KV на токен наравне с ценой за миллион токенов."
 />
 
-<h2 id="kv-memory-math">Физика prefill vs decode и арифметика памяти KV</h2>
+## Физика prefill vs decode и арифметика памяти KV
 
 Для стандартного трансформера с $L$ слоями, $n_{\text{kv}}$ головами KV, размерностью головы $d_{\text{head}}$, размером элемента $b_{\text{elem}}$ байт и длиной последовательности $S$ объём KV-кэша равен:
 
 $$M_{\text{KV}} = 2 \cdot L \cdot n_{\text{kv}} \cdot d_{\text{head}} \cdot b_{\text{elem}} \cdot S$$
 
-<h2 id="attention-evolution">MHA → GQA/MQA → MLA → Sparse Attention</h2>
+## MHA → GQA/MQA → MLA → Sparse Attention
 
 Проследим эволюцию внимания под давлением памяти KV — от Multi-Head Attention и Grouped-Query Attention до **Multi-head Latent Attention (MLA)** от DeepSeek и разреженного внимания вроде **MiniMax MSA2**.
 
-<h2 id="hybrid-mamba-swa">Гибридные и рекуррентные модели (SWA, Mamba, Linear Attention)</h2>
+## Гибридные и рекуррентные модели (SWA, Mamba, Linear Attention)
 
 Рекуррентное состояние SSM в гибридных моделях Mamba нельзя произвольно «обрезать», как блоки внимания. Разберём `KVCacheGroups` в vLLM, выравнивание по сетке блоков и подблочные чекпоинты (`--enable-mamba-shared-prefix-checkpoint`).
 
-<h2 id="quantization-multimodal">Квантизация KV, сжатие и мультимодальные префиксы</h2>
+## Квантизация KV, сжатие и мультимодальные префиксы
 
 Разбираем FP8/INT8 квантизацию KV, attention sinks, политики вытеснения токенов (H2O, SnapKV) и причины, по которым ресайз или перекодирование изображения сносит мультимодальный хэш префикса.
 

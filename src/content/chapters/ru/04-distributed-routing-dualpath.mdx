@@ -23,19 +23,19 @@ import Callout from '@/components/editorial/Callout.astro';
   takeaway="Оценивайте роутинг через Routing Outcome Gate (p95/p99 TTFT, ёмкость на SLO, перекос очередей, ретраи), а не по одному hit rate."
 />
 
-<h2 id="replica-fragmentation">Фрагментация на N репликах и sticky sessions против prefix routing</h2>
+## Фрагментация на N репликах и sticky sessions против prefix routing
 
 Показываем, почему round-robin обрушивает hit rate с ростом числа реплик и почему sticky sessions не дают межсессионного переиспользования.
 
-<h2 id="router-state-dynamo">Что роутер знает о кэше: vllm-router, llm-d и NVIDIA Dynamo</h2>
+## Что роутер знает о кэше: vllm-router, llm-d и NVIDIA Dynamo
 
 Сравниваем приближённые префиксные деревья, Kubernetes-нативный prefix-cache-aware Endpoint Picker (**`llm-d`**), потоки KV-событий, **NVIDIA Dynamo (KV Router + FlashIndexer)** и восстановление состояния после падения worker.
 
-<h2 id="production-routing-gate">Эксплуатация в проде и Routing Outcome Gate</h2>
+## Эксплуатация в проде и Routing Outcome Gate
 
 Разбираем собственную задержку роутера, ретраи на стриминге, смешанный ingress и полный **Routing Outcome Gate**.
 
-<h2 id="pd-disaggregation-dualpath">PD-дизагрегация, NIXL и DeepSeek DualPath</h2>
+## PD-дизагрегация, NIXL и DeepSeek DualPath
 
 Анализируем Prefill–Decode дизагрегацию поверх **NIXL** и **Mooncake Transfer Engine**, а затем разбираем **DualPath**: как загрузка KV через свободные storage-NIC decode-нод с пересылкой по RDMA снимает насыщение prefill-узлов.
 

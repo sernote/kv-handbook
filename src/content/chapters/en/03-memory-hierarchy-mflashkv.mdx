@@ -23,23 +23,23 @@ import Callout from '@/components/editorial/Callout.astro';
   takeaway="Check the Recompute vs Transfer Roofline before deploying external KV tiers, and never conflate hash seeds with tenant isolation."
 />
 
-<h2 id="recompute-vs-transfer">The Recompute vs Transfer Roofline</h2>
+## The Recompute vs Transfer Roofline
 
 Derives the exact bandwidth-vs-FLOP crossover comparing GPU prefill recomputation against fetching KV blocks from host DRAM (PCIe Gen5), local NVMe SSDs, RDMA fabrics, and object storage.
 
-<h2 id="mflashkv-case-study">Case Study: MiniMax MFlashKV (Storage–Model Co-Design)</h2>
+## Case Study: MiniMax MFlashKV (Storage–Model Co-Design)
 
 Breaks down how **MFlashKV** bridges the HBM–SSD gap for million-token contexts:
-- **4 KiB NVMe page alignment:** 8-bit quantized KV maps 16 tokens neatly into one 4 KiB SSD page.
+- **4 KiB NVMe page alignment:** 8-bit quantized KV maps 16 tokens neatly into one 4 KiB SSD page **per KV head per layer** (`16 × 2 × 128 × 1 B = 4,096 B`).
 - **Tiered residency:** HBM holds the index, initial sink blocks, recent window, and hot blocks; NVMe holds cold history.
 - **Two-layer predictive lookahead:** co-designed with sparse attention (MSA2) to prefetch needed blocks before the GPU stalls.
 - **GPU-driven async NVMe I/O:** bypasses CPU and Linux VFS overhead.
 
-<h2 id="external-kv-ecosystems">vLLM OffloadingConnector, Mooncake, LMCache, HiCache & CXL</h2>
+## vLLM OffloadingConnector, Mooncake, LMCache, HiCache & CXL
 
 Compares the major open-source external KV ecosystems: **vLLM `OffloadingConnector` / `TieringOffloadingSpec`** (async `cudaMemcpyAsync` DMA overlap), **Mooncake (`kvcache.ai`)** (`Mooncake Store` DRAM+NVMe, `Mooncake Transfer Engine` GPUDirect RDMA, `MooncakeStoreConnector`), **LMCache** (pluggable SERDE), **SGLang HiCache**, and CXL shared memory.
 
-<h2 id="cross-process-hashing">Cross-Process & Cross-Tier Block Hashing (AP-14)</h2>
+## Cross-Process & Cross-Tier Block Hashing (AP-14)
 
 Details every input that must align across processes or storage tiers (`prefix_caching_hash_algo`, effective seed, runtime version, block geometry) while keeping `cache_salt` strictly separate for tenant isolation.
 

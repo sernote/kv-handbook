@@ -79,10 +79,19 @@ body {
 }
 
 .prose-editorial {
-  max-width: 68ch;
   font-size: 1.035rem;
   line-height: 1.78;
   color: var(--text-primary);
+}
+
+.prose-editorial > p,
+.prose-editorial > ul,
+.prose-editorial > ol,
+.prose-editorial > h2,
+.prose-editorial > h3,
+.prose-editorial > blockquote,
+.prose-editorial > pre {
+  max-width: 68ch;
 }
 
 .prose-editorial h2 {
@@ -93,7 +102,7 @@ body {
   letter-spacing: -0.015em;
   margin-top: 3rem;
   margin-bottom: 1rem;
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: 7rem;
   border-bottom: 1px solid var(--border-subtle);
   padding-bottom: 0.45rem;
 }
@@ -103,7 +112,14 @@ body {
   font-weight: 650;
   margin-top: 2rem;
   margin-bottom: 0.6rem;
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: 7rem;
+}
+
+@media (min-width: 1024px) {
+  .prose-editorial h2,
+  .prose-editorial h3 {
+    scroll-margin-top: 5.5rem;
+  }
 }
 
 .prose-editorial p {
@@ -170,6 +186,17 @@ body {
   margin: 2.25rem 0;
 }
 
+.table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  margin: 1.6rem 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table-scroll table {
+  margin: 0;
+}
+
 .prose-editorial table {
   width: 100%;
   border-collapse: collapse;
@@ -199,4 +226,13 @@ body {
   color: var(--color-hit);
   border-left-color: var(--color-hit);
   font-weight: 600;
+}
+
+[data-chapter-section][data-in-track="false"] {
+  opacity: 0.45;
+  transition: opacity 200ms ease;
+}
+
+[data-chapter-section][data-in-track="false"]:hover {
+  opacity: 0.92;
 }

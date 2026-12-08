@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source_dir": "/Users/notevskii/develop/audit-prompt/stream-demo",
+  "source": "stream-demo",
   "steps": [
     {
       "step": 0,
@@ -160,7 +160,7 @@
       "step": 1,
       "file": "01-metadata-late",
       "title_en": "Step 1: Move volatile metadata late (AP-1)",
-      "title_ru": "Шаг 1: перенос волатильных метаданных в конец (AP-1)",
+      "title_ru": "Шаг 1: перенос изменчивых метаданных в конец (AP-1)",
       "request_a": {
         "model": "cache-clinic-demo",
         "instructions": "Stable reusable policy: you are an AI agent for code audit. Always inspect repository policy, safety rules, project architecture notes, tool contracts, output rubric, and examples before answering. Keep findings evidence-based and include validation commands.",

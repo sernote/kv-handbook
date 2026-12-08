@@ -1,7 +1,6 @@
 {
   "schema_version": 1,
-  "skill_source": "/Users/notevskii/.agents/skills/audit-prompt-caching",
-  "synced_at": "2026-12-08T10:12:47.306Z",
+  "skill_source": "sernote/audit-prompt-caching",
   "rules_count": 16,
   "providers_count": 20,
   "clinic_steps_count": 6,
@@ -27,5 +26,6 @@
     "references/sglang.md": "ec645f2e38ff78a9d1ebcf67d3c9123baab503d8dde2324aa4a6a7d982cdc369",
     "references/vercel-ai-sdk.md": "bb7726282ac23f19fbce2332146ff46b7d89d52a2ca600bb0407ea0998f3d833",
     "references/mastra.md": "7ada6a4ed4bb16d1f6022a421f055548362526428f90d59e253999e954fffe55"
-  }
+  },
+  "synced_at": "2026-12-08T19:09:21.964Z"
 }

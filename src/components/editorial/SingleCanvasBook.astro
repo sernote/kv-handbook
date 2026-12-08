@@ -101,7 +101,7 @@ const renderedChapters = await Promise.all(
 
   <!-- Mobile Sticky Jump Bar -->
   <div class="sticky top-14 z-20 border-b border-[var(--border-subtle)] bg-[var(--bg-page)]/95 px-4 py-2 backdrop-blur lg:hidden">
-    <details class="text-xs">
+    <details data-mobile-toc class="text-xs">
       <summary class="cursor-pointer font-mono font-semibold text-[var(--text-primary)]">
         {dict.site.chaptersNav} (00–07) ▾
       </summary>
@@ -109,6 +109,7 @@ const renderedChapters = await Promise.all(
         {renderedChapters.map(({ chapter }) => (
           <a
             href={`#part-${chapter.data.partNumber}`}
+            data-mobile-toc-link
             class="rounded px-2 py-1 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
           >
             <span class="mr-1.5 font-mono text-[11px] text-[var(--text-muted)]">
@@ -171,7 +172,8 @@ const renderedChapters = await Promise.all(
           id={`part-${chapter.data.partNumber}`}
           data-chapter-section
           data-paths={chapter.data.readingPaths.join(',')}
-          class="scroll-mt-20 border-t border-[var(--border-subtle)] pt-16 pb-16 first:border-t-0 first:pt-0"
+          data-in-track="true"
+          class="scroll-mt-28 lg:scroll-mt-20 border-t border-[var(--border-subtle)] pt-16 pb-16 first:border-t-0 first:pt-0"
         >
           <!-- Magazine Chapter Opener -->
           <header class="mb-9">
@@ -235,25 +237,62 @@ const renderedChapters = await Promise.all(
       );
     }
 
-    const tocLinks = Array.from(document.querySelectorAll('[data-toc-link]'));
-    const targetIds = tocLinks.map((a) => a.getAttribute('data-target')).filter(Boolean);
-    const observedEls = targetIds.map((id) => document.getElementById(id)).filter(Boolean);
-
-    if (observedEls.length > 0 && 'IntersectionObserver' in window) {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          const visible = entries.filter((e) => e.isIntersecting);
-          if (visible.length === 0) return;
-          const topId = visible[0].target.id;
-          window.__activeHandbookAnchor = topId;
-          tocLinks.forEach((link) => {
-            link.setAttribute('data-active', link.getAttribute('data-target') === topId ? 'true' : 'false');
-          });
-        },
-        { rootMargin: '-12% 0px -72% 0px', threshold: 0 },
-      );
-      observedEls.forEach((el) => observer.observe(el));
+    const mobileDetails = document.querySelector('[data-mobile-toc]');
+    if (mobileDetails) {
+      mobileDetails.querySelectorAll('[data-mobile-toc-link]').forEach((a) => {
+        a.addEventListener('click', () => {
+          mobileDetails.open = false;
+        });
+      });
     }
+
+    const tocLinks = Array.from(document.querySelectorAll('[data-toc-link]'));
+    const observedItems = tocLinks
+      .map((link) => {
+        const id = link.getAttribute('data-target');
+        const el = id ? document.getElementById(id) : null;
+        return el ? { id, el } : null;
+      })
+      .filter(Boolean);
+
+    let scrollSpyRaf = 0;
+    function updateScrollSpy() {
+      scrollSpyRaf = 0;
+      if (observedItems.length === 0) return;
+
+      const firstPart = document.getElementById('part-0');
+      const heroThreshold = firstPart ? firstPart.getBoundingClientRect().top > 220 : window.scrollY < 240;
+      if (heroThreshold) {
+        window.__activeHandbookAnchor = '';
+        tocLinks.forEach((link) => link.setAttribute('data-active', 'false'));
+        return;
+      }
+
+      let activeId = observedItems[0].id;
+      for (const item of observedItems) {
+        if (item.el.getBoundingClientRect().top <= 145) {
+          activeId = item.id;
+        } else {
+          break;
+        }
+      }
+
+      window.__activeHandbookAnchor = activeId;
+      tocLinks.forEach((link) => {
+        link.setAttribute('data-active', link.getAttribute('data-target') === activeId ? 'true' : 'false');
+      });
+    }
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!scrollSpyRaf) {
+          scrollSpyRaf = window.requestAnimationFrame(updateScrollSpy);
+        }
+      },
+      { passive: true },
+    );
+    updateScrollSpy();
 
     window.addEventListener('handbook:role-track', (ev) => {
       const role = ev.detail;
@@ -264,6 +303,14 @@ const renderedChapters = await Promise.all(
         }
         const paths = (group.getAttribute('data-paths') || '').split(',');
         group.style.opacity = paths.includes(role) ? '1' : '0.35';
+      });
+      document.querySelectorAll('[data-chapter-section]').forEach((sec) => {
+        if (role === 'all') {
+          sec.setAttribute('data-in-track', 'true');
+          return;
+        }
+        const paths = (sec.getAttribute('data-paths') || '').split(',');
+        sec.setAttribute('data-in-track', paths.includes(role) ? 'true' : 'false');
       });
     });
   </script>

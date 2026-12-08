@@ -23,11 +23,11 @@ import Callout from '@/components/editorial/Callout.astro';
   takeaway="Adopt the 7-dimension Cache Clinic scorecard and a CI prefix-stability gate powered by audit-prompt-caching."
 />
 
-<h2 id="security-side-channels">Timing Side-Channels & Multi-Tenant Isolation</h2>
+## Timing Side-Channels & Multi-Tenant Isolation
 
 Reviews **PROMPTPEEK**, **EarlyBird**, **InputSnatch**, and **PrefixWall** — showing how TTFT deltas leak private prompts across tenants — alongside defenses: cryptographic salts (**KVGov**, vLLM `cache_salt`), ZDR, and data residency boundaries.
 
-<h2 id="honest-economics-tco">Honest Economics & Build-vs-Buy (CTO / CAIO)</h2>
+## Honest Economics & Build-vs-Buy (CTO / CAIO)
 
 With ordinary input price $p_{\text{in}}$, cache write multiplier $\alpha_w \ge 1$, and cache read multiplier $\alpha_r < 1$, a paid write breaks even only after at least $N_{\text{min}}$ cache reads before expiry:
 
@@ -35,11 +35,11 @@ $$N_{\text{min}} = \left\lceil \frac{\alpha_w - 1}{1 - \alpha_r} \right\rceil$$
 
 We extend this to full effective cost including output-token dominance and managed API vs self-hosted KV (`LMCache` / `MFlashKV`) TCO.
 
-<h2 id="anti-pattern-catalog">The Complete AP-1–AP-15 Anti-Pattern Catalog</h2>
+## The Complete AP-1–AP-15 Anti-Pattern Catalog
 
 Synced directly from `sernote/audit-prompt-caching` with search signals, fixes, pitfalls to avoid, and testable validation checks.
 
-<h2 id="cache-clinic-ci">The Cache Clinic & CI Prefix-Stability Gate</h2>
+## The Cache Clinic & CI Prefix-Stability Gate
 
 Introduces the 7-dimension Cache Clinic scorecard (never collapsed into a single bogus grade) and a 6-step interactive broken-prefix repair clinic.
 

@@ -23,11 +23,11 @@ import Callout from '@/components/editorial/Callout.astro';
   takeaway="Внедрите 7-мерную карточку Cache Clinic и CI-гейт стабильности префикса на базе audit-prompt-caching."
 />
 
-<h2 id="security-side-channels">Атаки по сторонним каналам и изоляция тенантов</h2>
+## Атаки по сторонним каналам и изоляция тенантов
 
 Разбираем **PROMPTPEEK**, **EarlyBird**, **InputSnatch** и **PrefixWall** — как разница TTFT раскрывает чужие промпты в общем KV-пуле — и методы защиты: криптографические соли (**KVGov**, vLLM `cache_salt`), ZDR и границы регионального хранения (`data residency`).
 
-<h2 id="honest-economics-tco">Честная экономика и Build-vs-Buy (для CTO / CAIO)</h2>
+## Честная экономика и Build-vs-Buy (для CTO / CAIO)
 
 При цене обычного input $p_{\text{in}}$, множителе платной записи $\alpha_w \ge 1$ и множителе чтения $\alpha_r < 1$ платная запись окупается только при числе чтений до истечения TTL не меньше $N_{\text{min}}$:
 
@@ -35,11 +35,11 @@ $$N_{\text{min}} = \left\lceil \frac{\alpha_w - 1}{1 - \alpha_r} \right\rceil$$
 
 Расширяем модель до полной `effective cost` с учётом доли output-токенов и сравнения TCO managed API против self-hosted KV (`LMCache` / `MFlashKV`).
 
-<h2 id="anti-pattern-catalog">Полный каталог антипаттернов AP-1–AP-15</h2>
+## Полный каталог антипаттернов AP-1–AP-15
 
 Синхронизирован напрямую из `sernote/audit-prompt-caching` с сигналами поиска, исправлениями, типичными ошибками и проверяемыми тестами.
 
-<h2 id="cache-clinic-ci">Клиника кэша и CI-гейт стабильности префикса</h2>
+## Клиника кэша и CI-гейт стабильности префикса
 
 Вводим 7-мерную карточку здоровья Cache Clinic (без искусственной «единой оценки») и 6-шаговую интерактивную лабораторию починки сломанного префикса.
 

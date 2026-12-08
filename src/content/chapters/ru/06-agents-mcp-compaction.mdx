@@ -23,19 +23,19 @@ import Callout from '@/components/editorial/Callout.astro';
   takeaway="Держите tools, схемы и ранние якоря неизменными; используйте allow-list/deferred loading, нативные обновления effort (AP-15) и чекпоинт-компакцию."
 />
 
-<h2 id="prompt-anatomy">Анатомия промпта и стабильность сегментов</h2>
+## Анатомия промпта и стабильность сегментов
 
 Раскладываем структуру запроса от статики к динамике (tools → schemas → system → статичные документы → полустабильная память → append-only история → меняющиеся данные хода) и показываем, почему «короткий промпт ≠ дешёвый промпт».
 
-<h2 id="dynamic-tools-mcp">Динамические инструменты и MCP-дрейф (AP-4)</h2>
+## Динамические инструменты и MCP-дрейф (AP-4)
 
 Разбираем, почему изменение `activeTools` или каталога MCP-серверов посреди сессии разрушает кэш, и сравниваем стабильный каталог + проверенный `allowed_tools`, tool search и отложенную загрузку (`defer_loading`).
 
-<h2 id="effort-continuity-ap15">Смена reasoning и effort посреди диалога (AP-15)</h2>
+## Смена reasoning и effort посреди диалога (AP-15)
 
 Показываем, почему переключение request-level `reasoning.effort` или бюджета thinking переписывает префикс, и разбираем нативные обходы (`configuration_update` на стандартных single-agent маршрутах GPT-6 и per-message `output_config.effort` на поддерживаемых моделях Claude).
 
-<h2 id="compaction-oss-cases">Cache-preserving compaction и архитектуры реальных AI-харнесов</h2>
+## Cache-preserving compaction и архитектуры реальных AI-харнесов
 
 Сравниваем скользящее окно с **warm-cache `/compact`-суммаризацией** (Anthropic / Claude Code), **маскированием инструментов и выносом наблюдений в файлы** (Manus) и сохраняющей якоря компакцией. Разбираем паттерны реальных харнесов: **Claude Code**, **OpenAI Codex CLI**, **Cline**, **Aider** (`--cache-prompts`), **OpenCode**, **HumanLayer** и **Warp**.
 
