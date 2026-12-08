@@ -3,46 +3,91 @@ partNumber: 2
 chapterSlug: "02-engine-kv"
 locale: "en"
 title: "Inside the Serving Engine: Single-Node KV Reuse"
-subtitle: "vLLM PagedAttention & APC, SGLang RadixAttention, BPE & chat-template drift, and non-prefix reuse with CacheBlend."
-summary: "Deep dive into how single-node inference engines hash, match, evict, and stitch KV blocks — backed by H100 benchmarks."
-status: "draft"
+subtitle: "vLLM PagedAttention & APC, SGLang RadixAttention, NVIDIA TensorRT-LLM priority eviction, live GPU measurements, and CacheBlend."
+summary: "Practical deep dive into how single-node inference engines hash, match, evict, and stitch KV blocks — with an interactive simulator and real GPU benchmarks."
+status: "complete"
 readingPaths: ["infra"]
 simulators: ["KV-Block Hash Chain vs Radix Tree"]
-experiments: ["E1: APC Cold vs Warm", "E2: vLLM vs SGLang", "E3: Eviction Cliff", "E4: Prefix Drift"]
-sectionIds: ["vllm-apc", "sglang-radix", "tokenization-drift", "cacheblend-non-prefix"]
+experiments: ["E1: vLLM APC Block Sweep (Live)"]
+sectionIds: ["vllm-apc", "interactive-hash-lab", "sglang-trtllm", "benchmark-e1", "tokenization-drift", "cacheblend-non-prefix"]
 ---
 
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
+import MarginNote from '@/components/editorial/MarginNote.astro';
+import KvBlockHashSimulator from '@/components/simulators/KvBlockHashSimulator';
+import BenchmarkE1Chart from '@/components/charts/BenchmarkE1Chart';
 
 <DecisionSummary
   locale="en"
-  cost="One mutated token early in a 16K prompt invalidates every downstream block hash, turning a warm hit into full cold prefill."
-  latency="Warm APC / RadixAttention reuse slashes TTFT by 3x–10x on long prefixes until KV utilization crosses the eviction cliff."
+  cost="One mutated token at index 0 of a 16K prompt invalidates every downstream block hash, turning a ~56 ms warm hit into a ~2,665 ms cold prefill (47× slower)."
+  latency="Warm vLLM APC holds TTFT nearly flat (~49–56 ms) from 1K to 16K tokens, while cold prefill scales super-linearly."
   risk="Hidden BPE boundary shifts, JSON key ordering, or mismatched PYTHONHASHSEED silently drop hits with zero error logs."
-  takeaway="Lock down canonical rendering and verify block-level hit telemetry before scaling GPU replicas."
+  takeaway="Lock down canonical rendering, match block granularity to your workload, and verify block-level hit telemetry before scaling GPU replicas."
 />
 
 <h2 id="vllm-apc">vLLM PagedAttention & Automatic Prefix Caching</h2>
 
-Each fixed-size KV block (typically 16 or 32 tokens) is addressed by a chained content hash:
+In vLLM V1, **Automatic Prefix Caching (APC)** turns PagedAttention's fixed-size physical KV blocks (typically `block_size = 16` or `32` tokens) into a content-addressed cache. Every full block is keyed by a **chained hash** of its parent block, its exact token IDs, and runtime `extra_keys`:
 
 $$H_i = \text{Hash}(H_{i-1},\; T_i,\; \text{extra\_keys})$$
 
-Any mutation in block $k$ cascades through $H_k, H_{k+1}, \dots, H_n$. We analyze reference counting, LRU eviction, `prefix_caching_hash_algo`, and `prefix_cache_retention_interval` (AP-13).
+Those `extra_keys` are not trivia — they are where production surprises live:
+- **`cache_salt`:** per-tenant cryptographic isolation key so two tenants with identical prompts never share physical KV blocks (critical defense against `PROMPTPEEK` side-channels).
+- **LoRA adapter & multimodal hashes:** blocks computed under Adapter A or Image Hash X cannot be reused by Adapter B.
+- **Lazy invalidation & LRU free queue:** when a request finishes, vLLM does *not* wipe its KV blocks. It drops their reference count to `0` and places them in an LRU eviction queue while keeping their hash table entries intact. If another request arrives with a matching prefix before those blocks are overwritten, vLLM reclaims them in microseconds.
 
-<h2 id="sglang-radix">SGLang RadixAttention & TensorRT-LLM KV Reuse</h2>
-
-Compares paged block hashing against SGLang's radix-tree prefix indexing and Longest Prefix Match (LPM) scheduling, plus **NVIDIA TensorRT-LLM (`kv_cache_reuse`)** — Early KV Cache Reuse, priority-based eviction & retention durations for critical system prefixes, and SWA branch snapshots (`enable_branch_snapshot`).
-
-<h2 id="tokenization-drift">Tokenization, Chat Templates & Serialization Drift</h2>
-
-Explains why an extra trailing space, BPE merge boundary across message roles, or unsorted JSON schema keys destroys cache hits.
-
-<h2 id="cacheblend-non-prefix">Breaking the Strict Prefix Barrier: CacheBlend</h2>
-
-Examines non-prefix KV reuse for modular RAG documents — stitching cached blocks with selective cross-attention recomputation and locating the crossover where full recompute wins.
-
-<Callout locale="en" type="empirics" title="Phase 1 Golden Slice Target">
-Part 2 will ship in Phase 1 with Interactive Simulator #1 (KV-Block Hash Chain vs Radix Tree) and real Colab Pro+ H100 benchmark JSON curves from Experiment E1.
+<Callout locale="en" type="warning" title="AP-13: Never conflate scheduler_block_size with physical block size">
+On hybrid models (SWA / Mamba) and newer vLLM lines (<code>v0.27.1</code> vs post-<code>017e9f4</code>), <code>prefix_cache_retention_interval</code> is validated per <code>KVCacheGroup</code> against <code>scheduler_block_size</code> — not blindly against the model name. Always verify <code>vllm --version</code>, commit SHA, and resolved config before setting retention flags.
 </Callout>
+
+<h2 id="interactive-hash-lab">Interactive Lab: Break & Inspect the Prefix</h2>
+
+Use Simulator #1 below to feel the exact mechanics of block hash chains vs radix trees. Try three quick experiments:
+1. Click **AP-1: Timestamp Early** — watch a single mutation at token 3 turn the entire downstream chain coral (`0%` hit).
+2. Switch between `block_size = 8`, `16`, and `32` on **AP-3: Whitespace / BPE** — notice how larger blocks increase unaligned tail loss in vLLM, while **SGLang (RadixAttention)** matches down to the exact diverging token.
+3. Click **Different `cache_salt`** — identical tokens, `0%` cross-tenant reuse.
+
+<KvBlockHashSimulator client:load locale="en" />
+
+<h2 id="sglang-trtllm">SGLang RadixAttention & NVIDIA TensorRT-LLM</h2>
+
+Single-node prefix caching is no longer a one-engine story. Three production engines make distinct trade-offs:
+
+| Dimension | vLLM (V1 APC) | SGLang (RadixAttention) | NVIDIA TensorRT-LLM (`kv_cache_reuse`) |
+|---|---|---|---|
+| **Index structure** | Content-addressed paged block hash chain | Radix tree over token sequences | Paged block tree with priority metadata |
+| **Match granularity** | Full `block_size` (16 / 32 tokens) | Sub-block / token-level prefix match | Block-level + **Early KV Cache Reuse** |
+| **Eviction policy** | Reference-counted LRU free queue | LRU over radix tree leaves | **Priority-Based Eviction** + retention durations |
+| **Scheduling bias** | FCFS / priority + chunked prefill | **Longest Prefix Match (LPM)** batching | Priority + early reuse for concurrent arrivals |
+| **Hybrid / SWA support** | `KVCacheGroups` + Mamba sub-block checkpoints | HiCache + radix tree | SWA `enable_branch_snapshot` + hybrid tracking |
+
+**Practical takeaway:** If you serve a massive shared system prompt alongside noisy short-lived user requests, TensorRT-LLM's **priority-based eviction** (pinning critical system blocks with higher retention priority) solves a classic pain point where plain LRU evicts hot system prefixes during traffic bursts. Meanwhile, SGLang's **LPM scheduling** shines on branching multi-turn agent trees.
+
+<h2 id="benchmark-e1">Empirical Proof: Experiment E1 (Live GPU Measurement)</h2>
+
+Theory is cheap; real latency curves tell the truth. We ran **Experiment E1** (`notebooks/e1_vllm_apc_block_sweep.py`) on a single **NVIDIA L4 (24 GB)** running **vLLM `0.35.0`** with `Qwen/Qwen2.5-3B-Instruct` (`bfloat16`), sweeping prefix lengths from **1,024 to 16,384 tokens** across `block_size = 16` and `32`, plus a **1-token mid-prefix drift probe at 4,096 tokens**:
+
+<BenchmarkE1Chart client:load locale="en" />
+
+Three concrete engineering lessons jump straight off the measured curves:
+1. **Warm TTFT stays nearly flat while cold prefill explodes:** at 16K tokens (`block_size = 16`), cold prefill takes **2,664.6 ms**, while warm APC responds in **56.2 ms** (**47.4× speedup**; **50.5×** at `block_size = 32`).
+2. **`block_size = 16` vs `32` is nearly identical on aligned prefixes:** at 16K, `block_size = 32` is slightly faster on warm hits (`53.2 ms` vs `56.2 ms`, less block-table overhead), but wastes up to 31 uncached tail tokens on unaligned boundaries.
+3. **Mid-prefix drift is brutally linear:** mutating **one single token** at 0% of a warmed 4K prefix (`50.9 ms` warm) immediately jumps TTFT back to **507.5 ms** (full cold cost). Moving that single mutation to 50% cuts it to **281.7 ms**; moving it to 95% brings it down to **57.5 ms**. Every token you push *later* in the prompt directly buys back prefill latency.
+
+<h2 id="tokenization-drift">Tokenization, Chat Templates & Serialization Drift (AP-2 / AP-3)</h2>
+
+Even when your application text *looks* identical to a human, three silent byte-level bugs regularly reset prefix hits to `0%`:
+- **BPE boundary merges:** an extra space or newline right before a role tag changes how the tokenizer merges adjacent characters, altering token IDs from that point onward.
+- **Non-deterministic JSON serialization:** calling `json.dumps(tools)` without `sort_keys=True` (or injecting dynamic `enum`/timestamp defaults into `response_format`) breaks `AP-2`.
+- **Duplicate template renderers:** rendering the same prompt through two slightly different helper paths (e.g., `.strip()` in one path, trailing `\n` in another) breaks `AP-3`.
+
+<MarginNote locale="en" label="CI Guardrail">
+Never diff «visible text» alone. In CI, compare the exact rendered wire payload up to your cacheable prefix boundary using <code>scripts/prefix_stability_check.py --prefix-bytes N</code> from <code>audit-prompt-caching</code>.
+</MarginNote>
+
+<h2 id="cacheblend-non-prefix">Beyond Strict Prefixes: CacheBlend</h2>
+
+Strict prefix caching fails whenever shared RAG documents appear in a different order (`[Doc A, Doc B]` vs `[Doc B, Doc A]`). **CacheBlend** breaks the strict prefix barrier by stitching pre-computed KV blocks from arbitrary positions and **selectively recomputing only the small fraction of tokens (~10–20%) whose cross-attention deviates most** from full attention.
+
+**When to use it:** multi-document RAG and agent swarms where identical chunks recur in shifting permutations. **When NOT to use it:** if you can simply sort retrieved chunks canonically or keep a stable prefix, exact prefix caching gives zero quality approximation and simpler operations.

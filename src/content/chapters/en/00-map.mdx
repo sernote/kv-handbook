@@ -3,17 +3,19 @@ partNumber: 0
 chapterSlug: "00-map"
 locale: "en"
 title: "The Map: Five Cache Planes & The Applicability Gate"
-subtitle: "Why cached_tokens = 0 happens, how to separate five distinct cache layers, and when not to cache at all."
-summary: "Establishes the mental model for the entire handbook: the five cache planes, role-based reading paths, and the Applicability Gate."
-status: "draft"
+subtitle: "Why cached_tokens = 0 happens, how KV memory connects to prefix reuse, and when not to cache at all."
+summary: "Establishes the mental model for the entire handbook: two production paradoxes, the two-axis KV × Prefix model, five cache planes, and the Applicability Gate."
+status: "complete"
 readingPaths: ["cto", "product", "infra"]
 simulators: []
 experiments: []
-sectionIds: ["mystery-zero-cached", "five-cache-planes", "applicability-gate"]
+sectionIds: ["mystery-zero-cached", "two-axes-kv-vs-prefix", "five-cache-planes", "applicability-gate", "reading-paths"]
 ---
 
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
+import MarginNote from '@/components/editorial/MarginNote.astro';
+import TwoAxesDiagram from '@/components/editorial/TwoAxesDiagram.astro';
 
 <DecisionSummary
   locale="en"
@@ -23,27 +25,67 @@ import Callout from '@/components/editorial/Callout.astro';
   takeaway="Run the Applicability Gate before touching prompts, cache controls, or routers — sometimes the right engineering decision is not to cache."
 />
 
-<h2 id="mystery-zero-cached">The Mystery of <code>cached_tokens = 0</code></h2>
+<h2 id="mystery-zero-cached">The Two Production Paradoxes</h2>
 
-Almost every team hits the same two paradoxes on their first caching rollout:
+Almost every engineering team hits the same two surprises during their first caching rollout:
 
-1. **Caching is «enabled», yet `cached_tokens` stays at `0`.** A single dynamic timestamp, unsorted tool schema, or round-robin hop silently invalidates the entire suffix.
-2. **Hit rate reaches 90%, yet the monthly bill barely drops by 10%.** Output tokens, paid cache writes, or short-lived prefixes absorb the expected savings.
+1. **Caching is «enabled», yet `cached_tokens` stays at `0`.** A single dynamic timestamp in the system header, an unsorted JSON tool list, a trailing whitespace difference across templates, or a round-robin load balancer scattering turns across replicas silently invalidates the entire suffix.
+2. **Input hit rate reaches 90%, yet the monthly bill drops by only ~18%.** Teams celebrate a green dashboard while forgetting that **output tokens are 4×–5× more expensive than input tokens** and are never cached — or that paid cache writes (1.25×) on rapidly churning prefixes eat back the read discount.
+
+Consider a concrete worked example (adapted from *Effective Cost* modeling): suppose a route sends **4,000 input tokens** (3,600 cached at 90% hit rate, 400 uncached) and generates **1,000 output tokens** on a model priced at \$2 / \$0.20 / \$10 per 1M tokens (ordinary input / cache read / output).
+
+- **Without caching:** `4,000 × $2 + 1,000 × $10 = $0.0080 + $0.0100 = $0.0180` per request.
+- **With 90% input hit rate:** `(3,600 × $0.20 + 400 × $2) + 1,000 × $10 = $0.00152 + $0.0100 = $0.01152` per request.
+
+A **90% cache hit rate** produced a **36% total cost reduction** — and if output grows to 2,500 tokens (typical for reasoning models), the exact same 90% hit rate yields only **~19% total savings**. That is why this handbook treats **effective cost** and **end-to-end latency**, never raw hit rate, as the ground truth.
+
+<h2 id="two-axes-kv-vs-prefix">Two Axes: KV Cache vs Prefix Reuse</h2>
+
+Half the confusion in LLM infrastructure comes from treating **KV Cache** and **Prefix Caching** as synonyms — or studying them in two disconnected worlds. They are two orthogonal axes of the exact same physical object:
+
+- **Axis 1 — KV Cache (within one request):** the attention memory mechanism that avoids recomputing Key and Value projections for tokens $1 \dots t-1$ during autoregressive decode. It governs *what* we store, compress (`MLA`, `GQA`, `FP8`), page (`PagedAttention`), offload (`MFlashKV` 4 KiB NVMe, CPU DRAM), and transfer (`NIXL`, `DualPath`).
+- **Axis 2 — Prefix & Modular Reuse (across requests and turns):** the policy that *keeps* those KV tensors alive after Request A finishes so Request B can skip redundant prefill (via vLLM hash chains, SGLang radix trees, `CacheBlend`, cache-aware routers, or managed provider APIs).
+
+<TwoAxesDiagram locale="en" />
+
+Every «purely application-level» failure reaches down into KV physics (why did my Anthropic cache expire? finite HBM/DRAM budget; why did my Mamba hybrid model miss? recurrent SSM state boundaries), and every «purely infra» innovation exists to make cross-turn reuse cheaper and faster (`MFlashKV`, `DualPath`, `llm-d`).
 
 <h2 id="five-cache-planes">The Five Cache Planes</h2>
 
-Before diagnosing a miss or evaluating a vendor claim, state which cache plane is in scope:
+Before diagnosing a miss, auditing a codebase, or comparing vendors, state explicitly which cache planes are in scope. Running multiple planes at once is normal — **merging them in telemetry is a bug**.
 
-- **`engine_kv`** — attention KV reuse inside a self-hosted inference engine (vLLM APC, SGLang RadixAttention).
-- **`external_kv`** — KV blocks persisted or transferred outside the serving process (CPU DRAM, NVMe `MFlashKV`, LMCache, Mooncake, PD disaggregation).
-- **`provider_prompt`** — provider-managed prefix/prompt caching reported in API usage telemetry.
-- **`gateway_response`** — exact response reuse at a proxy or AI gateway.
-- **`semantic_response`** — similarity-based response reuse via embeddings.
+| Plane | What is reused | Typical stack | Primary metric | Classic failure mode |
+|---|---|---|---|---|
+| `engine_kv` | Attention KV blocks in GPU HBM | vLLM APC, SGLang Radix, TensorRT-LLM | Prefix hit ratio, prefill TTFT | Prefix drift, block rounding, LRU eviction cliff |
+| `external_kv` | Offloaded / pooled KV tensors | `OffloadingConnector`, Mooncake, LMCache, `MFlashKV` | Tier hit rate, transfer vs recompute ms | Cross-process hash mismatch (AP-14), PCIe/NIC saturation |
+| `provider_prompt` | Vendor-managed prefix KV | OpenAI, Anthropic, Gemini, Bedrock, DeepSeek | `cached_tokens`, `cache_read_input_tokens` | Paid-write churn, wrapper fallback, usage denominator bugs |
+| `gateway_response` | Exact full HTTP/LLM response | LiteLLM, Cloudflare AI Gateway, Mastra | Response hit rate | Counted as prefix hit; stale answers |
+| `semantic_response` | Similar prior response (embeddings) | Vector cache, semantic routers | Cosine threshold hit rate | False-positive semantic collisions, latency overhead |
 
-<Callout locale="en" type="warning" title="Phase 1 Golden Slice">
-This chapter is scheduled for full expansion in Phase 1 alongside Part 2, incorporating the Habr H1/H2 corpus, TG6 (<code>vLLM Semantic Router</code> boundary), and interactive plane diagnostics.
+<Callout locale="en" type="warning" title="Do not confuse semantic routing with KV routing">
+Tools such as <code>vLLM Semantic Router</code> solve semantic intent routing and response caching — they are <strong>not</strong> prefix-aware KV routers like <code>vllm-router</code>, <code>llm-d</code>, or NVIDIA Dynamo. Mixing planes in dashboards hides real prefill waste.
 </Callout>
 
-<h2 id="applicability-gate">The Applicability Gate</h2>
+<h2 id="applicability-gate">The Applicability Gate: When NOT to Cache</h2>
 
-Prompt and KV caching is the **wrong lever** when requests are rare, shorter than the model threshold, mostly unique, decode- or tool-latency dominated, or bound by strict per-request privacy isolation. Part 7 formalizes this gate into a repeatable audit checklist.
+Caching is not a universal free lunch. Before writing a single cache breakpoint or deploying a sticky router, pass every hot path through five gates:
+
+1. **Reusable length vs threshold:** Is the truly static prefix longer than the model's minimum threshold (e.g., 1,024 tokens on OpenAI GPT-5.6+ or provider-specific minimums)?
+2. **Byte-level stability:** Can you freeze tools, schemas, system instructions, and early anchors without breaking product semantics?
+3. **Repeat cadence vs TTL / eviction:** Will a second request hit the same prefix before TTL expires or GPU KV pressure evicts it?
+4. **Dominant bottleneck:** Is prefill input cost or TTFT actually your bottleneck — or are you dominated by long output decode, external tool calls, or TPM rate limits?
+5. **Trust & privacy boundary:** Do per-tenant isolation, Zero Data Retention (ZDR), or regional residency rules slice traffic so finely that reuse collapses?
+
+<MarginNote locale="en" label="Rule of thumb for CTOs">
+If a route is rare, short, unique per user, or 80% output-token spend, answer <strong>«Change needed: no»</strong> and invest engineering time elsewhere. Part 7 codifies this into the full Cache Clinic scorecard.
+</MarginNote>
+
+<h2 id="reading-paths">How to Read This Handbook</h2>
+
+This book follows an **~12% physics / ~88% production practice** ratio:
+
+- **CTO / CAIO / Head of AI:** Read **Part 0 → Part 5 → Part 7**, plus the 60-second **Decision Summary** at the top of every chapter to evaluate vendor pricing, ZDR/side-channel risk, and build-vs-buy economics.
+- **AI Product / Agent Engineer:** Read **Part 0 → Part 5 → Part 6 → Part 7** to master provider APIs, MCP tool stability, AP-15 effort continuity, cache-preserving compaction, and real harness architectures (Claude Code, Codex CLI, Manus, Cline, Aider).
+- **ML / Inference / Platform Engineer:** Read straight through **Parts 0 → 7**, including single-node engine internals, H100 benchmarks, `MFlashKV` / Mooncake offloading, `llm-d` / Dynamo routing, and `DualPath` disaggregation.
+
+Whenever you want to audit a real repository or trace log automatically, pair this handbook with the open-source skill [`sernote/audit-prompt-caching`](https://github.com/sernote/audit-prompt-caching).

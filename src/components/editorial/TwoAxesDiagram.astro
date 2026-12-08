@@ -1,0 +1,120 @@
+---
+import type { Locale } from '@/i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const isRu = locale === 'ru';
+---
+
+<figure class="wide-breakout my-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-xs">
+  <figcaption class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+    <span class="text-xs font-bold tracking-wider uppercase text-[var(--text-primary)]">
+      {isRu
+        ? 'Две оси: KV-кэш (внутри запроса) × переиспользование префикса (между запросами)'
+        : 'Two Axes: KV Cache (Within One Request) × Prefix Reuse (Across Requests)'}
+    </span>
+    <span class="font-mono text-[11px] text-[var(--text-muted)]">
+      {isRu ? 'Единая ментальная модель книги' : 'Unifying Mental Model'}
+    </span>
+  </figcaption>
+
+  <div class="grid gap-4 md:grid-cols-2">
+    <!-- Axis 1: Within-request KV Memory -->
+    <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 p-4">
+      <div class="flex items-center gap-2">
+        <span class="inline-block h-2.5 w-2.5 rounded-full bg-[var(--color-evict)]"></span>
+        <span class="text-xs font-bold uppercase tracking-wide text-[var(--text-primary)]">
+          {isRu ? 'Ось 1 · Внутри одного запроса (KV Memory)' : 'Axis 1 · Within One Request (KV Memory)'}
+        </span>
+      </div>
+      <p class="mt-1.5 text-xs text-[var(--text-secondary)]">
+        {isRu
+          ? 'Отвечает на вопрос «ЧТО мы считаем, сжимаем, выгружаем и переносим».'
+          : 'Answers "WHAT we compute, compress, offload, and transfer."'}
+      </p>
+      <div class="mt-3 flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+        <span class="rounded-md bg-[var(--color-write-soft)] px-2 py-1 text-[var(--color-write)]">Prefill</span>
+        <span class="text-[var(--text-muted)]">→</span>
+        <span class="rounded-md bg-[var(--bg-surface)] px-2 py-1 text-[var(--text-primary)] border border-[var(--border-subtle)]">
+          MLA / GQA / FP8
+        </span>
+        <span class="text-[var(--text-muted)]">→</span>
+        <span class="rounded-md bg-[var(--bg-surface)] px-2 py-1 text-[var(--text-primary)] border border-[var(--border-subtle)]">
+          Paged Blocks
+        </span>
+        <span class="text-[var(--text-muted)]">→</span>
+        <span class="rounded-md bg-[var(--color-evict-soft)] px-2 py-1 text-[var(--color-evict)]">
+          MFlashKV / DRAM
+        </span>
+        <span class="text-[var(--text-muted)]">→</span>
+        <span class="rounded-md bg-[var(--bg-surface)] px-2 py-1 text-[var(--text-primary)] border border-[var(--border-subtle)]">
+          Decode
+        </span>
+      </div>
+    </div>
+
+    <!-- Axis 2: Cross-request Prefix Reuse -->
+    <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 p-4">
+      <div class="flex items-center gap-2">
+        <span class="inline-block h-2.5 w-2.5 rounded-full bg-[var(--color-hit)]"></span>
+        <span class="text-xs font-bold uppercase tracking-wide text-[var(--text-primary)]">
+          {isRu ? 'Ось 2 · Между запросами (Prefix & Modular Reuse)' : 'Axis 2 · Across Requests (Prefix & Modular Reuse)'}
+        </span>
+      </div>
+      <p class="mt-1.5 text-xs text-[var(--text-secondary)]">
+        {isRu
+          ? 'Отвечает на вопрос «КАК мы переиспользуем KV и во что это обходится».'
+          : 'Answers "HOW we reuse KV across turns and what it costs in latency, spend, and risk."'}
+      </p>
+      <div class="mt-3 flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+        <span class="rounded-md bg-[var(--color-hit-soft)] px-2 py-1 text-[var(--color-hit)]">
+          Hash / Radix / CacheBlend
+        </span>
+        <span class="text-[var(--text-muted)]">→</span>
+        <span class="rounded-md bg-[var(--bg-surface)] px-2 py-1 text-[var(--text-primary)] border border-[var(--border-subtle)]">
+          Router (llm-d / Dynamo)
+        </span>
+        <span class="text-[var(--text-muted)]">→</span>
+        <span class="rounded-md bg-[var(--bg-surface)] px-2 py-1 text-[var(--text-primary)] border border-[var(--border-subtle)]">
+          APIs & Agents
+        </span>
+        <span class="text-[var(--text-muted)]">→</span>
+        <span class="rounded-md bg-[var(--color-drift-soft)] px-2 py-1 text-[var(--color-drift)]">
+          ROI & PROMPTPEEK
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5 Cache Planes strip -->
+  <div class="mt-4 border-t border-[var(--border-subtle)] pt-3">
+    <div class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+      {isRu ? '5 плоскостей кэширования (никогда не смешивайте в телеметрии)' : '5 Cache Planes (Never Merge in Telemetry)'}
+    </div>
+    <div class="grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
+      <div class="rounded-lg border border-[var(--color-hit)]/40 bg-[var(--color-hit-soft)] px-2.5 py-2">
+        <div class="font-mono font-bold text-[var(--color-hit)]">engine_kv</div>
+        <div class="mt-0.5 text-[11px] text-[var(--text-secondary)]">vLLM / SGLang / TRT-LLM</div>
+      </div>
+      <div class="rounded-lg border border-[var(--color-evict)]/40 bg-[var(--color-evict-soft)] px-2.5 py-2">
+        <div class="font-mono font-bold text-[var(--color-evict)]">external_kv</div>
+        <div class="mt-0.5 text-[11px] text-[var(--text-secondary)]">MFlashKV / Mooncake / LMCache</div>
+      </div>
+      <div class="rounded-lg border border-[var(--color-write)]/40 bg-[var(--color-write-soft)] px-2.5 py-2">
+        <div class="font-mono font-bold text-[var(--color-write)]">provider_prompt</div>
+        <div class="mt-0.5 text-[11px] text-[var(--text-secondary)]">OpenAI / Claude / Gemini</div>
+      </div>
+      <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-2">
+        <div class="font-mono font-bold text-[var(--text-primary)]">gateway_response</div>
+        <div class="mt-0.5 text-[11px] text-[var(--text-secondary)]">{isRu ? 'Точный ответ прокси' : 'Exact proxy response'}</div>
+      </div>
+      <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-2">
+        <div class="font-mono font-bold text-[var(--text-primary)]">semantic_response</div>
+        <div class="mt-0.5 text-[11px] text-[var(--text-secondary)]">{isRu ? 'Похожий ответ (embeddings)' : 'Embedding similarity'}</div>
+      </div>
+    </div>
+  </div>
+</figure>
