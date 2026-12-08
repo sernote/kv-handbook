@@ -20,8 +20,8 @@ import BenchmarkE1Chart from '@/components/charts/BenchmarkE1Chart';
 
 <DecisionSummary
   locale="en"
-  cost="One mutated token at index 0 of a 16K prompt invalidates every downstream block hash, turning a ~56 ms warm hit into a ~2,665 ms cold prefill (47× slower)."
-  latency="Warm vLLM APC holds TTFT nearly flat (~49–56 ms) from 1K to 16K tokens, while cold prefill scales super-linearly."
+  cost="One mutated token at index 0 of a 16K prompt invalidates every downstream block hash, turning a ~99 ms warm hit into a ~5,692 ms cold prefill (57.6× slower)."
+  latency="Warm vLLM APC holds TTFT nearly flat (~75–99 ms) from 1K to 16K tokens, while cold prefill scales super-linearly."
   risk="Hidden BPE boundary shifts, JSON key ordering, or mismatched PYTHONHASHSEED silently drop hits with zero error logs."
   takeaway="Lock down canonical rendering, match block granularity to your workload, and verify block-level hit telemetry before scaling GPU replicas."
 />
@@ -66,14 +66,14 @@ Single-node prefix caching is no longer a one-engine story. Three production eng
 
 <h2 id="benchmark-e1">Empirical Proof: Experiment E1 (Live GPU Measurement)</h2>
 
-Theory is cheap; real latency curves tell the truth. We ran **Experiment E1** (`notebooks/e1_vllm_apc_block_sweep.py`) on a single **NVIDIA L4 (24 GB)** running **vLLM `0.35.0`** with `Qwen/Qwen2.5-3B-Instruct` (`bfloat16`), sweeping prefix lengths from **1,024 to 16,384 tokens** across `block_size = 16` and `32`, plus a **1-token mid-prefix drift probe at 4,096 tokens**:
+Theory is cheap; real latency curves tell the truth. We ran **Experiment E1** (`notebooks/e1_vllm_apc_block_sweep.py`) on a single **NVIDIA L4 (24 GB)** running **vLLM `0.35.0`** with **`Qwen/Qwen3-8B`** (`bfloat16`), sweeping prefix lengths from **1,024 to 16,384 tokens** across `block_size = 16` and `32`, plus a **1-token mid-prefix drift probe at 4,096 tokens**:
 
 <BenchmarkE1Chart client:load locale="en" />
 
 Three concrete engineering lessons jump straight off the measured curves:
-1. **Warm TTFT stays nearly flat while cold prefill explodes:** at 16K tokens (`block_size = 16`), cold prefill takes **2,664.6 ms**, while warm APC responds in **56.2 ms** (**47.4× speedup**; **50.5×** at `block_size = 32`).
-2. **`block_size = 16` vs `32` is nearly identical on aligned prefixes:** at 16K, `block_size = 32` is slightly faster on warm hits (`53.2 ms` vs `56.2 ms`, less block-table overhead), but wastes up to 31 uncached tail tokens on unaligned boundaries.
-3. **Mid-prefix drift is brutally linear:** mutating **one single token** at 0% of a warmed 4K prefix (`50.9 ms` warm) immediately jumps TTFT back to **507.5 ms** (full cold cost). Moving that single mutation to 50% cuts it to **281.7 ms**; moving it to 95% brings it down to **57.5 ms**. Every token you push *later* in the prompt directly buys back prefill latency.
+1. **Warm TTFT stays nearly flat while cold prefill explodes:** at 16K tokens (`block_size = 16`), cold prefill takes **5,691.6 ms**, while warm APC responds in **98.8 ms** (**57.6× speedup**; **60.8×** at `block_size = 32`, `96.1 ms` vs `5,845.0 ms`).
+2. **`block_size = 16` vs `32` is nearly identical on aligned prefixes:** at 16K, `block_size = 32` is slightly faster on warm hits (`96.1 ms` vs `98.8 ms`, less block-table overhead), but wastes up to 31 uncached tail tokens on unaligned boundaries.
+3. **Mid-prefix drift is brutally linear:** mutating **one single token** at 0% of a warmed 4K prefix (`80.9 ms` warm) immediately jumps TTFT back to **1,176.8 ms** (full cold cost `1,178.6 ms`). Moving that single mutation to 50% cuts it to **638.1 ms**; moving it to 95% brings it down to **117.1 ms**. Every token you push *later* in the prompt directly buys back prefill latency.
 
 <h2 id="tokenization-drift">Tokenization, Chat Templates & Serialization Drift (AP-2 / AP-3)</h2>
 

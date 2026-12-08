@@ -17,7 +17,7 @@ import torch
 from transformers import AutoTokenizer
 from vllm import LLM, SamplingParams
 
-MODEL_ID = "Qwen/Qwen2.5-3B-Instruct"
+MODEL_ID = "Qwen/Qwen3-8B"
 PREFIX_LENGTHS = [1024, 2048, 4096, 8192, 16384]
 BLOCK_SIZES = [16, 32]
 WARM_RUNS = 5
@@ -71,8 +71,8 @@ def run_benchmark():
             dtype="bfloat16",
             enable_prefix_caching=True,
             block_size=bs,
-            max_model_len=20480,
-            gpu_memory_utilization=0.88,
+            max_model_len=18432,
+            gpu_memory_utilization=0.92,
             enforce_eager=True,
         )
 
