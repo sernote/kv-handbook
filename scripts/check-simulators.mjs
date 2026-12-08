@@ -60,6 +60,33 @@ for (const pol of ['round-robin', 'sticky-session', 'prefix-pure', 'prefix-queue
   assert(cliff.totalEvictions > 0, `Eviction Cliff (20 dialogues, 4x3=12 slots): ${pol} should have evictions > 0, got ${cliff.totalEvictions}`);
 }
 
+// 3. Phase 3 Simulator checks (Agent Loop, Honest ROI, Prefix Clinic)
+const p3Path = path.join(ROOT, 'src', 'lib', 'phase3-simulators-math.ts');
+const p3Js = ts.transpileModule(fs.readFileSync(p3Path, 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const p3 = await import(`data:text/javascript;base64,${Buffer.from(p3Js).toString('base64')}`);
+
+const loopClean = p3.simulateAgentLoop({ mcpDrift: false, ap15EffortToggle: false, compaction: 'append-only' });
+const loopMcp = p3.simulateAgentLoop({ mcpDrift: true, ap15EffortToggle: false, compaction: 'append-only' });
+const loopRolling = p3.simulateAgentLoop({ mcpDrift: false, ap15EffortToggle: false, compaction: 'rolling-window' });
+const loopCompact = p3.simulateAgentLoop({ mcpDrift: false, ap15EffortToggle: false, compaction: 'checkpoint-compact' });
+assert(loopMcp.totalCostUsd > loopClean.totalCostUsd, 'AgentLoop: MCP drift must cost more than clean append-only');
+assert(loopRolling.totalCostUsd > loopCompact.totalCostUsd, 'AgentLoop: rolling-window must cost more than checkpoint-compact');
+assert(loopCompact.effectiveHitPct > loopRolling.effectiveHitPct, 'AgentLoop: checkpoint-compact must have higher hit rate than rolling-window');
+
+const roi125 = p3.calcHonestRoi({ inputTokens: 8000, outputTokens: 1000, hitRatePct: 90, priceInPer1M: 3, priceOutPer1M: 15, writeMult: 1.25, readMult: 0.1, readsPerWrite: 10, monthlyReqsK: 500 });
+const roiChurn = p3.calcHonestRoi({ inputTokens: 8000, outputTokens: 1000, hitRatePct: 90, priceInPer1M: 3, priceOutPer1M: 15, writeMult: 2.0, readMult: 0.1, readsPerWrite: 1, monthlyReqsK: 500 });
+assert(roi125.nMinReads === 1, `ROI 1.25x/0.1x: expected nMinReads=1, got ${roi125.nMinReads}`);
+assert(roiChurn.nMinReads === 2, `ROI 2.0x/0.1x: expected nMinReads=2, got ${roiChurn.nMinReads}`);
+assert(roiChurn.writeChurnLoss && roiChurn.totalSavingsPct < 0, `ROI Short-Churn Trap: expected negative savings, got ${roiChurn.totalSavingsPct.toFixed(1)}%`);
+
+const clinic = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'data', 'clinic-demo.json'), 'utf8'));
+const c0 = p3.analyzeClinicStep(clinic.steps[0]);
+const c5 = p3.analyzeClinicStep(clinic.steps[5]);
+assert(c0.firstDiffKey === 'instructions' && c0.matchPct < 20, `Clinic Step 0: expected instructions divergence <20%, got ${c0.firstDiffKey} (${c0.matchPct}%)`);
+assert(c5.firstDiffKey === 'input' && c5.matchPct > 75, `Clinic Step 5: expected input divergence >75%, got ${c5.firstDiffKey} (${c5.matchPct}%)`);
+
 if (errors.length > 0) {
   console.error('\nSimulator invariant check FAILED:');
   for (const e of errors) console.error('  -', e);
@@ -67,5 +94,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `OK: simulator checks passed (Roofline Ex1=${ex1.recomputeMs.toFixed(0)}ms vs ${ex1.restoreMs.toFixed(0)}ms; Hot-Tenant p99: pure=${hotPure.p99}ms vs queue=${hotQueue.p99}ms; Shared N=8 hit: sticky=${sharedSticky.hitRatePct}% vs prefix=${sharedPrefix.hitRatePct}%).`,
+  `OK: simulator checks passed (Roofline Ex1=${ex1.recomputeMs.toFixed(0)}ms vs ${ex1.restoreMs.toFixed(0)}ms; Hot-Tenant p99: pure=${hotPure.p99}ms vs queue=${hotQueue.p99}ms; AgentLoop: clean=$${loopClean.totalCostUsd.toFixed(3)} vs rolling=$${loopRolling.totalCostUsd.toFixed(3)} vs compact=$${loopCompact.totalCostUsd.toFixed(3)}; ROI churn=${roiChurn.totalSavingsPct.toFixed(1)}%; Clinic: ${c0.matchPct}% -> ${c5.matchPct}%).`,
 );

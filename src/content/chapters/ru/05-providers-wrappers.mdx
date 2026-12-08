@@ -3,9 +3,9 @@ partNumber: 5
 chapterSlug: "05-providers-wrappers"
 locale: "ru"
 title: "Managed-провайдеры, гейтвеи и ловушки обёрток"
-subtitle: "Автоматическое и явное кэширование у 20+ провайдеров и обёрток, Batch API и контракт учёта usage."
+subtitle: "Автоматическое и явное кэширование у 20 провайдеров и обёрток, Batch API и контракт учёта usage."
 summary: "Разбирает специфику провайдеров, платную запись, скрытые потери кэша в прокси/SDK и разницу счётчиков usage (включённых в input_tokens и раздельных)."
-status: "planned"
+status: "complete"
 readingPaths: ["cto", "product", "infra"]
 simulators: ["Живая матрица провайдеров и движков"]
 experiments: []
@@ -14,10 +14,12 @@ sectionIds: ["implicit-vs-explicit", "wrappers-gateways", "batch-and-cache", "us
 
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
+import MarginNote from '@/components/editorial/MarginNote.astro';
+import ProviderMatrixWidget from '@/components/widgets/ProviderMatrixWidget';
 
 <DecisionSummary
   locale="ru"
-  cost="Платная запись кэша (например, 1,25× на GPT-5.6+ или варианты TTL у Anthropic) способна увеличить счёт, если префиксы обновляются быстрее точки окупаемости."
+  cost="Платная запись кэша (1,25× на GPT-5.6+ или 5m TTL у Anthropic, 2,0× на 1h TTL) способна увеличить счёт, если префиксы обновляются быстрее точки окупаемости."
   latency="Мультипровайдерские шлюзы (OpenRouter fallback, cross-region Bedrock) тихо сбрасывают локальность при каждом переключении апстрима."
   risk="Путаница счётчиков usage (входят ли кэшированные токены в input_tokens или считаются отдельно) и трактовка пустого поля как нуля ломают любой расчёт ROI."
   takeaway="Проверяйте фактический wire-эндпоинт, нормализуйте usage по единому контракту и сверяйте даты Freshness Gate перед оценкой вендора."
@@ -25,20 +27,40 @@ import Callout from '@/components/editorial/Callout.astro';
 
 ## Автоматическое (неявное) и явное кэширование у провайдеров
 
-Сравниваем автоматический (`implicit`) и явный (`explicit`) режимы у OpenAI (включая GPT-5.6+ paid writes, `prompt_cache_options`, `prewarm`), Anthropic (`cache_control`, TTL 5m/1h), Gemini (Context Caching против `previous_interaction_id`), Bedrock, Azure, DeepSeek, Moonshot/Kimi, Qwen, MiniMax, xAI, Mistral, YandexGPT и z.ai — на базе синхронизированного `providers.json`.
+Управляемые API работают в двух режимах, причём многие флагманские провайдеры поддерживают **оба** на одном семействе моделей:
+- **Автоматическое (неявное, `implicit`) кэширование:** провайдер сам хэширует начало промпта без специальных маркеров (авторежим OpenAI, дисковый кэш DeepSeek, автокэш Gemini, xAI, Mistral). Обычно без наценки за запись, но с коротким TTL по best effort и строгим порогом длины (например, **1 024 токена** на OpenAI GPT-5.6+).
+- **Явное (`explicit`) кэширование:** вы сами расставляете контрольные точки или создаёте объекты кэша (`cache_control` у Anthropic, `prompt_cache_options` / `prompt_cache_breakpoint` на OpenAI GPT-5.6+, `cachePoint` в Amazon Bedrock, Context Caching у Gemini). Даёт более предсказуемый TTL (5 минут или 1 час), но требует **платной записи** (`1,25×`–`2,0×`) либо оплаты хранения.
+
+<ProviderMatrixWidget client:visible locale="ru" />
 
 ## Минное поле обёрток и шлюзов
 
-Разбираем sticky routing и fallback в OpenRouter, LiteLLM, Vercel AI SDK (`prepareStep`, `convertToModelMessages`) и Mastra (`ResponseCache` против префикс-кэша провайдера).
+Даже если ваше приложение собирает побайтово стабильный префикс, **шлюзы и клиентские SDK** нередко ломают кэш по дороге к модели:
+- **OpenRouter:** sticky routing, `provider.order` / `only` / `ignore` и автоматический fallback напрямую решают, попадёт ли второй шаг диалога на тот же апстрим. Кэш ответов шлюза нужно держать строго отдельно от префикс-кэша провайдера.
+- **Amazon Bedrock и Azure OpenAI:** кэш привязан к конкретному deployment, региону и профилю (`cachePoint` в `Converse` / `InvokeModel` на Bedrock; PTU против Standard и отставание по фичам от прямого OpenAI в Azure). Нельзя переносить флаги прямого API без проверки.
+- **Vercel AI SDK и Mastra:** проверяйте `providerOptions`, `convertToModelMessages` и `prepareStep` `activeTools` (`AP-4`) на скрытые перестановки схем и инструментов; в Mastra не выдавайте попадания `ResponseCache` за префикс-кэш провайдера.
+- **LiteLLM и внутренние прокси:** убедитесь, что прокси пробрасывает кэш-поля и beta-заголовки (`prompt_cache_key`, `cache_control`) и не обрезает вложенные поля `usage`.
 
 ## Batch API и префикс-кэш
 
-Уточняем, как сочетаются Batch API и кэширование префиксов у Anthropic и OpenAI.
+Частый вопрос: складывается ли 50%-ная скидка **Batch API** с **префикс-кэшем**? Ответ зависит от провайдера, модели и порядка исполнения:
+- **Anthropic Message Batches:** поддерживает prompt caching, и скидки могут суммироваться, **но** запросы внутри батча выполняются асинхронно и параллельно. Попадания идут по best effort — нельзя положить «прогревающий» запрос первой строкой JSONL и рассчитывать, что остальные пойдут строго после него.
+- **OpenAI Batch API:** смотрите именно **таблицу тарифов Batch для конкретной модели**. Наличие кэша в обычном API не гарантирует скидку в Batch (у части моделей в колонке Batch cached input стоит прочерк; для новых моделей отдельно проверяйте и цену записи).
 
-## Контракт учёта usage (Usage Evidence Contract)
-
-Разводим счётчики, входящие в общий `input_tokens` (`cached_tokens`, `total_cached_tokens`), и раздельные счётчики сверх `input_tokens` (`cache_read_input_tokens`), отличаем явный `0` от `null`/пропуска и разбираем потери телеметрии на границе I/O.
-
-<Callout locale="ru" type="tip" title="Синхронизированная матрица провайдеров">
-Интерактивный виджет № 4 будет рендериться напрямую из <code>src/data/providers.json</code> с датами свежести и SHA-256 контролем из <code>audit-prompt-caching</code>.
+<Callout locale="ru" type="warning" title="Не складывайте проценты скидок — сравнивайте итоговую цену задачи">
+Сравнивайте итоговую стоимость выполненной задачи на одной модели и наборе данных: обычный API с фактическими reads/writes против Batch API с его реальными reads/writes, сроком готовности и долей ошибок.
 </Callout>
+
+## Контракт учёта usage
+
+Любой аудит рассыпается, если телеметрия не отличает **нулевые попадания** от **потерянных данных**. Закрепите четыре правила в нормализаторе `usage`:
+1. **Различайте знаменатель счётчиков:**
+   - **Включённые (`OpenAI`, `Gemini`):** `cached_tokens` / `total_cached_tokens` *уже входят* в `prompt_tokens` / `input_tokens`. Hit rate = `cached / input_tokens`.
+   - **Раздельные (`Anthropic`):** `cache_read_input_tokens` и `cache_creation_input_tokens` идут *сверх* некэшированного `input_tokens`. Полный вход = `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`.
+2. **Не превращайте `null` и отсутствующие поля в `0`:** адаптер SDK, который отбросил `prompt_tokens_details`, даёт пробел в наблюдении, а не 0% hit rate.
+3. **Отделяйте счётчики провайдера от оценок токенизатора:** инструменты наблюдаемости (например, Langfuse) умеют оценивать токены по тексту запроса и ответа — это удобно для грубого учёта, но **не доказывает** чтение кэша.
+4. **Сохраняйте wire-эндпоинт и вендора в каждой записи usage**, чтобы OpenAI-совместимые обёртки (Moonshot, Qwen, DeepSeek, OpenRouter) считались по правильному знаменателю.
+
+<MarginNote locale="ru" label="Проверка актуальности (Freshness Gate)">
+Пороги длины, варианты TTL и множители платной записи меняются ежеквартально. Перед фиксацией архитектуры сверьте дату <code>last_reviewed</code> в матрице выше и актуальную таблицу цен провайдера.
+</MarginNote>

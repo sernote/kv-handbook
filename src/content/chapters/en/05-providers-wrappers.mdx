@@ -3,9 +3,9 @@ partNumber: 5
 chapterSlug: "05-providers-wrappers"
 locale: "en"
 title: "Managed Providers, Gateways & Wrapper Traps"
-subtitle: "Implicit vs explicit caching across 20+ providers and wrappers, Batch API, and the Usage Evidence Contract."
+subtitle: "Implicit vs explicit caching across 20 providers and wrappers, Batch API, and the Usage Evidence Contract."
 summary: "Demystifies provider-specific caching semantics, paid writes, proxy fallback traps, and inclusive vs additive usage accounting."
-status: "planned"
+status: "complete"
 readingPaths: ["cto", "product", "infra"]
 simulators: ["Live Provider & Engine Matrix"]
 experiments: []
@@ -14,10 +14,12 @@ sectionIds: ["implicit-vs-explicit", "wrappers-gateways", "batch-and-cache", "us
 
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
+import MarginNote from '@/components/editorial/MarginNote.astro';
+import ProviderMatrixWidget from '@/components/widgets/ProviderMatrixWidget';
 
 <DecisionSummary
   locale="en"
-  cost="Paid cache writes (e.g., 1.25× on GPT-5.6+ or Anthropic TTL tiers) can increase your bill if prefixes churn before break-even reads."
+  cost="Paid cache writes (1.25× on GPT-5.6+ or Anthropic 5m TTL, 2.0× on 1h TTL) can increase your bill if prefixes churn before break-even reads."
   latency="Multi-provider gateways (OpenRouter fallback, cross-region Bedrock) silently reset cache locality whenever traffic shifts upstream."
   risk="Confusing inclusive vs additive usage counters or treating missing/null fields as zero invalidates every ROI calculation."
   takeaway="Verify the exact wire endpoint, normalize usage under one contract, and check Freshness Gate dates before committing to vendor assumptions."
@@ -25,20 +27,40 @@ import Callout from '@/components/editorial/Callout.astro';
 
 ## Implicit vs Explicit Caching Across Major Providers
 
-Compares OpenAI (GPT-5.6+ paid writes, `prompt_cache_options`, `prewarm`), Anthropic (`cache_control`, 5m/1h TTL), Gemini (Context Caching vs `previous_interaction_id`), Bedrock, Azure, DeepSeek, Moonshot/Kimi, Qwen, MiniMax, xAI, Mistral, YandexGPT, and z.ai — backed by our 3-tier synced `providers.json`.
+Managed LLM APIs fall into two operational modes — and several flagship providers now support **both** on the same model family:
+- **Automatic (implicit) caching:** the provider hashes the prefix automatically with no extra request syntax (OpenAI automatic mode, DeepSeek disk-backed cache, Gemini automatic prefix cache, xAI, Mistral). Usually zero write premium, but shortest/best-effort TTL and strict minimum length (e.g., **1,024 tokens** on OpenAI GPT-5.6+).
+- **Explicit caching:** you place explicit breakpoints or create cache objects (`cache_control` on Anthropic, `prompt_cache_options` / `prompt_cache_breakpoint` on OpenAI GPT-5.6+, `cachePoint` on Amazon Bedrock, Context Caching objects on Gemini). Gives stronger retention guarantees (e.g., 5m or 1h TTL) at the price of a **paid write multiplier** (`1.25×`–`2.0×`) or storage billing.
+
+<ProviderMatrixWidget client:visible locale="en" />
 
 ## The Wrapper & Gateway Minefield
 
-Inspects OpenRouter sticky routing and fallback, LiteLLM, Vercel AI SDK (`prepareStep`, `convertToModelMessages`), and Mastra (`ResponseCache` vs provider prefix reuse).
+Even when your application code sends a byte-identical prefix, **gateways and client SDKs** can silently break caching between your process and the model:
+- **OpenRouter:** sticky routing, `provider.order` / `only` / `ignore`, and automatic upstream fallback directly decide whether Turn 2 hits the same backend as Turn 1. Keep gateway response caching strictly separate from upstream prefix reuse.
+- **Amazon Bedrock & Azure OpenAI:** caching is scoped to the exact deployment, region, and inference profile (`Converse` / `InvokeModel` `cachePoint` on Bedrock; PTU vs Standard and feature-parity lag vs direct OpenAI on Azure). Never copy direct-API flags blindly.
+- **Vercel AI SDK & Mastra:** inspect `providerOptions`, `convertToModelMessages`, and `prepareStep` `activeTools` (`AP-4`) for silent schema or tool-order rewrites; in Mastra, never count `ResponseCache` hits as provider prefix hits.
+- **LiteLLM & custom proxies:** verify whether the proxy forwards provider-specific cache headers/fields (`prompt_cache_key`, `cache_control`, beta headers) and preserves raw `usage` details untouched.
 
 ## Batch API & Prefix Caching
 
-Clarifies how Batch APIs interact with prompt caching across Anthropic and OpenAI.
+Teams frequently ask whether **Batch API discounts (50% off)** stack with **prefix caching**. The answer depends on the provider, model, and execution order:
+- **Anthropic Message Batches:** supports prompt caching and discounts can combine, **but** batch items execute asynchronously and in parallel. Cache hits are best effort — you cannot put a “warmup” request on line 1 of a JSONL file and assume lines 2..N will run after it.
+- **OpenAI Batch API:** check the **Batch pricing table for the exact model** rather than assuming standard-mode caching carries over (some models list a Batch cached-input rate while others show a dash; verify write pricing on newer models too).
+
+<Callout locale="en" type="warning" title="Never stack discount percentages — compare total task cost">
+Compare finished task cost on the same model and dataset: standard API with measured cache reads/writes vs Batch API with actual reads/writes, turnaround SLA, and error rate.
+</Callout>
 
 ## The Usage Evidence Contract
 
-Distinguishes inclusive (`cached_tokens`, `total_cached_tokens`) from additive (`cache_read_input_tokens`) counters, explicit `0` from absent/`null`, and traces I/O-level telemetry loss.
+Every audit fails if telemetry cannot distinguish **zero cache hits** from **missing data**. Enforce four rules in your usage normalizer:
+1. **Separate inclusive from additive denominators:**
+   - **Inclusive (`OpenAI`, `Gemini`):** `cached_tokens` / `total_cached_tokens` is *already included* inside `prompt_tokens` / `input_tokens`. Hit rate = `cached / input_tokens`.
+   - **Additive (`Anthropic`):** `cache_read_input_tokens` and `cache_creation_input_tokens` are reported *on top of* uncached `input_tokens`. Total input = `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`.
+2. **Never coerce `null` or absent fields to `0`:** an SDK adapter that strips `prompt_tokens_details` produces missing telemetry, not a 0% hit rate.
+3. **Distinguish provider-reported counters from tokenizer estimates:** observability tools (such as Langfuse) can estimate token counts from prompt/response text when provider usage is absent — useful for rough cost tracking, **useless** for proving cache reads.
+4. **Record the wire endpoint and vendor explicitly** alongside every usage row so OpenAI-compatible wrappers (Moonshot, Qwen, DeepSeek, OpenRouter) resolve under the right denominator contract.
 
-<Callout locale="en" type="tip" title="Synced Provider Matrix">
-Interactive Widget #4 will render directly from <code>src/data/providers.json</code> with live SHA-256 provenance dates synced from <code>audit-prompt-caching</code>.
-</Callout>
+<MarginNote locale="en" label="Freshness Gate">
+Provider thresholds, TTL tiers, and paid-write multipliers change quarterly. Always verify the <code>last_reviewed</code> date in the matrix above and confirm against official vendor pricing docs before locking a multi-month architecture.
+</MarginNote>

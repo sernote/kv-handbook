@@ -5,7 +5,7 @@ locale: "en"
 title: "Agentic Loops, Tools, MCP & Context Engineering"
 subtitle: "Why short prompts can cost more than long ones, dynamic MCP tool drift, AP-15 effort changes, and cache-preserving compaction."
 summary: "Turns prefix caching into a first-class design principle for multi-turn coding and enterprise agents — grounded in real OSS audits."
-status: "planned"
+status: "complete"
 readingPaths: ["product", "infra"]
 simulators: ["15-Turn Agent Loop & Compaction Timeline"]
 experiments: []
@@ -14,31 +14,68 @@ sectionIds: ["prompt-anatomy", "dynamic-tools-mcp", "effort-continuity-ap15", "c
 
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
+import MarginNote from '@/components/editorial/MarginNote.astro';
+import AgentLoopSimulator from '@/components/simulators/AgentLoopSimulator';
 
 <DecisionSummary
   locale="en"
-  cost="In a 20-turn coding agent, 90%+ of tokens are repeated input; breaking the prefix mid-loop multiplies trajectory cost by 5×–10×."
+  cost="In a 15–20 turn coding agent, 90%+ of tokens are repeated input; breaking the prefix mid-loop multiplies trajectory cost by 3×–10×."
   latency="Stable prefixes keep each agent step responsive even as conversation history grows past 100K tokens."
-  risk="Naive rolling-window truncation, dynamic tool injection, or per-step reasoning effort toggles silently reset cache reuse to 0%."
-  takeaway="Keep tools, schemas, and early anchors immutable; use allow-lists/deferred loading, native effort updates (AP-15), and checkpoint compaction."
+  risk="Naive rolling-window truncation, dynamic MCP tool injection, or top-level reasoning effort toggles silently reset cache reuse to 0%."
+  takeaway="Keep tools, schemas, and early anchors immutable; use allow-lists or deferred loading, native effort updates (AP-15), and checkpoint compaction."
 />
 
 ## Prompt Anatomy & Segment Stability
 
-Orders every request segment from static to volatile (tools → schemas → system → static docs → semi-static memory → append-only history → volatile turn metadata) and shows why “shorter prompt ≠ cheaper prompt”.
+In multi-turn agents, **“shorter prompt ≠ cheaper prompt”**. Dropping 500 old tokens from the middle of a 20K prompt saves 500 input tokens while invalidating the next 10,000 cached tokens — turning cheap `0.1×` reads into expensive `1.0×`–`1.25×` writes.
+
+Order every request strictly from **most static** to **most dynamic**:
+1. **Tool catalog & JSON schemas** (sorted canonically, `sort_keys=True`, no dynamic defaults).
+2. **Static system prompt** (role, policies, output rubric — zero timestamps, UUIDs, or `cwd`).
+3. **Static repository / project context** (repo map, architecture docs).
+4. **Semi-static memory** (updated only at explicit checkpoints, never rewritten every turn).
+5. **Append-only conversation & tool-call history**.
+6. **Current turn metadata & user input** (`timestamp`, `request_id`, `cwd`, active mode flags).
 
 ## Dynamic Tools & MCP Drift (AP-4)
 
-Analyzes why mutating `activeTools` or MCP server catalogs mid-session destroys prefix hits, and compares stable full catalogs + verified `allowed_tools`, tool search, and deferred loading.
+Modern agents connect to dozens of MCP servers and dynamically filter `activeTools` per step (`get_active_tools`, `prepareStep`). Because tools sit at the very start of the wire payload, adding, removing, or reordering **one single tool** invalidates the entire conversation prefix (`AP-4`).
+
+Three production patterns avoid `AP-4` without bloating tool selection:
+- **Stable full catalog + verified allow-list / logit masking:** keep the tool definitions byte-identical across turns and restrict callable tools via `allowed_tools` (when supported without rewriting the prefix) or state-machine logit masking (the pattern documented by Manus).
+- **Tool search / deferred loading:** expose one compact `search_tools` meta-tool in the static prefix and load full definitions lazily into append-only history.
+- **Stable role-based toolsets:** if you must split tools, partition into a small fixed set of immutable toolsets rather than per-turn dynamic subsets.
 
 ## Mid-Conversation Reasoning & Effort Changes (AP-15)
 
-Explains why toggling request-level `reasoning.effort` or thinking budgets rewrites the prefix, and documents native workarounds (`configuration_update` on GPT-6 standard single-agent routes; per-message `output_config.effort` on supported Claude models).
+Teams often try to save cost by routing simple agent steps to `low` effort and hard steps to `high` effort. Toggling top-level `reasoning.effort` or `thinking.budget_tokens` mid-conversation rewrites the request configuration prefix and breaks the cache (`AP-15`).
+
+<Callout locale="en" type="warning" title="AP-15: Use native mid-conversation effort updates where supported">
+Hold top-level effort constant inside a cached conversation. On standard single-agent <code>gpt-6</code> / <code>gpt-6-astra</code> / <code>gpt-6-sol</code> / <code>gpt-6-luna</code> / <code>gpt-6.1-sol</code> routes, append a <code>configuration_update</code> input item (never in <code>pro mode</code>). On supported Claude 5 / 5.1 / 5.2 / 5.5 models, append an effort-only <code>role: system</code> message with the <code>mid-conversation-output-config</code> beta header (on <code>claude-sonnet-5-5</code> and <code>claude-haiku-5-5</code>, vary effort only under <code>adaptive thinking</code> — never under <code>between_tools</code> or <code>disabled</code> thinking).
+</Callout>
+
+<AgentLoopSimulator client:visible locale="en" />
+
+Try three concrete checks in Simulator #5 above:
+1. Start on **Append-Only** (`$0.306`, `87%` effective hit) and switch to **Rolling Window**: even though prompts are shorter, breaking the prefix on every turn `7..15` triples trajectory cost to **`$0.891`** (**`2.91×`**!).
+2. Switch to **Checkpoint /compact**: compacting once at turn 9 while keeping the `12K` static prefix intact brings cost down to **`$0.292`** — cheaper than both rolling-window and raw append-only.
+3. On **Append-Only**, toggle **MCP Tool Drift (AP-4)** and **Effort Toggle (AP-15)**: watch just 5 mid-loop resets push cost up sharply despite identical task output.
 
 ## Cache-Preserving Compaction & Real AI Harness Architectures
 
-Contrasts rolling-window eviction against **warm-cache `/compact` summarization** (Anthropic / Claude Code), **logit/state-machine tool masking & filesystem pointers** (Manus), and anchor-preserving compaction. Includes side-by-side harness breakdowns of **Claude Code**, **OpenAI Codex CLI**, **Cline**, **Aider** (`--cache-prompts`), **OpenCode**, **HumanLayer**, and **Warp**.
+When a coding agent approaches the context limit, **how** you compact determines whether you keep or destroy prefix caching:
+- **Rolling-window truncation (worst):** drops the oldest turns on every step, causing 100% prefix misses from that turn onward.
+- **Micro-compaction / tool-result clearing:** clears bulky old tool outputs only at explicit checkpoints, never continuously on every turn.
+- **Warm-cache checkpoint `/compact` (Claude Code):** summarizes history once into an append-only checkpoint while keeping the static system prompt, tool catalog, and early anchors intact so turns `t+1..N` immediately resume warm cache hits.
 
-<Callout locale="en" type="empirics" title="Planned Interactive Simulator #5">
-Step through a 15-turn agent trajectory while toggling MCP tool drift, AP-15 effort swaps, and compaction policies to watch cumulative cost and hit rate respond in real time.
-</Callout>
+| Harness | Primary cache-preserving architecture | Key operational lesson |
+|---|---|---|
+| **Claude Code** | Static/dynamic system boundary + warm-cache `/compact` + micro-compaction | Never edit static system header mid-session; compact at discrete checkpoints |
+| **OpenAI Codex CLI** | Canonical prefix layout + native `configuration_update` + checkpoint compaction | Verify wire payload stability across forks and reasoning effort changes |
+| **Manus** | Append-only context + logit/state-machine tool masking + filesystem pointers + tail recitation | Treat KV-cache hit rate as the #1 production agent metric |
+| **Aider** | `--cache-prompts` + stable repository map placement | Keep repo map stable at the top; append file diffs at the tail |
+| **Cline / OpenCode / Warp** | Tool-list canonicalization + explicit cache breakpoints | Audit dynamic environment metadata (`cwd`, git branch, timestamps) for `AP-1`/`AP-6` |
+
+<MarginNote locale="en" label="Tail recitation trick (Manus)">
+Instead of updating a plan or checklist inside the system prompt (which breaks the prefix on every turn), append a short updated TODO summary at the <strong>very end</strong> of the conversation. The model still attends strongly to the tail while the entire prefix stays 100% cached.
+</MarginNote>

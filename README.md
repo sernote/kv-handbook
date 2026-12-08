@@ -30,5 +30,5 @@ SKILL_SOURCE_DIR=/path/to/audit-prompt-caching npm run sync:check
 - **Phase 0 (Done):** Astro + MDX + React + Tailwind + KaTeX scaffold, Distill/HF editorial design system, EN + RU parity CI, 3-tier skill sync, 8-part skeleton, curated `docs/SOURCES.md`.
 - **Phase 1 (Done):** Golden Vertical Slice — full Part 0 & Part 2 (EN + RU), Interactive Simulator #1 (KV-Block Hash Chain vs Radix Tree), and Colab Pro+ NVIDIA L4 (24 GB) Experiment E1 (`Qwen/Qwen3-8B`, CUDA Graphs).
 - **Phase 2 (Done):** Parts 1, 3, 4 (EN + RU) + Roofline Explorer (#2) + Routing & Eviction Simulator (#3) + DualPath SVG + live Colab L4 Experiment E6 (`Qwen3-8B` FP8 KV + `Qwen3.5-4B` hybrid `block_size=576`).
-- **Phase 3:** Parts 5, 6, 7 + Provider Matrix (#4) + Agent Loop Timeline (#5) + ROI Calculator (#6) + Prefix Clinic (#7).
+- **Phase 3 (Done):** Parts 5, 6, 7 (EN + RU — all 8/8 parts complete) + Live Provider Matrix (#4) + 15-Turn Agent Loop Timeline (#5) + Honest ROI Calculator (#6) + Synced AP-1–AP-15 Catalog + 6-Step Prefix Clinic (#7).
 - **Phase 4:** Final EN/RU editorial polish, OG cards, short citation permalinks (`/ap/15`, `/sim/roi`), Cloudflare Pages standalone domain launch.
