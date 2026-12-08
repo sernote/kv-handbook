@@ -35,9 +35,9 @@ Breaks down how **MFlashKV** bridges the HBM–SSD gap for million-token context
 - **Two-layer predictive lookahead:** co-designed with sparse attention (MSA2) to prefetch needed blocks before the GPU stalls.
 - **GPU-driven async NVMe I/O:** bypasses CPU and Linux VFS overhead.
 
-<h2 id="external-kv-ecosystems">LMCache, SGLang HiCache, Mooncake Store & CXL</h2>
+<h2 id="external-kv-ecosystems">vLLM OffloadingConnector, Mooncake, LMCache, HiCache & CXL</h2>
 
-Compares the major open-source external KV ecosystems, pluggable SERDE pipelines, and P2P/cluster pooling trade-offs.
+Compares the major open-source external KV ecosystems: **vLLM `OffloadingConnector` / `TieringOffloadingSpec`** (async `cudaMemcpyAsync` DMA overlap), **Mooncake (`kvcache.ai`)** (`Mooncake Store` DRAM+NVMe, `Mooncake Transfer Engine` GPUDirect RDMA, `MooncakeStoreConnector`), **LMCache** (pluggable SERDE), **SGLang HiCache**, and CXL shared memory.
 
 <h2 id="cross-process-hashing">Cross-Process & Cross-Tier Block Hashing (AP-14)</h2>
 

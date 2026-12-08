@@ -27,9 +27,9 @@ import Callout from '@/components/editorial/Callout.astro';
 
 Показываем, почему round-robin обрушивает hit rate с ростом числа реплик и почему sticky sessions не дают межсессионного переиспользования (`drafts/sticky-vs-prefix.md`).
 
-<h2 id="router-state-dynamo">Что роутер знает о кэше: vllm-router и NVIDIA Dynamo</h2>
+<h2 id="router-state-dynamo">Что роутер знает о кэше: vllm-router, llm-d и NVIDIA Dynamo</h2>
 
-Сравниваем приближённые префиксные деревья, потоки KV-событий, **NVIDIA Dynamo (KV Router + FlashIndexer)** и восстановление состояния после падения worker (`drafts/router-state-vllm-dynamo.md`).
+Сравниваем приближённые префиксные деревья, Kubernetes-нативный prefix-cache-aware Endpoint Picker (**`llm-d`**), потоки KV-событий, **NVIDIA Dynamo (KV Router + FlashIndexer)** и восстановление состояния после падения worker (`drafts/router-state-vllm-dynamo.md`).
 
 <h2 id="production-routing-gate">Эксплуатация в проде и Routing Outcome Gate</h2>
 

@@ -35,9 +35,9 @@ Analyzes why mutating `activeTools` or MCP server catalogs mid-session destroys 
 
 Explains why toggling request-level `reasoning.effort` or thinking budgets rewrites the prefix, and documents native workarounds (`configuration_update` on GPT-6 standard single-agent routes; per-message `output_config.effort` on supported Claude models).
 
-<h2 id="compaction-oss-cases">Cache-Preserving Compaction & Real OSS Agent Audits</h2>
+<h2 id="compaction-oss-cases">Cache-Preserving Compaction & Real AI Harness Architectures</h2>
 
-Contrasts rolling-window eviction against anchor-preserving compaction and subagent prefix sharing, illustrated with evidence from our public OSS audits of **Codex**, **HumanLayer**, **Cline**, and **Warp**.
+Contrasts rolling-window eviction against **warm-cache `/compact` summarization** (Anthropic / Claude Code), **logit/state-machine tool masking & filesystem pointers** (Manus), and anchor-preserving compaction. Includes side-by-side harness breakdowns of **Claude Code**, **OpenAI Codex CLI**, **Cline**, **Aider** (`--cache-prompts`), **OpenCode**, **HumanLayer**, and **Warp**.
 
 <Callout locale="en" type="empirics" title="Planned Interactive Simulator #5">
 Step through a 15-turn agent trajectory while toggling MCP tool drift, AP-15 effort swaps, and compaction policies to watch cumulative cost and hit rate respond in real time.

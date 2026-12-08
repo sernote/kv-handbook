@@ -10,8 +10,7 @@
     "preview": "astro preview",
     "sync:skill": "node scripts/sync-skill-data.mjs",
     "sync:check": "node scripts/sync-skill-data.mjs --check",
-    "check:i18n": "node scripts/check-i18n-parity.mjs",
-    "export:hf": "npm run build && node scripts/export-hf-space.mjs"
+    "check:i18n": "node scripts/check-i18n-parity.mjs"
   },
   "dependencies": {
     "@astrojs/mdx": "^4.3.0",

@@ -27,9 +27,9 @@ import Callout from '@/components/editorial/Callout.astro';
 
 Explains why round-robin collapses hit rates as replica count scales, and why session-level sticky routing misses cross-session shared prefixes (`drafts/sticky-vs-prefix.md`).
 
-<h2 id="router-state-dynamo">What the Router Knows: vllm-router vs NVIDIA Dynamo</h2>
+<h2 id="router-state-dynamo">What the Router Knows: vllm-router, llm-d & NVIDIA Dynamo</h2>
 
-Compares approximate prefix trees, KV-cache event streams, **NVIDIA Dynamo (KV Router + FlashIndexer)**, and state recovery after worker failure (`drafts/router-state-vllm-dynamo.md`).
+Compares approximate prefix trees, Kubernetes-native prefix-cache-aware Endpoint Picker (**`llm-d`**), KV-cache event streams, **NVIDIA Dynamo (KV Router + FlashIndexer)**, and state recovery after worker failure (`drafts/router-state-vllm-dynamo.md`).
 
 <h2 id="production-routing-gate">Production Operations & The Routing Outcome Gate</h2>
 

@@ -31,9 +31,9 @@ $$H_i = \text{Hash}(H_{i-1},\; T_i,\; \text{extra\_keys})$$
 
 Any mutation in block $k$ cascades through $H_k, H_{k+1}, \dots, H_n$. We analyze reference counting, LRU eviction, `prefix_caching_hash_algo`, and `prefix_cache_retention_interval` (AP-13).
 
-<h2 id="sglang-radix">SGLang RadixAttention & LPM Scheduling</h2>
+<h2 id="sglang-radix">SGLang RadixAttention & TensorRT-LLM KV Reuse</h2>
 
-Compares paged block hashing against radix-tree prefix indexing and Longest Prefix Match (LPM) scheduling for branching multi-turn agent trees.
+Compares paged block hashing against SGLang's radix-tree prefix indexing and Longest Prefix Match (LPM) scheduling, plus **NVIDIA TensorRT-LLM (`kv_cache_reuse`)** — Early KV Cache Reuse, priority-based eviction & retention durations for critical system prefixes, and SWA branch snapshots (`enable_branch_snapshot`).
 
 <h2 id="tokenization-drift">Tokenization, Chat Templates & Serialization Drift</h2>
 

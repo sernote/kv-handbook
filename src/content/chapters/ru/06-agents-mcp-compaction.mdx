@@ -35,9 +35,9 @@ import Callout from '@/components/editorial/Callout.astro';
 
 Показываем, почему переключение request-level `reasoning.effort` или бюджета thinking переписывает префикс, и разбираем нативные обходы (`configuration_update` на стандартных single-agent маршрутах GPT-6 и per-message `output_config.effort` на поддерживаемых моделях Claude).
 
-<h2 id="compaction-oss-cases">Cache-preserving compaction и клинические разборы OSS-агентов</h2>
+<h2 id="compaction-oss-cases">Cache-preserving compaction и архитектуры реальных AI-харнесов</h2>
 
-Сравниваем скользящее окно с сохраняющей якоря компакцией и шарингом префиксов между субагентами на реальных материалах публичных аудитов **Codex**, **HumanLayer**, **Cline** и **Warp**.
+Сравниваем скользящее окно с **warm-cache `/compact`-суммаризацией** (Anthropic / Claude Code), **маскированием инструментов и выносом наблюдений в файлы** (Manus) и сохраняющей якоря компакцией. Разбираем паттерны реальных харнесов: **Claude Code**, **OpenAI Codex CLI**, **Cline**, **Aider** (`--cache-prompts`), **OpenCode**, **HumanLayer** и **Warp**.
 
 <Callout locale="ru" type="empirics" title="Запланированный симулятор № 5">
 Позволит пройти 15 шагов агентской траектории, переключая дрейф MCP, смену effort (AP-15) и стратегии компакции, наблюдая за накопленной стоимостью и hit rate.

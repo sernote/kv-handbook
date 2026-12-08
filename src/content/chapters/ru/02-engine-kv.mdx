@@ -31,9 +31,9 @@ $$H_i = \text{Hash}(H_{i-1},\; T_i,\; \text{extra\_keys})$$
 
 Любая мутация в блоке $k$ каскадно меняет $H_k, H_{k+1}, \dots, H_n$. Разбираем подсчёт ссылок, LRU-вытеснение, `prefix_caching_hash_algo` и `prefix_cache_retention_interval` (AP-13).
 
-<h2 id="sglang-radix">SGLang RadixAttention и LPM-шедулинг</h2>
+<h2 id="sglang-radix">SGLang RadixAttention и TensorRT-LLM KV Reuse</h2>
 
-Сравниваем страничное блочное хэширование с радикс-деревом и шедулингом Longest Prefix Match (LPM) на ветвящихся агентских траекториях.
+Сравниваем страничное блочное хэширование с радикс-деревом SGLang и шедулингом Longest Prefix Match (LPM), а также разбираем **NVIDIA TensorRT-LLM (`kv_cache_reuse`)** — Early KV Cache Reuse, приоритетное вытеснение с retention-сроками для критичных системных префиксов и SWA branch snapshots (`enable_branch_snapshot`).
 
 <h2 id="tokenization-drift">Дрейф токенизации, chat templates и сериализации</h2>
 

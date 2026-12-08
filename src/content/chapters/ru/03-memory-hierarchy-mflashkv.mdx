@@ -35,9 +35,9 @@ import Callout from '@/components/editorial/Callout.astro';
 - **Предиктивный lookahead на 2 слоя вперёд:** в ко-дизайне с разреженным вниманием (MSA2) подгружает нужные блоки до остановки GPU.
 - **GPU-driven async NVMe I/O:** обходит CPU и накладные расходы Linux VFS.
 
-<h2 id="external-kv-ecosystems">LMCache, SGLang HiCache, Mooncake Store и CXL</h2>
+<h2 id="external-kv-ecosystems">vLLM OffloadingConnector, Mooncake, LMCache, HiCache и CXL</h2>
 
-Сравниваем ключевые открытые экосистемы внешнего KV, подключаемую сериализацию (SERDE) и компромиссы P2P/кластерного пулинга.
+Сравниваем ключевые открытые экосистемы внешнего KV: **vLLM `OffloadingConnector` / `TieringOffloadingSpec`** (асинхронный DMA-перенос `cudaMemcpyAsync`), **Mooncake (`kvcache.ai`)** (`Mooncake Store` DRAM+NVMe, `Mooncake Transfer Engine` GPUDirect RDMA, `MooncakeStoreConnector`), **LMCache** (подключаемый SERDE), **SGLang HiCache** и CXL-память.
 
 <h2 id="cross-process-hashing">Cross-process и cross-tier хэширование (AP-14)</h2>
 
