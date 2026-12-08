@@ -48,7 +48,7 @@ $$H_i = \text{Hash}(H_{i-1},\; T_i,\; \text{extra\_keys})$$
 2. Переключайте `block_size = 8`, `16`, `32` на пресете **AP-3: Лишний пробел / BPE** — видно, как крупный блок увеличивает потери на невыровненном хвосте в vLLM, тогда как **SGLang (RadixAttention)** совпадает с точностью до токена.
 3. Нажмите **Другой `cache_salt`** — токены на 100% одинаковые, но межтенантный hit равен `0%`.
 
-<KvBlockHashSimulator client:load locale="ru" />
+<KvBlockHashSimulator client:visible locale="ru" />
 
 <h2 id="sglang-trtllm">SGLang RadixAttention и NVIDIA TensorRT-LLM</h2>
 
@@ -68,7 +68,7 @@ $$H_i = \text{Hash}(H_{i-1},\; T_i,\; \text{extra\_keys})$$
 
 Теория стоит дёшево — решают реальные кривые задержек. Мы прогнали **эксперимент E1** (`notebooks/e1_vllm_apc_block_sweep.py`) на одной **NVIDIA L4 (24 ГБ)** с **vLLM `0.35.0`** и моделью **`Qwen/Qwen3-8B`** (`bfloat16`): прогон длин префикса **1 024–16 384 токенов** для `block_size = 16` и `32` плюс **тест дрейфа 1 токена на 4K**:
 
-<BenchmarkE1Chart client:load locale="ru" />
+<BenchmarkE1Chart client:visible locale="ru" />
 
 Три конкретных инженерных вывода прямо из замеров:
 1. **Тёплый TTFT остаётся почти плоским, пока холодный prefill взлетает:** на 16K токенах (`block_size = 16`) холодный prefill занимает **5 691,6 мс**, а тёплый APC отвечает за **98,8 мс** (ускорение **57,6×**; при `block_size = 32` — **60,8×**, `96,1 мс` против `5 845,0 мс`).

@@ -24,9 +24,10 @@ const dict = t(locale);
 <script is:inline>
   document.querySelectorAll('[data-lang-switcher]').forEach((el) => {
     el.addEventListener('click', (e) => {
-      if (window.location.hash) {
+      const hash = window.location.hash || (window.__activeHandbookAnchor ? '#' + window.__activeHandbookAnchor : '');
+      if (hash) {
         e.preventDefault();
-        window.location.href = el.getAttribute('href') + window.location.hash;
+        window.location.href = el.getAttribute('href') + hash;
       }
     });
   });

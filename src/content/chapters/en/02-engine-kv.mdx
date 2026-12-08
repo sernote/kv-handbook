@@ -48,7 +48,7 @@ Use Simulator #1 below to feel the exact mechanics of block hash chains vs radix
 2. Switch between `block_size = 8`, `16`, and `32` on **AP-3: Whitespace / BPE** — notice how larger blocks increase unaligned tail loss in vLLM, while **SGLang (RadixAttention)** matches down to the exact diverging token.
 3. Click **Different `cache_salt`** — identical tokens, `0%` cross-tenant reuse.
 
-<KvBlockHashSimulator client:load locale="en" />
+<KvBlockHashSimulator client:visible locale="en" />
 
 <h2 id="sglang-trtllm">SGLang RadixAttention & NVIDIA TensorRT-LLM</h2>
 
@@ -68,7 +68,7 @@ Single-node prefix caching is no longer a one-engine story. Three production eng
 
 Theory is cheap; real latency curves tell the truth. We ran **Experiment E1** (`notebooks/e1_vllm_apc_block_sweep.py`) on a single **NVIDIA L4 (24 GB)** running **vLLM `0.35.0`** with **`Qwen/Qwen3-8B`** (`bfloat16`), sweeping prefix lengths from **1,024 to 16,384 tokens** across `block_size = 16` and `32`, plus a **1-token mid-prefix drift probe at 4,096 tokens**:
 
-<BenchmarkE1Chart client:load locale="en" />
+<BenchmarkE1Chart client:visible locale="en" />
 
 Three concrete engineering lessons jump straight off the measured curves:
 1. **Warm TTFT stays nearly flat while cold prefill explodes:** at 16K tokens (`block_size = 16`), cold prefill takes **5,691.6 ms**, while warm APC responds in **98.8 ms** (**57.6× speedup**; **60.8×** at `block_size = 32`, `96.1 ms` vs `5,845.0 ms`).

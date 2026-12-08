@@ -164,3 +164,10 @@ body {
   font-weight: 650;
   color: var(--text-primary);
 }
+
+[data-toc-link][data-active="true"] {
+  background-color: var(--color-hit-soft);
+  color: var(--color-hit);
+  border-left-color: var(--color-hit);
+  font-weight: 650;
+}
