@@ -3,9 +3,9 @@ partNumber: 4
 chapterSlug: "04-distributed-routing-dualpath"
 locale: "en"
 title: "Distributed Serving, PD Disaggregation & Routing"
-subtitle: "Multi-replica fragmentation, vllm-router vs NVIDIA Dynamo, Routing Outcome Gate, NIXL, and DeepSeek DualPath."
+subtitle: "Multi-replica fragmentation, vllm-router vs llm-d vs NVIDIA Dynamo, Routing Outcome Gate, NIXL, and DeepSeek DualPath."
 summary: "Covers cluster-scale prefix routing, failure recovery, Prefill–Decode disaggregation, and storage-NIC load balancing."
-status: "planned"
+status: "complete"
 readingPaths: ["infra"]
 simulators: ["Multi-Replica Routing & Eviction Cliff Simulator"]
 experiments: []
@@ -14,31 +14,90 @@ sectionIds: ["replica-fragmentation", "router-state-dynamo", "production-routing
 
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
+import MarginNote from '@/components/editorial/MarginNote.astro';
+import RoutingEvictionSimulator from '@/components/simulators/RoutingEvictionSimulator';
+import DualPathDiagram from '@/components/editorial/DualPathDiagram.astro';
 
 <DecisionSummary
   locale="en"
-  cost="Naive round-robin divides cache hit probability by replica count N, multiplying redundant prefill compute."
-  latency="Warm-replica pinning can worsen p99 TTFT if a hot worker builds a queue; locality must be balanced against live queue depth."
-  risk="Router state drift after worker restarts, streaming retries, and mixed ingress traffic can silently corrupt routing metrics."
-  takeaway="Apply the Routing Outcome Gate (p95/p99 TTFT, capacity at SLO, queue skew, retries) — never optimize hit rate in isolation."
+  cost="Naive round-robin divides cache hit probability by replica count N, forcing every replica to pay cold prefill for the same shared prefixes."
+  latency="Warm-replica pinning can worsen p99 TTFT if a hot worker builds a queue; prefix locality must always be balanced against live queue depth."
+  risk="Router restarts, uninspected chat endpoints, streaming aborts counted as HTTP 200 successes, and mixed ingress paths silently corrupt routing metrics."
+  takeaway="Apply the Routing Outcome Gate (p95/p99 client TTFT, capacity at SLO, queue skew, retries, recovery drills) — never optimize hit rate in isolation."
 />
 
 ## Multi-Replica Fragmentation & Sticky Sessions vs Prefix Routing
 
-Explains why round-robin collapses hit rates as replica count scales, and why session-level sticky routing misses cross-session shared prefixes.
+Scaling a single GPU worker to $N$ replicas behind a standard round-robin load balancer immediately divides prefix hit probability by $N$. Each replica warms its own isolated copy of the same system prompt and tool schemas, multiplying redundant prefill compute.
+
+The natural first reaction is **sticky sessions**: pin each `session_id` to one worker. Sticky routing works well for single-user multi-turn dialogues, and if it already meets your latency and cost targets, you do not need a more complex router. Yet sticky routing has two hard limits:
+- **It preserves the address, not the cache.** The pinned worker may have restarted, evicted the prefix under LRU pressure, or received a modified system header.
+- **It stops at the session boundary.** When thousands of independent users share the same 8K system prompt and tool catalog, session-based sticky scatters them across $N$ replicas. Pinning by scenario instead solves cross-session sharing — until the most popular scenario overloads its pinned worker and blows up `p99` queue time.
+
+| Workload | What sticky sessions give you | What prefix-aware routing adds |
+|---|---|---|
+| Single-user multi-turn chat | Keeps growing dialogue history on one worker | Helps after worker failover or when dialogues share an opening prefix |
+| Independent requests with a shared system prompt | Depends entirely on the chosen sticky key | Reuses the common prefix across sessions without needing a session ID |
+| Multiple long-prompt scenarios in one pool | Splits scenarios statically by key (risks hot-worker queues) | Matches prefixes dynamically while balancing live queue depth |
+| Short, mostly unique inputs | Small KV reuse upside | Extra router complexity rarely pays back |
+
+<RoutingEvictionSimulator client:visible locale="en" />
+
+Run three quick checks in Simulator #3 above:
+1. Keep **Hot-Tenant Burst** and switch from **Prefix-Aware (Pure)** to **Prefix + Queue Weight**: notice how pure prefix pinning achieves a high hit rate yet explodes **p99 TTFT** and **Peak queue** on one hot worker, while queue-weighted routing keeps `p99` under control.
+2. Switch workload to **Shared System + Tools** and compare **Sticky Session** against **Prefix + Queue Weight** at `N = 8` replicas.
+3. Switch **Per-Replica KV Budget** to **Tight (Eviction Cliff)** on **12 Concurrent Multi-Turn Dialogues**: once active prefixes exceed HBM capacity, evictions spike and hit rate collapses regardless of routing policy.
 
 ## What the Router Knows: vllm-router, llm-d & NVIDIA Dynamo
 
-Compares approximate prefix trees, Kubernetes-native prefix-cache-aware Endpoint Picker (**`llm-d`**), KV-cache event streams, **NVIDIA Dynamo (KV Router + FlashIndexer)**, and state recovery after worker failure.
+When a router sends a request to a “warm” replica, ask one question first: **how does it know that replica is warm?** Every cache-aware router sits on top of **three distinct states**:
+
+| State | Failure-mode question |
+|---|---|
+| **KV tensors on workers** | Are the physical blocks still resident in GPU HBM or external storage? |
+| **Placement index** | Who knows where those blocks live, and how stale is that index? |
+| **Active work** | Who tracks in-flight prefill, decode blocks, and queue depth? |
+
+Restarting a router process does *not* wipe KV blocks on the GPU workers, yet it can empty the placement index and active-work counters. Service availability recovers immediately, while routing quality and `p99` latency take longer to recover.
+
+Three production routing architectures make different trade-offs across those three states:
+
+- **`vllm-router` (approximate prefix tree from request history):** records routed string prefixes in a radix tree as predictions — not engine-confirmed KV residency. A worker may evict blocks between turns, or the router may prune its tree while GPU blocks are still warm.
+  - **Verified endpoint gotcha (`commit 1d10e71`):** on the standard HTTP `/v1/chat/completions` path, `extract_text_for_routing()` read only `session_params.session_id` (returning an empty string when omitted — `matched_chars=0, input_chars=0` for identical non-empty chat requests!), whereas `/v1/completions` extracted `prompt`. Always verify your deployed revision and what string the policy actually inspects.
+  - **Local load visibility:** `load()` reads a process-local worker counter — blind to sibling router replicas or direct bypass traffic — and the best prefix worker in debug logs can differ from the worker actually chosen when load imbalance triggers a fallback.
+- **`llm-d` Endpoint Picker (EPP):** Kubernetes-native routing built on the Gateway API Inference Extension, scoring candidate pods by combining prefix-cache affinity with live KV-cache utilization and waiting queue length.
+- **NVIDIA Dynamo (KV Router + FlashIndexer):** combines KV-cache overlap, active prefill/decode block load, and configurable cost weights. In **KV-events mode**, workers stream block creation/eviction events (`producer epoch`, `sequence`, bounded replay buffer in vLLM — after a long gap you cannot assume all missed events can be replayed); a TTL-based fallback exists without events. Multi-router replica sync is best-effort with bounded queues, so failover still requires testing.
 
 ## Production Operations & The Routing Outcome Gate
 
-Details router overhead, streaming retries, mixed ingress paths, and the full **Routing Outcome Gate**.
+High hit rate on a router dashboard proves almost nothing until you tie **four events per request**: what the router knew at decision time, which worker it picked, what KV the worker actually reused, and when the client received the first content token and terminal completion.
+
+<Callout locale="en" type="danger" title="HTTP 200 and circuit-breaker success do not mean a finished stream">
+In a controlled 3-request streaming check against standalone <code>vllm-router</code> (with a mock HTTP worker that intentionally aborted the 3rd SSE stream after the first chunk, without <code>finish_reason</code> or <code>[DONE]</code>), all 3 requests returned <code>HTTP 200</code> and <code>vllm_router_cb_outcomes_total</code> recorded 3 <code>success</code> outcomes — even though only 2 responses actually completed. Never treat upstream headers or circuit-breaker counters as client TTFT or completion rate.
+</Callout>
+
+Three operational rules prevent false conclusions in production:
+1. **Separate three failure classes:** pre-first-token upstream error (safe to retry within deadline), mid-stream abort after partial text reached the client (requires an explicit application contract), and client disconnect (requires cancellation propagation so the worker frees KV and slots). Always separate **user requests** from **retry attempts** in metrics.
+2. **Never subtract engine `p99` from router `p99`:** those percentiles can belong to different requests and different sample windows. Correlate stages with a shared request ID and trace.
+3. **Pass the Routing Outcome Gate before shipping:** compare candidate vs baseline on the exact same trace, warmup, and worker pool across:
+   - Client `p95` / `p99` TTFT and end-to-end latency.
+   - Capacity at SLO (throughput without breaching latency targets).
+   - Queue and KV-utilization skew across workers.
+   - Error rate, retry rate, and stream-completion rate.
+   - Recovery time after KV eviction, router restart, and worker failure.
 
 ## PD Disaggregation, NIXL & DeepSeek DualPath
 
-Analyzes Prefill–Decode disaggregation over **NIXL** and **Mooncake Transfer Engine**, then unpacks **DualPath**: how loading KV through idle decode storage NICs and forwarding over RDMA compute fabric eliminates prefill storage-NIC saturation.
+Even with perfect routing, running compute-bound **prefill** and bandwidth-bound **decode** on the same GPU creates head-of-line interference: a long 32K prefill stalls decode token latency for every concurrent user on that replica. **Prefill–Decode (PD) disaggregation** splits the cluster into dedicated Prefill pools and Decode pools, transferring KV blocks over GPUDirect RDMA via **NVIDIA NIXL** or **Mooncake Transfer Engine** (including dual descriptor views for hybrid SSM/attention models).
 
-<Callout locale="en" type="note" title="Planned Interactive Simulator #3">
-Will let readers toggle Round-Robin, Sticky Session, and KV-Aware routing under bursty load and watch the Eviction Cliff and p99 queue skew emerge.
-</Callout>
+In long-context agentic workloads with high external KV hit rates, however, classic PD disaggregation hits a new hardware wall: **Prefill Storage-NIC saturation**. Prefill nodes pull massive KV blocks from external NVMe/DRAM/3FS storage while Decode nodes' storage NICs sit almost completely idle.
+
+**DeepSeek `DualPath`** breaks that asymmetry by adding a second ingest path:
+- **Path A:** load half the KV blocks directly from external storage through the **Prefill Storage NIC**.
+- **Path B:** load the other half through idle **Decode Storage NICs**, then forward those blocks to the Prefill GPUs over the high-bandwidth **RDMA compute fabric** (400–800 Gb/s InfiniBand / RoCE).
+
+<DualPathDiagram locale="en" />
+
+<MarginNote locale="en" label="When PD disaggregation pays off">
+Do not jump to PD disaggregation on a 2–4 GPU cluster. Start with single-node chunked prefill + APC, then add queue-weighted prefix routing. PD disaggregation and DualPath pay off once long-prefill interference demonstrably breaks decode ITL SLOs at multi-node scale.
+</MarginNote>

@@ -3,44 +3,75 @@ partNumber: 1
 chapterSlug: "01-silicon-attention"
 locale: "en"
 title: "Silicon, Attention & Model–KV Co-Design"
-subtitle: "Prefill vs decode physics, KV memory arithmetic, MLA, Sparse Attention, Mamba/SWA hybrids, and multimodal prefix hashing."
-summary: "Explains how model architecture dictates KV cache size, hardware bottlenecks, and prefix cacheability."
-status: "planned"
+subtitle: "Prefill vs decode physics, KV memory arithmetic, MLA, Sparse Attention, Mamba/DeltaNet hybrids, FP8 KV, and multimodal prefixes."
+summary: "Explains the ~12% hardware and attention physics that govern KV footprint, FP8 capacity gains, and hybrid-model prefix block cliffs."
+status: "complete"
 readingPaths: ["infra"]
 simulators: []
-experiments: ["E6: FP8 KV & Hybrid/SWA"]
+experiments: ["E6: FP8 KV & Hybrid Block Cliff (Live)"]
 sectionIds: ["kv-memory-math", "attention-evolution", "hybrid-mamba-swa", "quantization-multimodal"]
 ---
 
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
+import MarginNote from '@/components/editorial/MarginNote.astro';
+import BenchmarkE6Chart from '@/components/charts/BenchmarkE6Chart';
 
 <DecisionSummary
   locale="en"
-  cost="Model architecture (MLA vs GQA vs dense MHA) changes KV memory footprint and serving cost by an order of magnitude."
-  latency="Prefill is compute-bound while decode is HBM-bandwidth-bound; shrinking KV directly raises batch capacity and decode throughput."
-  risk="Hybrid Mamba/SWA models break naive block-grid prefix matching unless engine checkpoints and KVCacheGroups are configured correctly."
-  takeaway="Evaluate KV footprint per token alongside token pricing when selecting a foundation model for long-context or agent workloads."
+  cost="Model architecture (MLA vs GQA vs dense MHA) and KV precision (FP8 vs BF16) change KV memory footprint and serving capacity by 1.7× to 10×."
+  latency="Prefill is compute-bound (GEMM), while decode is HBM-bandwidth-bound; shrinking KV directly raises batch capacity and decode throughput."
+  risk="Hybrid DeltaNet/Mamba models enforce large aligned block grids (576 tokens on Qwen3.5-4B in vLLM 0.35.0): prefixes shorter than one block get 0% cache reuse."
+  takeaway="Inspect KV bytes per token and resolved hybrid block_size before picking a model for long-context or multi-turn agent workloads."
 />
 
 ## Prefill vs Decode & KV Memory Arithmetic
+
+Every inference request runs in two distinct hardware regimes:
+- **Prefill (compute-bound):** processes all prompt tokens in parallel through large matrix multiplications (GEMM), saturating Tensor Cores. Skipping prefill via prefix caching directly cuts TTFT and GPU compute.
+- **Decode (HBM-bandwidth-bound):** generates one token at a time, streaming the entire model weights *plus* the accumulated KV cache from HBM on every step (arithmetic intensity near 1 FLOP/byte).
 
 For a standard Transformer with $L$ layers, $n_{\text{kv}}$ key-value heads, head dimension $d_{\text{head}}$, element size $b_{\text{elem}}$ bytes, and sequence length $S$, the KV cache footprint is:
 
 $$M_{\text{KV}} = 2 \cdot L \cdot n_{\text{kv}} \cdot d_{\text{head}} \cdot b_{\text{elem}} \cdot S$$
 
+The practical impact shows up immediately when you compare real 2026 architectures at a **32,768-token** context:
+
+| Model / Architecture | Attention type | KV precision | KV per token | KV per 32K request |
+|---|---|---|---|---|
+| `Qwen/Qwen3-8B` | GQA (36L, 8 KV heads, $d=128$) | BF16 (2 B) | `144 KiB/tok` | **4.50 GiB** |
+| `Qwen/Qwen3-8B` | GQA (36L, 8 KV heads, $d=128$) | FP8 (1 B) | `72 KiB/tok` | **2.25 GiB** |
+| `Llama-3.3-70B` | GQA (80L, 8 KV heads, $d=128$) | BF16 (2 B) | `320 KiB/tok` | **10.00 GiB** |
+| `DeepSeek-V3` | **MLA** (61L, latent $512+64$) | BF16 (2 B) | `~70 KiB/tok` | **~2.19 GiB** |
+
 ## MHA → GQA/MQA → MLA → Sparse Attention
 
-This section traces how attention architecture co-evolved with KV memory limits — from Multi-Head Attention and Grouped-Query Attention to DeepSeek's **Multi-head Latent Attention (MLA)** and sparse mechanisms such as **MiniMax MSA2**.
+Attention design over the past three years has largely been a campaign against the KV memory wall:
+- **MHA → GQA/MQA:** sharing one Key/Value head across 4–8 Query heads cut KV memory by 4×–8× with minimal quality loss.
+- **Multi-head Latent Attention (MLA, DeepSeek):** instead of caching full $K$ and $V$ heads, MLA projects them into a single low-rank latent vector $c_{\text{KV}}$ and caches only that compressed latent — shrinking KV memory by ~5×–10× and making CPU/NVMe/RDMA offloading dramatically cheaper.
+- **Sparse Attention (e.g., MiniMax `MSA2`):** selects only the most relevant historical KV blocks per layer, enabling predictive prefetching from NVMe (`MFlashKV`, Part 3).
 
 ## Hybrid & Recurrent Models (SWA, Mamba, Linear Attention)
 
-Recurrent SSM states in Mamba-hybrid models cannot be sliced arbitrarily like attention KV blocks. We unpack vLLM's unified `KVCacheGroups`, aligned block grids, and sub-block shared-prefix checkpoints (`--enable-mamba-shared-prefix-checkpoint`).
+Hybrid architectures — combining linear/recurrent layers (Mamba or Gated DeltaNet) with periodic full-attention layers, or mixing Sliding Window Attention (SWA) with global attention — slash long-context memory, but introduce a major prefix-caching trap.
+
+Unlike pure attention KV blocks, **recurrent SSM/DeltaNet states cannot be sliced arbitrarily at every 16 tokens**. In vLLM V1, the Hybrid KV Cache Manager groups layers into separate `KVCacheGroups` and aligns `scheduler_block_size` to a much larger common unit so recurrent checkpoints stay consistent across groups (unless sub-block shared-prefix checkpoints such as `--enable-mamba-shared-prefix-checkpoint` are enabled).
+
+We measured this exact behavior live in **Experiment E6** (`notebooks/e6_fp8_hybrid_kv.py`) on a single **NVIDIA L4 (24 GB)** with **vLLM `0.35.0`** (`enforce_eager=False`, CUDA Graphs):
+- On **`Qwen/Qwen3.5-4B`** (hybrid Gated DeltaNet + Attention), vLLM V1 automatically resolved **`block_size = 576` tokens** (not 16!).
+- At **560 tokens** (just 16 tokens short of one block), **0 blocks** were cached: warm TTFT stayed at **116.9 ms** vs **115.4 ms** cold (**0.99× — zero reuse**).
+- Adding 16 tokens to reach **576 tokens** unlocked block 0 immediately: warm TTFT plunged to **46.1 ms** (**2.87×**), holding flat at **46.4 ms** (2 blocks) and **47.2 ms** (4 blocks, **8.12×**).
+- On an unaligned **2,864-token** prefix (`4 × 576 + 560`), recomputing the 560-token unaligned tail jumped warm TTFT from **47.2 ms** back up to **121.9 ms** (+2.6×).
+
+<BenchmarkE6Chart client:visible locale="en" />
 
 ## KV Quantization, Compression & Multimodal Prefixes
 
-Covers FP8/INT8 KV quantization, attention sinks, eviction policies (H2O, SnapKV), and why image resize/re-encoding jitter invalidates multimodal prefix hashes.
+Three final levers decide how much prefix cache fits in HBM and whether it stays valid:
+1. **FP8 KV quantization (`--kv-cache-dtype fp8`):** in Experiment E6 on `Qwen/Qwen3-8B` (NVIDIA L4, Ada Lovelace native FP8 via FlashInfer), switching from BF16 to FP8 increased live GPU KV capacity from **19,968 tokens** (1,248 blocks) to **33,792 tokens** (2,112 blocks — **+69% capacity** in the exact same 24 GB VRAM) while *lowering* 8K warm `p50` TTFT from **85.2 ms** to **80.6 ms**.
+2. **Lossy eviction (`H2O`, `SnapKV`) vs exact prefix reuse:** token-dropping eviction compresses single-request decode memory, but mutates the cached sequence state — making it incompatible with exact multi-turn prefix caching unless applied strictly outside the shared prefix.
+3. **Multimodal prefix hashing (`AP-3`):** vLLM hashes multimodal inputs by their processed tensor/media identity. Re-encoding a JPEG at a different quality, resizing an image slightly, or passing a signed URL with a rotating expiration query parameter silently breaks multimodal prefix hashes.
 
-<Callout locale="en" type="empirics" title="Planned Colab H100 Experiment (E6)">
-Measures FP8 KV quantization capacity gains vs latency overhead and hybrid SWA prefix behavior on a single Colab Pro+ H100.
-</Callout>
+<MarginNote locale="en" label="Practical rule for hybrid models">
+If you deploy a hybrid DeltaNet/Mamba model for agents, check the startup log for <code>block_size</code> and align your static system + tools prefix to a multiple of that block size — otherwise up to <code>B − 1</code> tokens are recomputed on every single turn.
+</MarginNote>

@@ -3,46 +3,96 @@ partNumber: 3
 chapterSlug: "03-memory-hierarchy-mflashkv"
 locale: "en"
 title: "The Memory Hierarchy & Storage–Model Co-Design"
-subtitle: "Recompute vs transfer roofline, MiniMax MFlashKV 4 KiB NVMe co-design, LMCache, HiCache, Mooncake, and AP-14 cross-process hashing."
-summary: "Maps the full KV memory hierarchy from GPU HBM to CPU DRAM, NVMe SSDs, and cluster-wide storage pools."
-status: "planned"
+subtitle: "Recompute vs transfer roofline, MiniMax MFlashKV 4 KiB NVMe co-design, vLLM OffloadingConnector, Mooncake, LMCache, and AP-14 cross-process hashing."
+summary: "Maps the full KV memory hierarchy from GPU HBM to CPU DRAM, NVMe SSDs, and cluster-wide storage pools — and when offloading actually beats recomputation."
+status: "complete"
 readingPaths: ["infra"]
 simulators: ["Recompute vs Transfer Roofline Explorer"]
-experiments: ["E5: CPU Offload vs Recompute"]
+experiments: []
 sectionIds: ["recompute-vs-transfer", "mflashkv-case-study", "external-kv-ecosystems", "cross-process-hashing"]
 ---
 
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
+import MarginNote from '@/components/editorial/MarginNote.astro';
+import OffloadRooflineSimulator from '@/components/simulators/OffloadRooflineSimulator';
 
 <DecisionSummary
   locale="en"
-  cost="Offloading cold long-context KV from expensive HBM to DRAM or NVMe SSDs slashes cost-per-GB by an order of magnitude."
-  latency="Offloading only wins when transfer time over PCIe/NVMe/RDMA beats H100/B200 prefill recompute time for that prefix length."
-  risk="Cross-process hash mismatches (seed, block geometry, TP/PP layout — AP-14) silently turn shared storage tiers into 0% hit write-only sinks."
-  takeaway="Check the Recompute vs Transfer Roofline before deploying external KV tiers, and never conflate hash seeds with tenant isolation."
+  cost="Offloading cold long-context KV from HBM to host DRAM or NVMe SSDs slashes cost per GB by an order of magnitude, but write-once churn wastes PCIe, CPU, and network capacity."
+  latency="Offloading only wins when critical-path lookup + restore beats prefill recomputation on an available GPU worker."
+  risk="Cross-process hash mismatches (algorithm, seed, block geometry, runtime version — AP-14) silently turn shared storage tiers into 0% hit write-only sinks."
+  takeaway="Check the Recompute vs Transfer Roofline and run a single-worker on/off trial before deploying external KV tiers, and never conflate hash seeds with tenant isolation."
 />
 
 ## The Recompute vs Transfer Roofline
 
-Derives the exact bandwidth-vs-FLOP crossover comparing GPU prefill recomputation against fetching KV blocks from host DRAM (PCIe Gen5), local NVMe SSDs, RDMA fabrics, and object storage.
+Once a prefix is evicted from GPU HBM, keeping it in host DRAM, local NVMe, or a cluster KV store gives you a second chance to skip prefill. That option is not free. **Finding a cached block is only half the battle** — the engine still has to locate it, schedule the transfer, move the bytes back onto the GPU, and wait until the tensor is ready.
+
+Some of that work can overlap asynchronously with other requests. What governs user-visible TTFT is therefore the **remaining latency on the critical path**, not the sum of every timer in a debug log. Every offload decision compares two concrete paths:
+- **Restore path:** wait for storage lookup + interconnect transfer (`PCIe`, `NVMe`, `RDMA`, or `S3`) + HBM copy.
+- **Recompute path:** wait for an available GPU worker + run cold prefill over the prefix.
+
+Three practical consequences follow immediately:
+1. **Faster GPUs raise the bar for offloading.** Moving from an L4 to an H100 or B200 shrinks cold prefill time dramatically, pushing the crossover prefix length higher unless your storage interconnect scales alongside GPU FLOPS.
+2. **Smaller KV per token makes offloading easier.** Models with MLA (`DeepSeek-V3`, ~70 KiB/tok) or FP8 KV (`Qwen3-8B`, 72 KiB/tok) move 2×–5× fewer bytes per token than dense BF16 GQA models (`Llama-3.3-70B`, 320 KiB/tok).
+3. **Never ignore the write path.** If you only look at successful cache loads, you miss the CPU, DRAM, PCIe, and network bandwidth spent saving blocks that nobody reads again.
+
+<OffloadRooflineSimulator client:visible locale="en" />
+
+Try three quick experiments in Simulator #2 above:
+1. Select **NVIDIA H100 SXM** + **Llama-3.3-70B** + **Object Store / S3 (2.5 GB/s)** at **32K tokens**: recompute beats S3 restore by a wide margin.
+2. Switch the model to **DeepSeek-V3 MLA (70 KiB/tok)** and the tier to **CPU DRAM · PCIe Gen5 (48 GB/s)**: offload wins cleanly across almost the entire curve.
+3. Drag **Reads per write** down to `1×` or `2×`: even when a single read looks fast, write-once churn burns external tier bandwidth for zero net savings.
 
 ## Case Study: MiniMax MFlashKV (Storage–Model Co-Design)
 
-Breaks down how **MFlashKV** bridges the HBM–SSD gap for million-token contexts:
-- **4 KiB NVMe page alignment:** 8-bit quantized KV maps 16 tokens neatly into one 4 KiB SSD page **per KV head per layer** (`16 × 2 × 128 × 1 B = 4,096 B`).
-- **Tiered residency:** HBM holds the index, initial sink blocks, recent window, and hot blocks; NVMe holds cold history.
-- **Two-layer predictive lookahead:** co-designed with sparse attention (MSA2) to prefetch needed blocks before the GPU stalls.
-- **GPU-driven async NVMe I/O:** bypasses CPU and Linux VFS overhead.
+Standard KV offloading treats the model and the SSD as two unrelated layers, which leads to tiny unaligned random reads, Linux VFS overhead, and GPU stalls. **MiniMax MFlashKV** solves million-token contexts by co-designing quantized KV layout, sparse attention, and direct NVMe I/O:
+
+- **4 KiB NVMe page alignment:** 8-bit quantized KV maps 16 tokens neatly into one native 4 KiB SSD page **per KV head per layer** (`16 tokens × 2 (K,V) × 128 head_dim × 1 B INT8 = 4,096 B`), eliminating read amplification.
+- **Tiered residency:** GPU HBM keeps only the index, initial attention-sink blocks, the recent sliding window, and hot blocks; cold long-context history lives on local NVMe.
+- **Two-layer predictive lookahead:** co-designed with sparse attention (`MSA2`), the runtime predicts which cold blocks layer $l+2$ will need and prefetches them while layer $l$ is still computing.
+- **GPU-driven async NVMe I/O:** bypasses CPU scheduling and the Linux VFS stack so transfer latency stays off the critical path.
+
+<MarginNote locale="en" label="Why 4 KiB per head matters">
+Dividing 4 KiB by 16 tokens gives 256 bytes per token — that is for <strong>one KV head of one layer</strong>, not the whole transformer. Across all layers and heads, aligned 4 KiB pages let the SSD serve parallel random reads at near-peak IOPS without wasted bytes.
+</MarginNote>
 
 ## vLLM OffloadingConnector, Mooncake, LMCache, HiCache & CXL
 
-Compares the major open-source external KV ecosystems: **vLLM `OffloadingConnector` / `TieringOffloadingSpec`** (async `cudaMemcpyAsync` DMA overlap), **Mooncake (`kvcache.ai`)** (`Mooncake Store` DRAM+NVMe, `Mooncake Transfer Engine` GPUDirect RDMA, `MooncakeStoreConnector`), **LMCache** (pluggable SERDE), **SGLang HiCache**, and CXL shared memory.
+It is easy to put every open-source KV project into one list and ask “which one is fastest?”. It is far more useful to separate **three distinct responsibilities**:
+1. **Storage & KV manager:** decides what to persist, evict, and index outside HBM (`vLLM OffloadingConnector`, `LMCache`, `Mooncake Store`, `SGLang HiCache`).
+2. **Transport:** moves KV bytes between HBM, DRAM, NVMe, and remote nodes (`cudaMemcpyAsync`, GPUDirect RDMA, `Mooncake Transfer Engine`, `NIXL`).
+3. **Router awareness:** knows whether a cold worker has a fast external copy — and remembers that *knowing a block exists on CPU does not automatically tell the router how long restore will take* (tracked explicitly in NVIDIA Dynamo's offloading support matrix).
+
+| Ecosystem | Primary external tiers | Transport & overlap | Best fit |
+|---|---|---|---|
+| **vLLM `OffloadingConnector` / `TieringOffloadingSpec`** | Host CPU DRAM first, pluggable lower storage backends | Async `cudaMemcpyAsync` DMA overlapped with compute | Native vLLM V1 single-node and tiered CPU/storage offload |
+| **Mooncake (`kvcache.ai`)** | Distributed DRAM + NVMe (`Mooncake Store`) | Zero-copy GPUDirect RDMA (`Mooncake Transfer Engine`) | Large disaggregated clusters with shared KV pooling |
+| **LMCache** | CPU DRAM, local disk, Redis, S3 / object stores | Pluggable SERDE + connector integration with vLLM/Dynamo | Flexible multi-tier storage experiments and shared pools |
+| **SGLang HiCache** | Hierarchical GPU → CPU DRAM → storage | Radix-tree-aligned async prefetch & write-back | SGLang fleets with branching agent prefix trees |
+| **CXL Shared Memory** | Host-attached pooled DRAM fabric | Load/store / DMA memory semantics | Emerging high-capacity DRAM pools without NIC hops |
+
+### How to evaluate offloading before rolling it out
+
+Start with **one worker and one engine/connector pair**. Hold the model, KV budget, and request trace constant; compare offload **off vs on** with identical warmup. Next, add memory pressure and concurrent transfer contention. Change multi-worker routing only as a separate step.
+
+Record six metrics together:
+1. Actually reused tokens/blocks (not just lookup hits).
+2. Bytes read and **bytes written** to the external tier.
+3. Lookup + restore latency on the critical path.
+4. Queue time, client TTFT, end-to-end latency, and errors.
+5. **Capacity at SLO** (requests/sec within your latency target).
+6. Total cost including host DRAM, NVMe wear, and network bandwidth.
 
 ## Cross-Process & Cross-Tier Block Hashing (AP-14)
 
-Details every input that must align across processes or storage tiers (`prefix_caching_hash_algo`, effective seed, runtime version, block geometry) while keeping `cache_salt` strictly separate for tenant isolation.
+Once KV blocks leave a single process — over P2P RDMA, a shared filesystem, or an object store — **two processes must compute the exact same block hash for identical tokens**, while still keeping tenants strictly isolated. Conflating those two concerns is anti-pattern **`AP-14`**.
 
-<Callout locale="en" type="empirics" title="Source & Benchmark Integration">
-Pairs the critical-path KV offload evaluation framework with GPU Experiment E5 (vLLM OffloadingConnector / LMCache CPU RAM vs cold prefill recompute).
+<Callout locale="en" type="warning" title="AP-14: Hash compatibility is not tenant isolation">
+Aligning <code>prefix_caching_hash_algo</code> and a shared seed lets authorized workers read each other's KV blocks, but <strong>never</strong> use <code>PYTHONHASHSEED</code> or a hash seed as tenant isolation. Keep a separate cryptographic <code>cache_salt</code> per trust boundary, never log raw seeds, and never store or transmit a shared <code>xxhash</code> seed outside protected secret configuration.
 </Callout>
+
+Before enabling any shared external KV tier, verify two contracts:
+- **Within an authorized sharing group:** align hash algorithm (`prefix_caching_hash_algo`), effective seed (never a predictable non-crypto default), vLLM/connector version and serialization format, model weights/revision, block size, and TP/PP layout.
+- **Verification by transport:** for **P2P** transfers, verify handshake compatibility, reject-on-mismatch, config fingerprint/block length, and an actual cross-worker read; for **FS/OBJ** pools, independently verify config parity and confirm a real cross-process read without exposing the raw seed in logs or metrics.
