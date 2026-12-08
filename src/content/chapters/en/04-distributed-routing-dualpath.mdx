@@ -1,0 +1,44 @@
+---
+partNumber: 4
+chapterSlug: "04-distributed-routing-dualpath"
+locale: "en"
+title: "Distributed Serving, PD Disaggregation & Routing"
+subtitle: "Multi-replica fragmentation, vllm-router vs NVIDIA Dynamo, Routing Outcome Gate, NIXL, and DeepSeek DualPath."
+summary: "Covers cluster-scale prefix routing, failure recovery, Prefill–Decode disaggregation, and storage-NIC load balancing."
+status: "planned"
+readingPaths: ["infra"]
+simulators: ["Multi-Replica Routing & Eviction Cliff Simulator"]
+experiments: []
+sectionIds: ["replica-fragmentation", "router-state-dynamo", "production-routing-gate", "pd-disaggregation-dualpath"]
+---
+
+import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
+import Callout from '@/components/editorial/Callout.astro';
+
+<DecisionSummary
+  locale="en"
+  cost="Naive round-robin divides cache hit probability by replica count N, multiplying redundant prefill compute."
+  latency="Warm-replica pinning can worsen p99 TTFT if a hot worker builds a queue; locality must be balanced against live queue depth."
+  risk="Router state drift after worker restarts, streaming retries, and mixed ingress traffic can silently corrupt routing metrics."
+  takeaway="Apply the Routing Outcome Gate (p95/p99 TTFT, capacity at SLO, queue skew, retries) — never optimize hit rate in isolation."
+/>
+
+<h2 id="replica-fragmentation">Multi-Replica Fragmentation & Sticky Sessions vs Prefix Routing</h2>
+
+Explains why round-robin collapses hit rates as replica count scales, and why session-level sticky routing misses cross-session shared prefixes (`drafts/sticky-vs-prefix.md`).
+
+<h2 id="router-state-dynamo">What the Router Knows: vllm-router vs NVIDIA Dynamo</h2>
+
+Compares approximate prefix trees, KV-cache event streams, **NVIDIA Dynamo (KV Router + FlashIndexer)**, and state recovery after worker failure (`drafts/router-state-vllm-dynamo.md`).
+
+<h2 id="production-routing-gate">Production Operations & The Routing Outcome Gate</h2>
+
+Details router overhead, streaming retries, mixed ingress paths, and the full **Routing Outcome Gate** (`drafts/habr-cache-router-production.md`, `routing-evidence.md`).
+
+<h2 id="pd-disaggregation-dualpath">PD Disaggregation, NIXL & DeepSeek DualPath</h2>
+
+Analyzes Prefill–Decode disaggregation over **NIXL** and **Mooncake Transfer Engine**, then unpacks **DualPath**: how loading KV through idle decode storage NICs and forwarding over RDMA compute fabric eliminates prefill storage-NIC saturation.
+
+<Callout locale="en" type="note" title="Planned Interactive Simulator #3">
+Will let readers toggle Round-Robin, Sticky Session, and KV-Aware routing under bursty load and watch the Eviction Cliff and p99 queue skew emerge.
+</Callout>

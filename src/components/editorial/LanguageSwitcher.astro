@@ -1,0 +1,33 @@
+---
+import { t, type Locale } from '@/i18n';
+import { chapterUrl, localeHome } from '@/lib/paths';
+
+interface Props {
+  locale: Locale;
+  chapterSlug?: string;
+}
+
+const { locale, chapterSlug } = Astro.props;
+const targetLocale: Locale = locale === 'en' ? 'ru' : 'en';
+const href = chapterSlug ? chapterUrl(targetLocale, chapterSlug) : localeHome(targetLocale);
+const dict = t(locale);
+---
+
+<a
+  href={href}
+  data-lang-switcher
+  class="inline-flex h-8 items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold tracking-wide text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)]"
+>
+  {dict.ui.switchLang}
+</a>
+
+<script is:inline>
+  document.querySelectorAll('[data-lang-switcher]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      if (window.location.hash) {
+        e.preventDefault();
+        window.location.href = el.getAttribute('href') + window.location.hash;
+      }
+    });
+  });
+</script>

@@ -1,0 +1,34 @@
+{
+  "name": "kv-prefix-cache-handbook",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Prefix & KV Caching Handbook — bilingual (EN + RU) interactive engineering reference",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "npm run check:i18n && astro build",
+    "preview": "astro preview",
+    "sync:skill": "node scripts/sync-skill-data.mjs",
+    "sync:check": "node scripts/sync-skill-data.mjs --check",
+    "check:i18n": "node scripts/check-i18n-parity.mjs",
+    "export:hf": "npm run build && node scripts/export-hf-space.mjs"
+  },
+  "dependencies": {
+    "@astrojs/mdx": "^4.3.0",
+    "@astrojs/react": "^4.3.0",
+    "@tailwindcss/vite": "^4.1.0",
+    "astro": "^5.12.0",
+    "katex": "^0.16.22",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "rehype-katex": "^7.0.1",
+    "remark-math": "^6.0.0",
+    "tailwindcss": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.8.0"
+  }
+}

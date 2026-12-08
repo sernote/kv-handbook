@@ -1,0 +1,31 @@
+# The Prefix & KV Caching Handbook / Хэндбук по Prefix & KV-кэшированию
+
+Bilingual (EN + RU) interactive engineering handbook on LLM KV & Prefix Caching — from 4 KiB NVMe pages (`MFlashKV`), attention co-design (`MLA`, `Mamba/SWA`), and serving engines (`vLLM`, `SGLang`, `CacheBlend`, `LMCache`, `Dynamo`, `DualPath`) to managed provider APIs, multi-turn MCP agents, security (`PROMPTPEEK`/`KVGov`), and CTO/CAIO unit economics.
+
+## Commands
+
+```bash
+npm install          # Install Astro, MDX, React, Tailwind v4, KaTeX
+npm run dev          # Local dev server (http://localhost:4321/en/ and /ru/)
+npm run sync:skill   # 3-tier sync from audit-prompt-caching (rules.json, SHA-256 providers, clinic demo)
+npm run sync:check   # Verify zero drift against skill references and 100% EN/RU rule parity
+npm run check:i18n   # Verify EN ↔ RU chapter, anchor, widget, i18n key, and rule parity
+npm run build        # Run i18n parity check + static Astro build into dist/
+npm run export:hf    # Build + export Hugging Face Static Space bundle into hf-space-dist/
+```
+
+## Skill Sync Configuration
+
+By default, `scripts/sync-skill-data.mjs` reads from `/Users/notevskii/.agents/skills/audit-prompt-caching` (read-only). Override with:
+
+```bash
+SKILL_SOURCE_DIR=/path/to/audit-prompt-caching npm run sync:check
+```
+
+## Roadmap
+
+- **Phase 0 (Done):** Astro + MDX + React + Tailwind + KaTeX scaffold, Distill/HF editorial design system, EN + RU parity CI, 3-tier skill sync, 8-part skeleton, HF Space exporter.
+- **Phase 1 (Next):** Golden Vertical Slice — full Part 0 & Part 2 (EN + RU), Interactive Simulator #1 (KV-Block Hash Chain vs Radix Tree), and Colab Pro+ H100 Experiment E1.
+- **Phase 2:** Parts 1, 3, 4 + Roofline Explorer (#2) + Routing & Eviction Simulator (#3) + Colab E2–E6.
+- **Phase 3:** Parts 5, 6, 7 + Provider Matrix (#4) + Agent Loop Timeline (#5) + ROI Calculator (#6) + Prefix Clinic (#7).
+- **Phase 4:** Final EN/RU editorial polish, OG cards, print view, Cloudflare Pages + Hugging Face Space launch.

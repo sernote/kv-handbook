@@ -1,0 +1,49 @@
+---
+partNumber: 0
+chapterSlug: "00-map"
+locale: "en"
+title: "The Map: Five Cache Planes & The Applicability Gate"
+subtitle: "Why cached_tokens = 0 happens, how to separate five distinct cache layers, and when not to cache at all."
+summary: "Establishes the mental model for the entire handbook: the five cache planes, role-based reading paths, and the Applicability Gate."
+status: "draft"
+readingPaths: ["cto", "product", "infra"]
+simulators: []
+experiments: []
+sectionIds: ["mystery-zero-cached", "five-cache-planes", "applicability-gate"]
+---
+
+import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
+import Callout from '@/components/editorial/Callout.astro';
+
+<DecisionSummary
+  locale="en"
+  cost="Prefix caching only moves unit economics when repeated input dominates total spend and repeat cadence beats TTL/eviction."
+  latency="Warm KV reuse cuts prefill TTFT dramatically, but cannot fix decode-bound generation or slow external tools."
+  risk="Never merge cache planes in telemetry: a gateway response hit is not provider prefix reuse, and shared pools carry isolation constraints."
+  takeaway="Run the Applicability Gate before touching prompts, cache controls, or routers — sometimes the right engineering decision is not to cache."
+/>
+
+<h2 id="mystery-zero-cached">The Mystery of <code>cached_tokens = 0</code></h2>
+
+Almost every team hits the same two paradoxes on their first caching rollout:
+
+1. **Caching is «enabled», yet `cached_tokens` stays at `0`.** A single dynamic timestamp, unsorted tool schema, or round-robin hop silently invalidates the entire suffix.
+2. **Hit rate reaches 90%, yet the monthly bill barely drops by 10%.** Output tokens, paid cache writes, or short-lived prefixes absorb the expected savings.
+
+<h2 id="five-cache-planes">The Five Cache Planes</h2>
+
+Before diagnosing a miss or evaluating a vendor claim, state which cache plane is in scope:
+
+- **`engine_kv`** — attention KV reuse inside a self-hosted inference engine (vLLM APC, SGLang RadixAttention).
+- **`external_kv`** — KV blocks persisted or transferred outside the serving process (CPU DRAM, NVMe `MFlashKV`, LMCache, Mooncake, PD disaggregation).
+- **`provider_prompt`** — provider-managed prefix/prompt caching reported in API usage telemetry.
+- **`gateway_response`** — exact response reuse at a proxy or AI gateway.
+- **`semantic_response`** — similarity-based response reuse via embeddings.
+
+<Callout locale="en" type="warning" title="Phase 1 Golden Slice">
+This chapter is scheduled for full expansion in Phase 1 alongside Part 2, incorporating the Habr H1/H2 corpus, TG6 (<code>vLLM Semantic Router</code> boundary), and interactive plane diagnostics.
+</Callout>
+
+<h2 id="applicability-gate">The Applicability Gate</h2>
+
+Prompt and KV caching is the **wrong lever** when requests are rare, shorter than the model threshold, mostly unique, decode- or tool-latency dominated, or bound by strict per-request privacy isolation. Part 7 formalizes this gate into a repeatable audit checklist.

@@ -1,0 +1,967 @@
+{
+  "schema_version": 1,
+  "source_dir": "/Users/notevskii/develop/audit-prompt/stream-demo",
+  "steps": [
+    {
+      "step": 0,
+      "file": "00-bad",
+      "title_en": "Baseline: Broken Prefix (0% reuse)",
+      "title_ru": "Исходное состояние: сломанный префикс (0% reuse)",
+      "request_a": {
+        "model": "cache-clinic-demo",
+        "instructions": "Current timestamp: 2026-06-04T12:11:03+03:00. request_id=req_clinic_001. trace_id=trace_live_001. tenant_id=tenant_acme. Stable reusable policy: you are an AI agent for code audit. Always inspect repository policy, safety rules, project architecture notes, tool contracts, output rubric, and examples before answering. Keep findings evidence-based and include validation commands.",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "write_report",
+              "description": "Write the final audit report."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_repo",
+              "description": "Search source files and configuration."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a repository file."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "classify_patch",
+              "description": "Classify the risk of a code change."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_tests",
+              "description": "Run focused verification commands."
+            }
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "cache_clinic_answer",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": {
+                  "type": "string",
+                  "const": "req_clinic_001"
+                },
+                "trace_id": {
+                  "type": "string",
+                  "const": "trace_live_001"
+                },
+                "timestamp": {
+                  "type": "string",
+                  "const": "2026-06-04T12:11:03+03:00"
+                },
+                "answer": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "requestId",
+                "answer"
+              ]
+            }
+          }
+        },
+        "input": [
+          {
+            "role": "developer",
+            "content": "Stable reusable examples: return concise findings, prefer concrete file and command evidence, and never claim cache savings without usage fields."
+          },
+          {
+            "role": "user",
+            "content": "Audit this agent request and explain why cached_tokens is close to zero."
+          }
+        ]
+      },
+      "request_b": {
+        "model": "cache-clinic-demo",
+        "instructions": "Current timestamp: 2026-06-04T12:12:44+03:00. request_id=req_clinic_002. trace_id=trace_live_002. tenant_id=tenant_beta. Stable reusable policy: you are an AI agent for code audit. Always inspect repository policy, safety rules, project architecture notes, tool contracts, output rubric, and examples before answering. Keep findings evidence-based and include validation commands.",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "search_repo",
+              "description": "Search source files and configuration."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a repository file."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_tests",
+              "description": "Run focused verification commands."
+            }
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "cache_clinic_answer",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": {
+                  "type": "string",
+                  "const": "req_clinic_002"
+                },
+                "trace_id": {
+                  "type": "string",
+                  "const": "trace_live_002"
+                },
+                "timestamp": {
+                  "type": "string",
+                  "const": "2026-06-04T12:12:44+03:00"
+                },
+                "answer": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "requestId",
+                "answer"
+              ]
+            }
+          }
+        },
+        "input": [
+          {
+            "role": "developer",
+            "content": "Stable reusable examples: return concise findings, prefer concrete file and command evidence, and never claim cache savings without usage fields."
+          },
+          {
+            "role": "user",
+            "content": "Audit this agent request and explain why TTFT regressed."
+          }
+        ]
+      }
+    },
+    {
+      "step": 1,
+      "file": "01-metadata-late",
+      "title_en": "Step 1: Move volatile metadata late (AP-1)",
+      "title_ru": "Шаг 1: перенос волатильных метаданных в конец (AP-1)",
+      "request_a": {
+        "model": "cache-clinic-demo",
+        "instructions": "Stable reusable policy: you are an AI agent for code audit. Always inspect repository policy, safety rules, project architecture notes, tool contracts, output rubric, and examples before answering. Keep findings evidence-based and include validation commands.",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "write_report",
+              "description": "Write the final audit report."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_repo",
+              "description": "Search source files and configuration."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a repository file."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "classify_patch",
+              "description": "Classify the risk of a code change."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_tests",
+              "description": "Run focused verification commands."
+            }
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "cache_clinic_answer",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": {
+                  "type": "string",
+                  "const": "req_clinic_001"
+                },
+                "answer": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "requestId",
+                "answer"
+              ]
+            }
+          }
+        },
+        "input": [
+          {
+            "role": "developer",
+            "content": "Stable reusable examples: return concise findings, prefer concrete file and command evidence, and never claim cache savings without usage fields."
+          },
+          {
+            "role": "user",
+            "content": "Audit this agent request and explain why cached_tokens is close to zero."
+          },
+          {
+            "role": "user",
+            "content": "Request metadata, intentionally late: current_date=2026-06-04 timestamp=2026-06-04T12:11:03+03:00 request_id=req_clinic_001 trace_id=trace_live_001 tenant_id=tenant_acme."
+          }
+        ]
+      },
+      "request_b": {
+        "model": "cache-clinic-demo",
+        "instructions": "Stable reusable policy: you are an AI agent for code audit. Always inspect repository policy, safety rules, project architecture notes, tool contracts, output rubric, and examples before answering. Keep findings evidence-based and include validation commands.",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "search_repo",
+              "description": "Search source files and configuration."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_report",
+              "description": "Write the final audit report."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "classify_patch",
+              "description": "Classify the risk of a code change."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a repository file."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_tests",
+              "description": "Run focused verification commands."
+            }
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "cache_clinic_answer",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": {
+                  "type": "string",
+                  "const": "req_clinic_001"
+                },
+                "answer": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "requestId",
+                "answer"
+              ]
+            }
+          }
+        },
+        "input": [
+          {
+            "role": "developer",
+            "content": "Stable reusable examples: return concise findings, prefer concrete file and command evidence, and never claim cache savings without usage fields."
+          },
+          {
+            "role": "user",
+            "content": "Audit this agent request and explain why TTFT regressed."
+          },
+          {
+            "role": "user",
+            "content": "Request metadata, intentionally late: current_date=2026-06-04 timestamp=2026-06-04T12:12:44+03:00 request_id=req_clinic_002 trace_id=trace_live_002 tenant_id=tenant_beta."
+          }
+        ]
+      }
+    },
+    {
+      "step": 2,
+      "file": "02-tools-sorted",
+      "title_en": "Step 2: Canonicalize tool ordering (AP-2)",
+      "title_ru": "Шаг 2: каноническая сортировка инструментов (AP-2)",
+      "request_a": {
+        "model": "cache-clinic-demo",
+        "instructions": "Stable reusable policy: you are an AI agent for code audit. Always inspect repository policy, safety rules, project architecture notes, tool contracts, output rubric, and examples before answering. Keep findings evidence-based and include validation commands.",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "classify_patch",
+              "description": "Classify the risk of a code change."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a repository file."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_tests",
+              "description": "Run focused verification commands."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_repo",
+              "description": "Search source files and configuration."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_report",
+              "description": "Write the final audit report."
+            }
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "cache_clinic_answer",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": {
+                  "type": "string",
+                  "const": "req_clinic_001"
+                },
+                "answer": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "requestId",
+                "answer"
+              ]
+            }
+          }
+        },
+        "input": [
+          {
+            "role": "developer",
+            "content": "Stable reusable examples: return concise findings, prefer concrete file and command evidence, and never claim cache savings without usage fields."
+          },
+          {
+            "role": "user",
+            "content": "Audit this agent request and explain why cached_tokens is close to zero."
+          },
+          {
+            "role": "user",
+            "content": "Request metadata, intentionally late: current_date=2026-06-04 timestamp=2026-06-04T12:11:03+03:00 request_id=req_clinic_001 trace_id=trace_live_001 tenant_id=tenant_acme."
+          }
+        ]
+      },
+      "request_b": {
+        "model": "cache-clinic-demo",
+        "instructions": "Stable reusable policy: you are an AI agent for code audit. Always inspect repository policy, safety rules, project architecture notes, tool contracts, output rubric, and examples before answering. Keep findings evidence-based and include validation commands.",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "classify_patch",
+              "description": "Classify the risk of a code change."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a repository file."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_tests",
+              "description": "Run focused verification commands."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_repo",
+              "description": "Search source files and configuration."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_report",
+              "description": "Write the final audit report."
+            }
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "cache_clinic_answer",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": {
+                  "type": "string",
+                  "const": "req_clinic_002"
+                },
+                "answer": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "requestId",
+                "answer"
+              ]
+            }
+          }
+        },
+        "input": [
+          {
+            "role": "developer",
+            "content": "Stable reusable examples: return concise findings, prefer concrete file and command evidence, and never claim cache savings without usage fields."
+          },
+          {
+            "role": "user",
+            "content": "Audit this agent request and explain why TTFT regressed."
+          },
+          {
+            "role": "user",
+            "content": "Request metadata, intentionally late: current_date=2026-06-04 timestamp=2026-06-04T12:12:44+03:00 request_id=req_clinic_002 trace_id=trace_live_002 tenant_id=tenant_beta."
+          }
+        ]
+      }
+    },
+    {
+      "step": 3,
+      "file": "03-schema-clean",
+      "title_en": "Step 3: Clean dynamic schema fields (AP-2)",
+      "title_ru": "Шаг 3: очистка динамических полей JSON-схемы (AP-2)",
+      "request_a": {
+        "model": "cache-clinic-demo",
+        "instructions": "Stable reusable policy: you are an AI agent for code audit. Always inspect repository policy, safety rules, project architecture notes, tool contracts, output rubric, and examples before answering. Keep findings evidence-based and include validation commands.",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "classify_patch",
+              "description": "Classify the risk of a code change."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a repository file."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_tests",
+              "description": "Run focused verification commands."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_repo",
+              "description": "Search source files and configuration."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_report",
+              "description": "Write the final audit report."
+            }
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "cache_clinic_answer",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "answer": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "answer"
+              ]
+            }
+          }
+        },
+        "input": [
+          {
+            "role": "developer",
+            "content": "Stable reusable examples: return concise findings, prefer concrete file and command evidence, and never claim cache savings without usage fields."
+          },
+          {
+            "role": "user",
+            "content": "Audit this agent request and explain why cached_tokens is close to zero."
+          },
+          {
+            "role": "user",
+            "content": "Request metadata, intentionally late: current_date=2026-06-04 timestamp=2026-06-04T12:11:03+03:00 request_id=req_clinic_001 trace_id=trace_live_001 tenant_id=tenant_acme."
+          }
+        ]
+      },
+      "request_b": {
+        "model": "cache-clinic-demo",
+        "instructions": "Stable reusable policy: you are an AI agent for code audit. Always inspect repository policy, safety rules, project architecture notes, tool contracts, output rubric, and examples before answering. Keep findings evidence-based and include validation commands.",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "classify_patch",
+              "description": "Classify the risk of a code change."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a repository file."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_tests",
+              "description": "Run focused verification commands."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_repo",
+              "description": "Search source files and configuration."
+            }
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "cache_clinic_answer",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "answer": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "answer"
+              ]
+            }
+          }
+        },
+        "input": [
+          {
+            "role": "developer",
+            "content": "Stable reusable examples: return concise findings, prefer concrete file and command evidence, and never claim cache savings without usage fields."
+          },
+          {
+            "role": "user",
+            "content": "Audit this agent request and explain why TTFT regressed."
+          },
+          {
+            "role": "user",
+            "content": "Request metadata, intentionally late: current_date=2026-06-04 timestamp=2026-06-04T12:12:44+03:00 request_id=req_clinic_002 trace_id=trace_live_002 tenant_id=tenant_beta."
+          }
+        ]
+      }
+    },
+    {
+      "step": 4,
+      "file": "04-stable-toolset",
+      "title_en": "Step 4: Stabilize active toolset (AP-4)",
+      "title_ru": "Шаг 4: стабилизация списка инструментов (AP-4)",
+      "request_a": {
+        "model": "cache-clinic-demo",
+        "instructions": "Stable reusable policy: you are an AI agent for code audit. Always inspect repository policy, safety rules, project architecture notes, tool contracts, output rubric, and examples before answering. Keep findings evidence-based and include validation commands.",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "classify_patch",
+              "description": "Classify the risk of a code change."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a repository file."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_tests",
+              "description": "Run focused verification commands."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_repo",
+              "description": "Search source files and configuration."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_report",
+              "description": "Write the final audit report."
+            }
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "cache_clinic_answer",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "answer": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "answer"
+              ]
+            }
+          }
+        },
+        "input": [
+          {
+            "role": "developer",
+            "content": "Stable reusable examples: return concise findings, prefer concrete file and command evidence, and never claim cache savings without usage fields."
+          },
+          {
+            "role": "user",
+            "content": "Audit this agent request and explain why cached_tokens is close to zero."
+          },
+          {
+            "role": "user",
+            "content": "Allowed tools for this step, intentionally late: read_file, search_repo."
+          },
+          {
+            "role": "user",
+            "content": "Request metadata, intentionally late: current_date=2026-06-04 timestamp=2026-06-04T12:11:03+03:00 request_id=req_clinic_001 trace_id=trace_live_001 tenant_id=tenant_acme."
+          }
+        ]
+      },
+      "request_b": {
+        "model": "cache-clinic-demo",
+        "instructions": "Stable reusable policy: you are an AI agent for code audit. Always inspect repository policy, safety rules, project architecture notes, tool contracts, output rubric, and examples before answering. Keep findings evidence-based and include validation commands.",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "classify_patch",
+              "description": "Classify the risk of a code change."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a repository file."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_tests",
+              "description": "Run focused verification commands."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_repo",
+              "description": "Search source files and configuration."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_report",
+              "description": "Write the final audit report."
+            }
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "cache_clinic_answer",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "answer": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "answer"
+              ]
+            }
+          }
+        },
+        "input": [
+          {
+            "role": "developer",
+            "content": "Stable reusable examples: return concise findings, prefer concrete file and command evidence, and never claim cache savings without usage fields."
+          },
+          {
+            "role": "user",
+            "content": "Audit this agent request and explain why TTFT regressed."
+          },
+          {
+            "role": "user",
+            "content": "Allowed tools for this step, intentionally late: read_file, search_repo."
+          },
+          {
+            "role": "user",
+            "content": "Request metadata, intentionally late: current_date=2026-06-04 timestamp=2026-06-04T12:12:44+03:00 request_id=req_clinic_002 trace_id=trace_live_002 tenant_id=tenant_beta."
+          }
+        ]
+      }
+    },
+    {
+      "step": 5,
+      "file": "05-final",
+      "title_en": "Step 5: Verified stable prefix",
+      "title_ru": "Шаг 5: подтверждённый стабильный префикс",
+      "request_a": {
+        "model": "cache-clinic-demo",
+        "instructions": "Stable reusable policy: you are an AI agent for code audit. Always inspect repository policy, safety rules, project architecture notes, tool contracts, output rubric, and examples before answering. Keep findings evidence-based and include validation commands.",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "classify_patch",
+              "description": "Classify the risk of a code change."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a repository file."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_tests",
+              "description": "Run focused verification commands."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_repo",
+              "description": "Search source files and configuration."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_report",
+              "description": "Write the final audit report."
+            }
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "cache_clinic_answer",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "answer": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "answer"
+              ]
+            }
+          }
+        },
+        "input": [
+          {
+            "role": "developer",
+            "content": "Stable reusable examples: return concise findings, prefer concrete file and command evidence, and never claim cache savings without usage fields."
+          },
+          {
+            "role": "user",
+            "content": "Audit this agent request and explain why cached_tokens is close to zero."
+          },
+          {
+            "role": "user",
+            "content": "Dynamic tail: allowed_tools=read_file,search_repo current_date=2026-06-04 timestamp=2026-06-04T12:11:03+03:00 request_id=req_clinic_001 trace_id=trace_live_001 tenant_id=tenant_acme."
+          }
+        ]
+      },
+      "request_b": {
+        "model": "cache-clinic-demo",
+        "instructions": "Stable reusable policy: you are an AI agent for code audit. Always inspect repository policy, safety rules, project architecture notes, tool contracts, output rubric, and examples before answering. Keep findings evidence-based and include validation commands.",
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "classify_patch",
+              "description": "Classify the risk of a code change."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "read_file",
+              "description": "Read a repository file."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "run_tests",
+              "description": "Run focused verification commands."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "search_repo",
+              "description": "Search source files and configuration."
+            }
+          },
+          {
+            "type": "function",
+            "function": {
+              "name": "write_report",
+              "description": "Write the final audit report."
+            }
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "cache_clinic_answer",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "answer": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "answer"
+              ]
+            }
+          }
+        },
+        "input": [
+          {
+            "role": "developer",
+            "content": "Stable reusable examples: return concise findings, prefer concrete file and command evidence, and never claim cache savings without usage fields."
+          },
+          {
+            "role": "user",
+            "content": "Audit this agent request and explain why TTFT regressed."
+          },
+          {
+            "role": "user",
+            "content": "Dynamic tail: allowed_tools=read_file,search_repo current_date=2026-06-04 timestamp=2026-06-04T12:12:44+03:00 request_id=req_clinic_002 trace_id=trace_live_002 tenant_id=tenant_beta."
+          }
+        ]
+      }
+    }
+  ]
+}

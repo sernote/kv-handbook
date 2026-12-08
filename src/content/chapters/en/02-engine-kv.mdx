@@ -1,0 +1,48 @@
+---
+partNumber: 2
+chapterSlug: "02-engine-kv"
+locale: "en"
+title: "Inside the Serving Engine: Single-Node KV Reuse"
+subtitle: "vLLM PagedAttention & APC, SGLang RadixAttention, BPE & chat-template drift, and non-prefix reuse with CacheBlend."
+summary: "Deep dive into how single-node inference engines hash, match, evict, and stitch KV blocks — backed by H100 benchmarks."
+status: "draft"
+readingPaths: ["infra"]
+simulators: ["KV-Block Hash Chain vs Radix Tree"]
+experiments: ["E1: APC Cold vs Warm", "E2: vLLM vs SGLang", "E3: Eviction Cliff", "E4: Prefix Drift"]
+sectionIds: ["vllm-apc", "sglang-radix", "tokenization-drift", "cacheblend-non-prefix"]
+---
+
+import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
+import Callout from '@/components/editorial/Callout.astro';
+
+<DecisionSummary
+  locale="en"
+  cost="One mutated token early in a 16K prompt invalidates every downstream block hash, turning a warm hit into full cold prefill."
+  latency="Warm APC / RadixAttention reuse slashes TTFT by 3x–10x on long prefixes until KV utilization crosses the eviction cliff."
+  risk="Hidden BPE boundary shifts, JSON key ordering, or mismatched PYTHONHASHSEED silently drop hits with zero error logs."
+  takeaway="Lock down canonical rendering and verify block-level hit telemetry before scaling GPU replicas."
+/>
+
+<h2 id="vllm-apc">vLLM PagedAttention & Automatic Prefix Caching</h2>
+
+Each fixed-size KV block (typically 16 or 32 tokens) is addressed by a chained content hash:
+
+$$H_i = \text{Hash}(H_{i-1},\; T_i,\; \text{extra\_keys})$$
+
+Any mutation in block $k$ cascades through $H_k, H_{k+1}, \dots, H_n$. We analyze reference counting, LRU eviction, `prefix_caching_hash_algo`, and `prefix_cache_retention_interval` (AP-13).
+
+<h2 id="sglang-radix">SGLang RadixAttention & LPM Scheduling</h2>
+
+Compares paged block hashing against radix-tree prefix indexing and Longest Prefix Match (LPM) scheduling for branching multi-turn agent trees.
+
+<h2 id="tokenization-drift">Tokenization, Chat Templates & Serialization Drift</h2>
+
+Explains why an extra trailing space, BPE merge boundary across message roles, or unsorted JSON schema keys destroys cache hits.
+
+<h2 id="cacheblend-non-prefix">Breaking the Strict Prefix Barrier: CacheBlend</h2>
+
+Examines non-prefix KV reuse for modular RAG documents — stitching cached blocks with selective cross-attention recomputation and locating the crossover where full recompute wins.
+
+<Callout locale="en" type="empirics" title="Phase 1 Golden Slice Target">
+Part 2 will ship in Phase 1 with Interactive Simulator #1 (KV-Block Hash Chain vs Radix Tree) and real Colab Pro+ H100 benchmark JSON curves from Experiment E1.
+</Callout>

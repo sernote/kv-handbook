@@ -1,0 +1,44 @@
+---
+partNumber: 6
+chapterSlug: "06-agents-mcp-compaction"
+locale: "ru"
+title: "Агентские циклы, инструменты, MCP и Context Engineering"
+subtitle: "Почему короткий промпт бывает дороже длинного, дрейф MCP-инструментов, смена effort (AP-15) и cache-preserving compaction."
+summary: "Превращает префикс-кэш в базовый принцип проектирования многошаговых агентов — с опорой на реальные аудиты открытых проектов."
+status: "planned"
+readingPaths: ["product", "infra"]
+simulators: ["Таймлайн 15-шагового агентского цикла"]
+experiments: []
+sectionIds: ["prompt-anatomy", "dynamic-tools-mcp", "effort-continuity-ap15", "compaction-oss-cases"]
+---
+
+import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
+import Callout from '@/components/editorial/Callout.astro';
+
+<DecisionSummary
+  locale="ru"
+  cost="В 20-шаговом агенте более 90% токенов — повторный input; поломка префикса посреди цикла умножает стоимость траектории в 5–10 раз."
+  latency="Стабильный префикс удерживает низкий TTFT на каждом шаге агента даже при росте истории за 100K токенов."
+  risk="Скользящее окно, динамическая подмена списка инструментов или переключение reasoning effort на каждом шаге тихо обнуляют кэш."
+  takeaway="Держите tools, схемы и ранние якоря неизменными; используйте allow-list/deferred loading, нативные обновления effort (AP-15) и чекпоинт-компакцию."
+/>
+
+<h2 id="prompt-anatomy">Анатомия промпта и стабильность сегментов</h2>
+
+Раскладываем структуру запроса от статики к волатильности (tools → schemas → system → статичные документы → полустабильная память → append-only история → волатильные метаданные хода) и показываем, почему «короткий промпт ≠ дешёвый промпт» (H3).
+
+<h2 id="dynamic-tools-mcp">Динамические инструменты и MCP-дрейф (AP-4)</h2>
+
+Разбираем, почему мутация `activeTools` или каталога MCP-серверов посреди сессии разрушает кэш, и сравниваем стабильный каталог + проверенный `allowed_tools`, tool search и deferred loading.
+
+<h2 id="effort-continuity-ap15">Смена reasoning и effort посреди диалога (AP-15)</h2>
+
+Показываем, почему переключение request-level `reasoning.effort` или бюджета thinking переписывает префикс, и разбираем нативные обходы (`configuration_update` на стандартных single-agent маршрутах GPT-6 и per-message `output_config.effort` на поддерживаемых моделях Claude).
+
+<h2 id="compaction-oss-cases">Cache-preserving compaction и клинические разборы OSS-агентов</h2>
+
+Сравниваем скользящее окно с сохраняющей якоря компакцией и шарингом префиксов между субагентами на реальных материалах публичных аудитов **Codex**, **HumanLayer**, **Cline** и **Warp**.
+
+<Callout locale="ru" type="empirics" title="Запланированный симулятор № 5">
+Позволит пройти 15 шагов агентской траектории, переключая дрейф MCP, смену effort (AP-15) и стратегии компакции, наблюдая за накопленной стоимостью и hit rate.
+</Callout>

@@ -1,0 +1,48 @@
+---
+partNumber: 2
+chapterSlug: "02-engine-kv"
+locale: "ru"
+title: "Внутри движка инференса: однонодовое переиспользование KV"
+subtitle: "vLLM PagedAttention и APC, SGLang RadixAttention, дрейф BPE и шаблонов, а также не-префиксное переиспользование в CacheBlend."
+summary: "Глубокий разбор того, как движки инференса хэшируют, сопоставляют, вытесняют и сшивают KV-блоки — с замерами на H100."
+status: "draft"
+readingPaths: ["infra"]
+simulators: ["Симулятор KV-блоков и Radix-дерева"]
+experiments: ["E1: APC Cold vs Warm", "E2: vLLM vs SGLang", "E3: Eviction Cliff", "E4: Prefix Drift"]
+sectionIds: ["vllm-apc", "sglang-radix", "tokenization-drift", "cacheblend-non-prefix"]
+---
+
+import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
+import Callout from '@/components/editorial/Callout.astro';
+
+<DecisionSummary
+  locale="ru"
+  cost="Один изменённый токен в начале промпта на 16K инвалидирует хэш-цепочку всех последующих блоков и превращает hit в полный холодный prefill."
+  latency="Тёплое переиспользование в APC / RadixAttention снижает TTFT в 3–10 раз на длинных префиксах — ровно до порога вытеснения KV."
+  risk="Скрытые сдвиги границ BPE, порядок ключей JSON или разный PYTHONHASHSEED тихо обнуляют hit rate без единой ошибки в логах."
+  takeaway="Зафиксируйте канонический рендеринг промпта и проверьте телеметрию на уровне блоков до масштабирования числа GPU-реплик."
+/>
+
+<h2 id="vllm-apc">vLLM PagedAttention и Automatic Prefix Caching</h2>
+
+Каждый KV-блок фиксированного размера (обычно 16 или 32 токена) адресуется цепочкой контентных хэшей:
+
+$$H_i = \text{Hash}(H_{i-1},\; T_i,\; \text{extra\_keys})$$
+
+Любая мутация в блоке $k$ каскадно меняет $H_k, H_{k+1}, \dots, H_n$. Разбираем подсчёт ссылок, LRU-вытеснение, `prefix_caching_hash_algo` и `prefix_cache_retention_interval` (AP-13).
+
+<h2 id="sglang-radix">SGLang RadixAttention и LPM-шедулинг</h2>
+
+Сравниваем страничное блочное хэширование с радикс-деревом и шедулингом Longest Prefix Match (LPM) на ветвящихся агентских траекториях.
+
+<h2 id="tokenization-drift">Дрейф токенизации, chat templates и сериализации</h2>
+
+Показываем, почему один лишний пробел, склейка BPE на границе ролей или неотсортированные ключи JSON-схемы полностью сбрасывают префикс.
+
+<h2 id="cacheblend-non-prefix">За пределами строгого префикса: CacheBlend</h2>
+
+Разбираем модульное переиспользование KV для RAG-документов в произвольном порядке — сшивку блоков с выборочным пересчётом cross-attention и границу, где проще пересчитать с нуля.
+
+<Callout locale="ru" type="empirics" title="Цель золотого среза Фазы 1">
+Часть 2 выйдет в Фазе 1 вместе с интерактивным Симулятором № 1 (цепочка хэшей KV-блоков против Radix-дерева) и реальными графиками H100 из эксперимента E1 в Colab Pro+.
+</Callout>

@@ -1,0 +1,46 @@
+---
+partNumber: 1
+chapterSlug: "01-silicon-attention"
+locale: "ru"
+title: "Кремний, внимание и Model–KV Co-Design"
+subtitle: "Физика prefill vs decode, арифметика памяти KV, MLA, разреженное внимание, гибриды Mamba/SWA и мультимодальные префиксы."
+summary: "Показывает, как архитектура модели определяет размер KV-кэша, аппаратные узкие места и саму возможность префикс-переиспользования."
+status: "planned"
+readingPaths: ["infra"]
+simulators: []
+experiments: ["E6: FP8 KV и гибриды/SWA"]
+sectionIds: ["kv-memory-math", "attention-evolution", "hybrid-mamba-swa", "quantization-multimodal"]
+---
+
+import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
+import Callout from '@/components/editorial/Callout.astro';
+
+<DecisionSummary
+  locale="ru"
+  cost="Архитектура модели (MLA против GQA и плотного MHA) меняет объём KV-памяти и стоимость инференса на порядок."
+  latency="Prefill упирается в вычисления, а decode — в пропускную способность HBM; сжатие KV напрямую повышает батч и скорость генерации."
+  risk="Гибридные модели Mamba/SWA ломают наивное блочное совпадение префиксов без корректных чекпоинтов и настройки KVCacheGroups."
+  takeaway="При выборе модели под длинный контекст или агентов оценивайте объём KV на токен наравне с ценой за миллион токенов."
+/>
+
+<h2 id="kv-memory-math">Физика prefill vs decode и арифметика памяти KV</h2>
+
+Для стандартного трансформера с $L$ слоями, $n_{\text{kv}}$ головами KV, размерностью головы $d_{\text{head}}$, размером элемента $b_{\text{elem}}$ байт и длиной последовательности $S$ объём KV-кэша равен:
+
+$$M_{\text{KV}} = 2 \cdot L \cdot n_{\text{kv}} \cdot d_{\text{head}} \cdot b_{\text{elem}} \cdot S$$
+
+<h2 id="attention-evolution">MHA → GQA/MQA → MLA → Sparse Attention</h2>
+
+Проследим эволюцию внимания под давлением памяти KV — от Multi-Head Attention и Grouped-Query Attention до **Multi-head Latent Attention (MLA)** от DeepSeek и разреженного внимания вроде **MiniMax MSA2**.
+
+<h2 id="hybrid-mamba-swa">Гибридные и рекуррентные модели (SWA, Mamba, Linear Attention)</h2>
+
+Рекуррентное состояние SSM в гибридных моделях Mamba нельзя произвольно «обрезать», как блоки внимания. Разберём `KVCacheGroups` в vLLM, выравнивание по сетке блоков и подблочные чекпоинты (`--enable-mamba-shared-prefix-checkpoint`).
+
+<h2 id="quantization-multimodal">Квантизация KV, сжатие и мультимодальные префиксы</h2>
+
+Разбираем FP8/INT8 квантизацию KV, attention sinks, политики вытеснения токенов (H2O, SnapKV) и причины, по которым ресайз или перекодирование изображения сносит мультимодальный хэш префикса.
+
+<Callout locale="ru" type="empirics" title="Запланированный эксперимент Colab H100 (E6)">
+Замеряем прирост ёмкости от FP8 KV-кэша, влияние на задержку и поведение префикс-кэша на гибридной/SWA модели на одной H100 в Colab Pro+.
+</Callout>

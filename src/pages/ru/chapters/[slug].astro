@@ -1,0 +1,35 @@
+---
+import { getCollection, render } from 'astro:content';
+import ChapterLayout from '@/layouts/ChapterLayout.astro';
+
+export async function getStaticPaths() {
+  const chapters = await getCollection('chapters', (c) => c.data.locale === 'ru');
+  return chapters.map((entry) => ({
+    params: { slug: entry.data.chapterSlug },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { Content, headings } = await render(entry);
+const allChapters = (await getCollection('chapters', (c) => c.data.locale === 'ru')).map((c) => ({
+  partNumber: c.data.partNumber,
+  chapterSlug: c.data.chapterSlug,
+  title: c.data.title,
+}));
+---
+
+<ChapterLayout
+  locale="ru"
+  partNumber={entry.data.partNumber}
+  chapterSlug={entry.data.chapterSlug}
+  title={entry.data.title}
+  subtitle={entry.data.subtitle}
+  status={entry.data.status}
+  simulators={entry.data.simulators}
+  experiments={entry.data.experiments}
+  allChapters={allChapters}
+  headings={headings}
+>
+  <Content />
+</ChapterLayout>

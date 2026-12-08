@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "skill_source": "/Users/notevskii/.agents/skills/audit-prompt-caching",
+  "synced_at": "2026-12-08T10:12:47.306Z",
+  "rules_count": 16,
+  "providers_count": 20,
+  "clinic_steps_count": 6,
+  "file_hashes": {
+    "references/rules.json": "a4b6b789c2111a052aed00863da62f826405da1521e1a5fdbf028922d12a8181",
+    "references/openai.md": "de60ddbe328911ed40371a298fb65ad03f1c5edc0d2481e4f3cf431505ead1b9",
+    "references/anthropic.md": "05fc41833f84079d53d7b49b9ea49fd74a4c5dc78d37edb52ad5956584e3cd9d",
+    "references/gemini.md": "4949e54f609f4956b652320ed01d6ba5fbb778de546b282ecea93a77e2240978",
+    "references/bedrock.md": "6c25fabb9cb7b64e81af163de394bba6584f7b89a9500e23a3b1e9d00e47789f",
+    "references/azure-openai.md": "d0566c357c478afcedbfac8647d0e6865e3fca6179a199f55aad6bb0688c5421",
+    "references/openrouter.md": "0e5d5bf5294e86f7847632a411993d762f293cd90fa6a8fb76b23a0e603223af",
+    "references/deepseek.md": "aa641ab35733daa02db7f1baf5505f833f2a48243312bc3353d59bdb44f7c501",
+    "references/moonshot.md": "6e2ae9ec3cd314a2cee88dbe211ee950a320a793ec53e2cd053600d32e3e19b5",
+    "references/qwen.md": "205629ac2096b757748631410c4b619e418e696a97f1b071e2da73fc558d9975",
+    "references/minimax.md": "6924a2e72d2ed4cc9d0c017028d870479e3dcb6e62e6711169ef28dcc6e6b157",
+    "references/mistral.md": "79a205f88f2492f5a83af25f1f35bcd7de638b91d6b8dece0d819f9906d771da",
+    "references/xai.md": "3dcba159f00cc48681abc38affa22c0ba898a037896eace8fb4d0730e36b4f61",
+    "references/tencent.md": "3a68183838aeea08efd0a3736aab3d2a0f3839211803615eee01cdb5a6515a8d",
+    "references/xiaomi.md": "2c782da562fabbb022b96ef73d6a5bb5acfdaaaa7aa6098e63a6dcaf027c61da",
+    "references/yandexgpt.md": "df20c095f4319d5ee5d4019dc7b11675c1ec3fb7a814782e4428551e39d0b6ab",
+    "references/zai.md": "37c5ca338dbb724b13ab24ea1818339547dd95a83279ce98b12369b5ed3db7db",
+    "references/vllm.md": "40d38959da859a0eb74d21d2f0651bf201c1730cd894c86b13f3771cb0f43b94",
+    "references/sglang.md": "ec645f2e38ff78a9d1ebcf67d3c9123baab503d8dde2324aa4a6a7d982cdc369",
+    "references/vercel-ai-sdk.md": "bb7726282ac23f19fbce2332146ff46b7d89d52a2ca600bb0407ea0998f3d833",
+    "references/mastra.md": "7ada6a4ed4bb16d1f6022a421f055548362526428f90d59e253999e954fffe55"
+  }
+}

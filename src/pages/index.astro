@@ -1,0 +1,17 @@
+---
+import { localeHome } from '@/lib/paths';
+const enUrl = localeHome('en');
+const ruUrl = localeHome('ru');
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="refresh" content={`0;url=${enUrl}`} />
+    <title>The Prefix & KV Caching Handbook</title>
+  </head>
+  <body style="font-family: system-ui, sans-serif; padding: 2rem;">
+    <p>Redirecting to <a href={enUrl}>English</a> · <a href={ruUrl}>Русский</a></p>
+  </body>
+</html>

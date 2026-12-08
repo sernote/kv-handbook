@@ -1,0 +1,48 @@
+---
+partNumber: 7
+chapterSlug: "07-security-economics-clinic"
+locale: "en"
+title: "Security, CTO/CAIO Economics & The Cache Clinic"
+subtitle: "PROMPTPEEK timing side-channels, KVGov & ZDR isolation, honest ROI/TCO math, AP-1–AP-15 catalog, and live prefix repair."
+summary: "Brings together multi-tenant security, executive unit-economics modeling, the full AP-1–AP-15 catalog, and CI/audit workflows."
+status: "planned"
+readingPaths: ["cto", "product", "infra"]
+simulators: ["Honest Cache ROI & Build-vs-Buy Calculator", "Fix the Broken Prefix Clinic"]
+experiments: []
+sectionIds: ["security-side-channels", "honest-economics-tco", "anti-pattern-catalog", "cache-clinic-ci"]
+---
+
+import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
+import Callout from '@/components/editorial/Callout.astro';
+
+<DecisionSummary
+  locale="en"
+  cost="Calculate paid-write break-even reads and total output-adjusted effective cost before celebrating a high input hit rate."
+  latency="TTFT differences between warm hits and cold prefills are large enough to create cross-tenant timing side-channels (PROMPTPEEK)."
+  risk="Enforce cryptographic per-principal salts (KVGov / cache_salt), ZDR compliance, and regional residency without conflating them."
+  takeaway="Adopt the 7-dimension Cache Clinic scorecard and a CI prefix-stability gate powered by audit-prompt-caching."
+/>
+
+<h2 id="security-side-channels">Timing Side-Channels & Multi-Tenant Isolation</h2>
+
+Reviews **PROMPTPEEK**, **EarlyBird**, **InputSnatch**, and **PrefixWall** — showing how TTFT deltas leak private prompts across tenants — alongside defenses: cryptographic salts (**KVGov**, vLLM `cache_salt`), ZDR, and data residency boundaries.
+
+<h2 id="honest-economics-tco">Honest Economics & Build-vs-Buy (CTO / CAIO)</h2>
+
+With ordinary input price $p_{\text{in}}$, cache write multiplier $\alpha_w \ge 1$, and cache read multiplier $\alpha_r < 1$, a paid write breaks even only after at least $N_{\text{min}}$ cache reads before expiry:
+
+$$N_{\text{min}} = \left\lceil \frac{\alpha_w - 1}{1 - \alpha_r} \right\rceil$$
+
+We extend this to full effective cost including output-token dominance (H1 + `corrections.md`) and managed API vs self-hosted KV (`LMCache` / `MFlashKV`) TCO.
+
+<h2 id="anti-pattern-catalog">The Complete AP-1–AP-15 Anti-Pattern Catalog</h2>
+
+Synced directly from `sernote/audit-prompt-caching` (`src/data/synced/rules.en.json`) with search signals, fixes, pitfalls to avoid, and falsifiable validation checks.
+
+<h2 id="cache-clinic-ci">The Cache Clinic & CI Prefix-Stability Gate</h2>
+
+Introduces the 7-dimension Cache Clinic scorecard (never collapsed into a single bogus grade) and the 6-step interactive repair clinic built from `stream-demo/00-bad.json` → `05-final.json`.
+
+<Callout locale="en" type="tip" title="Planned Interactive Widgets #6 & #7">
+Includes the Honest Cache ROI & Build-vs-Buy Calculator plus the interactive 6-step Fix the Broken Prefix Clinic powered by <code>src/data/clinic-demo.json</code>.
+</Callout>

@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "locale": "ru",
+  "rules": [
+    {
+      "id": "AP-1",
+      "category": "prefix-stability",
+      "default_severity": "high",
+      "summary": "Нестабильный префикс.",
+      "search": "datetime, uuid, request_id, trace_id, user, tenant, cwd.",
+      "fix": "Перенести волатильные поля в конец промпта.",
+      "avoid": "Маскировать дрейф префикса с помощью cache keys.",
+      "validation": "Хэш префикса стабилен между запросами."
+    },
+    {
+      "id": "AP-2",
+      "category": "tool-schema-stability",
+      "default_severity": "high",
+      "summary": "Дрейф списка инструментов и схем.",
+      "search": "неотсортированные tools, json.dumps, динамический response_format.",
+      "fix": "Сортировать схемы и инструменты; убрать динамические константы.",
+      "avoid": "Подставлять tenant/time/request ID внутрь JSON-схем.",
+      "validation": "Канонический хэш инструментов и схем стабилен."
+    },
+    {
+      "id": "AP-3",
+      "category": "rendering-stability",
+      "default_severity": "medium",
+      "summary": "Дрейф рендеринга шаблона.",
+      "search": "дублирующиеся шаблоны, лишние пробелы/strip, подписанные URL.",
+      "fix": "Использовать единый рендерер и зафиксировать параметры медиа.",
+      "avoid": "Сравнивать только «видимый» текст без проверки wire-payload.",
+      "validation": "Итоговые payload на уровне провайдера совпадают побайтово."
+    },
+    {
+      "id": "AP-4",
+      "category": "agent-tools",
+      "default_severity": "high",
+      "summary": "Динамическая мутация списка инструментов в агенте.",
+      "search": "get_active_tools, listToolsets, prepareStep activeTools.",
+      "fix": "После Applicability Gate и проверки экономики использовать стабильный полный каталог плюс проверенный allow-list; иначе — стабильные бандлы, tool search, deferred loading или компактный стабильный каталог.",
+      "avoid": "Мутировать activeTools без замеров префикса и экономики; переносить правила Responses API на Chat Completions или обёртки; игнорировать предупреждения SDK.",
+      "validation": "Сравнить хэши tools/префикса, итоговый wire tool_choice, предупреждения, usage кэша и экономику cached/uncached."
+    },
+    {
+      "id": "AP-5",
+      "category": "history-stability",
+      "default_severity": "high",
+      "summary": "Управление контекстом разрушает якоря префикса.",
+      "search": "summarize, compact, truncate, pop, правки system prompt.",
+      "fix": "Сохранять system, tools, схемы и якорные начальные ходы неизменными.",
+      "avoid": "Тихо удалять или переписывать якорную часть истории.",
+      "validation": "Якорный префикс сохраняется после компакции."
+    },
+    {
+      "id": "AP-6",
+      "category": "framework-injection",
+      "default_severity": "medium",
+      "summary": "Дрейф метаданных режима фреймворка.",
+      "search": "переключения mode, run_id, platform, cwd, date.",
+      "fix": "Держать базовую инструкцию стабильной, а факты режима переносить в конец.",
+      "avoid": "Подменять system prompt или tools посреди сессии.",
+      "validation": "Хэши префикса совпадают между режимами."
+    },
+    {
+      "id": "AP-7",
+      "category": "routing-locality",
+      "default_severity": "high",
+      "summary": "Неподтверждённый эффект роутинга или разрыв в измерениях; round-robin и prefix-aware политики — кандидаты, а не готовый диагноз.",
+      "search": "round-robin, Kubernetes Service, replicas, fallback, openrouter/auto.",
+      "fix": "Сравнить кандидата с текущим продом через Routing Outcome Gate на сопоставимой нагрузке.",
+      "avoid": "Оценивать успех только по hit rate, включать pinning без замеров или расширять границы доверия ради локальности.",
+      "validation": "Проверить SLO, p95/p99 latency, пропускную способность, перекос очередей/KV, ошибки/ретраи и время прогрева."
+    },
+    {
+      "id": "AP-8",
+      "category": "cold-prefix-fanout",
+      "default_severity": "medium",
+      "summary": "Параллельный fan-out по холодному префиксу.",
+      "search": "asyncio.gather, Promise.all, ThreadPoolExecutor.",
+      "fix": "Выполнять лёгкий warm-up с телеметрией до массового запуска.",
+      "avoid": "Прогревать мутирующие промпты или нестабильные наборы инструментов.",
+      "validation": "Телеметрия подтверждает чтение кэша после прогрева."
+    },
+    {
+      "id": "AP-9",
+      "category": "cache-lifetime",
+      "default_severity": "medium",
+      "summary": "Несоответствие TTL или объёма KV частоте запросов.",
+      "search": "редкий трафик, слишком много уникальных префиксов, завышенный max_model_len.",
+      "fix": "Согласовать TTL и бюджет KV с реальным ритмом повторов.",
+      "avoid": "Вслепую раздувать retention или лимит KV-памяти.",
+      "validation": "Ритм запросов, загрузка KV и TTFT согласованы."
+    },
+    {
+      "id": "AP-9b",
+      "category": "cache-isolation",
+      "default_severity": "medium",
+      "summary": "Избыточная фрагментация из-за изоляции кэша.",
+      "search": "cache_salt, per-user keys, tenant routing.",
+      "fix": "Выбирать максимально крупную безопасную границу доверия.",
+      "avoid": "Ослаблять приватность, изоляцию тенантов или требования ZDR.",
+      "validation": "Граница изоляции и её цена по hit rate задокументированы."
+    },
+    {
+      "id": "AP-10",
+      "category": "experiment-fragmentation",
+      "default_severity": "medium",
+      "summary": "Фрагментация кэша из-за A/B-экспериментов и флагов.",
+      "search": "variant, experiment, feature_flag, provider.order.",
+      "fix": "Переносить отличия эксперимента в конец промпта или разделять бакеты.",
+      "avoid": "Смешивать экспериментальные бакеты в общих метриках кэша.",
+      "validation": "Метрики кэша разбиты по бакетам экспериментов."
+    },
+    {
+      "id": "AP-11",
+      "category": "explicit-cache-policy",
+      "default_severity": "high",
+      "summary": "Некорректные настройки эксплицитного кэша GPT-5.6+.",
+      "search": "prompt_cache_options, prompt_cache_breakpoint, prompt_cache_retention.",
+      "fix": "Использовать документированный режим, TTL и поддерживаемые маркеры блоков.",
+      "avoid": "Переносить правила прямого OpenAI API на сторонние обёртки.",
+      "validation": "Пройти линтер запроса и проверить телеметрию чтения и записи кэша."
+    },
+    {
+      "id": "AP-12",
+      "category": "continuity-state",
+      "default_severity": "medium",
+      "summary": "Потеря непрерывности диалога или состояния рассуждений.",
+      "search": "previous_interaction_id, previous_response_id, session_id, clear_thinking.",
+      "fix": "Сохранять документированный непрозрачный handle в пределах одной целевой сессии.",
+      "avoid": "Переиспользовать сырые ID между тенантами или логировать их в открытом виде.",
+      "validation": "Сравнить хэш handle, поля кэша и TTFT на шагах продолжения диалога."
+    },
+    {
+      "id": "AP-13",
+      "category": "engine-config-compatibility",
+      "default_severity": "medium",
+      "summary": "Настройка retention в vLLM без учёта версии движка и геометрии KV-групп.",
+      "search": "prefix_cache_retention_interval, VLLM_PREFIX_CACHE_RETENTION_INTERVAL, неизвестная версия/SHA vLLM, SlidingWindowSpec, MambaSpec.",
+      "fix": "Проверить версию/SHA рантайма, все KV-группы и размер блока шедулера, затем определить эффективный интервал.",
+      "avoid": "Угадывать минимальную версию или считать наличие переменной окружения доказательством работы retention.",
+      "validation": "Запуск проходит без ошибок; эффективный конфиг и поведение KV-групп совпадают с матрицей рантайма."
+    },
+    {
+      "id": "AP-14",
+      "category": "cache-identity-compatibility",
+      "default_severity": "medium",
+      "summary": "Смешение совместимости cross-process хэшей с изоляцией кэша.",
+      "search": "prefix_caching_hash_algo, PYTHONHASHSEED, seed mismatch, разные версии vLLM, общий FS/OBJ/P2P KV-тир, отсутствие cache_salt.",
+      "fix": "Внутри авторизованной группы шаринга согласовать алгоритм, эффективный seed и сериализацию, сохранив отдельную границу cache_salt.",
+      "avoid": "Логировать сырой seed, использовать PYTHONHASHSEED вместо изоляции тенантов или заменять им cache_salt.",
+      "validation": "Для P2P проверить handshake и отказ при несовпадении; для FS/OBJ подтвердить реальное cross-process чтение без раскрытия seed."
+    },
+    {
+      "id": "AP-15",
+      "category": "effort-continuity",
+      "default_severity": "medium",
+      "summary": "Смена уровня effort или reasoning между запросами одного кэшируемого диалога.",
+      "search": "reasoning.effort, reasoning_effort, output_config.effort, thinking budget_tokens, configuration_update, role system output_config.",
+      "fix": "Держать request-level effort/thinking постоянным; в стандартном single-agent GPT-6 добавлять configuration_update; в поддерживаемых моделях Claude использовать per-message output_config.effort с нужным beta-заголовком.",
+      "avoid": "Переключать верхнеуровневый effort на каждом шаге или считать смену effort бесплатной без подтверждения в cache-read телеметрии.",
+      "validation": "Поля чтения кэша сохраняются на следующем шаге после изменения; usage разбит по уровню effort."
+    }
+  ]
+}

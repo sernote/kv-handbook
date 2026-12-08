@@ -1,0 +1,48 @@
+---
+partNumber: 3
+chapterSlug: "03-memory-hierarchy-mflashkv"
+locale: "en"
+title: "The Memory Hierarchy & Storage–Model Co-Design"
+subtitle: "Recompute vs transfer roofline, MiniMax MFlashKV 4 KiB NVMe co-design, LMCache, HiCache, Mooncake, and AP-14 cross-process hashing."
+summary: "Maps the full KV memory hierarchy from GPU HBM to CPU DRAM, NVMe SSDs, and cluster-wide storage pools."
+status: "planned"
+readingPaths: ["infra"]
+simulators: ["Recompute vs Transfer Roofline Explorer"]
+experiments: ["E5: CPU Offload vs Recompute"]
+sectionIds: ["recompute-vs-transfer", "mflashkv-case-study", "external-kv-ecosystems", "cross-process-hashing"]
+---
+
+import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
+import Callout from '@/components/editorial/Callout.astro';
+
+<DecisionSummary
+  locale="en"
+  cost="Offloading cold long-context KV from expensive HBM to DRAM or NVMe SSDs slashes cost-per-GB by an order of magnitude."
+  latency="Offloading only wins when transfer time over PCIe/NVMe/RDMA beats H100/B200 prefill recompute time for that prefix length."
+  risk="Cross-process hash mismatches (seed, block geometry, TP/PP layout — AP-14) silently turn shared storage tiers into 0% hit write-only sinks."
+  takeaway="Check the Recompute vs Transfer Roofline before deploying external KV tiers, and never conflate hash seeds with tenant isolation."
+/>
+
+<h2 id="recompute-vs-transfer">The Recompute vs Transfer Roofline</h2>
+
+Derives the exact bandwidth-vs-FLOP crossover comparing GPU prefill recomputation against fetching KV blocks from host DRAM (PCIe Gen5), local NVMe SSDs, RDMA fabrics, and object storage.
+
+<h2 id="mflashkv-case-study">Case Study: MiniMax MFlashKV (Storage–Model Co-Design)</h2>
+
+Breaks down how **MFlashKV** bridges the HBM–SSD gap for million-token contexts:
+- **4 KiB NVMe page alignment:** 8-bit quantized KV maps 16 tokens neatly into one 4 KiB SSD page.
+- **Tiered residency:** HBM holds the index, initial sink blocks, recent window, and hot blocks; NVMe holds cold history.
+- **Two-layer predictive lookahead:** co-designed with sparse attention (MSA2) to prefetch needed blocks before the GPU stalls.
+- **GPU-driven async NVMe I/O:** bypasses CPU and Linux VFS overhead.
+
+<h2 id="external-kv-ecosystems">LMCache, SGLang HiCache, Mooncake Store & CXL</h2>
+
+Compares the major open-source external KV ecosystems, pluggable SERDE pipelines, and P2P/cluster pooling trade-offs.
+
+<h2 id="cross-process-hashing">Cross-Process & Cross-Tier Block Hashing (AP-14)</h2>
+
+Details every input that must align across processes or storage tiers (`prefix_caching_hash_algo`, effective seed, runtime version, block geometry) while keeping `cache_salt` strictly separate for tenant isolation.
+
+<Callout locale="en" type="empirics" title="Source & Benchmark Integration">
+Builds on <code>drafts/kv-offload.md</code> and pairs with Colab Experiment E5 (vLLM OffloadingConnector / LMCache CPU RAM vs H100 recompute).
+</Callout>

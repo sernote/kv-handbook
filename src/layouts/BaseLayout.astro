@@ -1,0 +1,80 @@
+---
+import '@/styles/global.css';
+import { t, type Locale } from '@/i18n';
+import { chapterUrl, localeHome } from '@/lib/paths';
+import LanguageSwitcher from '@/components/editorial/LanguageSwitcher.astro';
+import ThemeToggle from '@/components/editorial/ThemeToggle';
+
+interface Props {
+  locale: Locale;
+  title: string;
+  description?: string;
+  chapterSlug?: string;
+}
+
+const { locale, title, description, chapterSlug } = Astro.props;
+const dict = t(locale);
+const pageTitle = title === dict.site.title ? title : `${title} — ${dict.site.title}`;
+const pageDesc = description ?? dict.site.subtitle;
+const enAlt = chapterSlug ? chapterUrl('en', chapterSlug) : localeHome('en');
+const ruAlt = chapterSlug ? chapterUrl('ru', chapterSlug) : localeHome('ru');
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDesc} />
+    <link rel="alternate" hreflang="en" href={enAlt} />
+    <link rel="alternate" hreflang="ru" href={ruAlt} />
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('handbook-theme');
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch {}
+      })();
+    </script>
+  </head>
+  <body class="flex min-h-screen flex-col">
+    <header class="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-page)]/90 backdrop-blur">
+      <div class="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+        <a href={localeHome(locale)} class="flex items-center gap-2.5 text-sm font-bold tracking-tight text-[var(--text-primary)]">
+          <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[var(--color-hit-soft)] font-mono text-xs text-[var(--color-hit)]">
+            KV
+          </span>
+          <span class="truncate">{dict.site.title}</span>
+        </a>
+
+        <div class="flex items-center gap-2.5">
+          <a
+            href="https://github.com/sernote/audit-prompt-caching"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] sm:inline-flex"
+          >
+            {dict.site.skillCta}
+          </a>
+          <LanguageSwitcher locale={locale} chapterSlug={chapterSlug} />
+          <ThemeToggle client:load label={dict.ui.toggleTheme} />
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <slot />
+    </main>
+
+    <footer class="mt-20 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] py-8 text-xs text-[var(--text-secondary)]">
+      <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <p>{dict.site.footerNote}</p>
+        <p class="font-medium text-[var(--text-primary)]">{dict.site.author} · 2026</p>
+      </div>
+    </footer>
+  </body>
+</html>

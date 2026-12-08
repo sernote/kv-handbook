@@ -1,0 +1,44 @@
+---
+partNumber: 5
+chapterSlug: "05-providers-wrappers"
+locale: "en"
+title: "Managed Providers, Gateways & Wrapper Traps"
+subtitle: "Implicit vs explicit caching across 20+ providers and wrappers, Batch API, and the Usage Evidence Contract."
+summary: "Demystifies provider-specific caching semantics, paid writes, proxy fallback traps, and inclusive vs additive usage accounting."
+status: "planned"
+readingPaths: ["cto", "product", "infra"]
+simulators: ["Live Provider & Engine Matrix"]
+experiments: []
+sectionIds: ["implicit-vs-explicit", "wrappers-gateways", "batch-and-cache", "usage-evidence-contract"]
+---
+
+import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
+import Callout from '@/components/editorial/Callout.astro';
+
+<DecisionSummary
+  locale="en"
+  cost="Paid cache writes (e.g., 1.25x on GPT-5.6+ or Anthropic TTL tiers) can increase your bill if prefixes churn before break-even reads."
+  latency="Multi-provider gateways (OpenRouter fallback, cross-region Bedrock) silently reset cache locality whenever traffic shifts upstream."
+  risk="Confusing inclusive vs additive usage counters or treating missing/null fields as zero invalidates every ROI calculation."
+  takeaway="Verify the exact wire endpoint, normalize usage under one contract, and check Freshness Gate dates before committing to vendor assumptions."
+/>
+
+<h2 id="implicit-vs-explicit">Implicit vs Explicit Caching Across Major Providers</h2>
+
+Compares OpenAI (GPT-5.6+ paid writes, `prompt_cache_options`, `prewarm`), Anthropic (`cache_control`, 5m/1h TTL), Gemini (Context Caching vs `previous_interaction_id`), Bedrock, Azure, DeepSeek, Moonshot/Kimi, Qwen, MiniMax, xAI, Mistral, YandexGPT, and z.ai — backed by our 3-tier synced `providers.json`.
+
+<h2 id="wrappers-gateways">The Wrapper & Gateway Minefield</h2>
+
+Inspects OpenRouter sticky routing and fallback, LiteLLM, Vercel AI SDK (`prepareStep`, `convertToModelMessages`), and Mastra (`ResponseCache` vs provider prefix reuse).
+
+<h2 id="batch-and-cache">Batch API & Prefix Caching</h2>
+
+Clarifies how Batch APIs interact with prompt caching across Anthropic and OpenAI (`drafts/batch-and-cache-telegram.md`).
+
+<h2 id="usage-evidence-contract">The Usage Evidence Contract</h2>
+
+Distinguishes inclusive (`cached_tokens`, `total_cached_tokens`) from additive (`cache_read_input_tokens`) counters, explicit `0` from absent/`null`, and traces I/O-level telemetry loss (`reports/2026-11-11-usage-loss-skill-adaptation`).
+
+<Callout locale="en" type="tip" title="Synced Provider Matrix">
+Interactive Widget #4 will render directly from <code>src/data/providers.json</code> with live SHA-256 provenance dates synced from <code>audit-prompt-caching</code>.
+</Callout>

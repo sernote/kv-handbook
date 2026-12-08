@@ -1,0 +1,46 @@
+---
+partNumber: 1
+chapterSlug: "01-silicon-attention"
+locale: "en"
+title: "Silicon, Attention & Model–KV Co-Design"
+subtitle: "Prefill vs decode physics, KV memory arithmetic, MLA, Sparse Attention, Mamba/SWA hybrids, and multimodal prefix hashing."
+summary: "Explains how model architecture dictates KV cache size, hardware bottlenecks, and prefix cacheability."
+status: "planned"
+readingPaths: ["infra"]
+simulators: []
+experiments: ["E6: FP8 KV & Hybrid/SWA"]
+sectionIds: ["kv-memory-math", "attention-evolution", "hybrid-mamba-swa", "quantization-multimodal"]
+---
+
+import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
+import Callout from '@/components/editorial/Callout.astro';
+
+<DecisionSummary
+  locale="en"
+  cost="Model architecture (MLA vs GQA vs dense MHA) changes KV memory footprint and serving cost by an order of magnitude."
+  latency="Prefill is compute-bound while decode is HBM-bandwidth-bound; shrinking KV directly raises batch capacity and decode throughput."
+  risk="Hybrid Mamba/SWA models break naive block-grid prefix matching unless engine checkpoints and KVCacheGroups are configured correctly."
+  takeaway="Evaluate KV footprint per token alongside token pricing when selecting a foundation model for long-context or agent workloads."
+/>
+
+<h2 id="kv-memory-math">Prefill vs Decode & KV Memory Arithmetic</h2>
+
+For a standard Transformer with $L$ layers, $n_{\text{kv}}$ key-value heads, head dimension $d_{\text{head}}$, element size $b_{\text{elem}}$ bytes, and sequence length $S$, the KV cache footprint is:
+
+$$M_{\text{KV}} = 2 \cdot L \cdot n_{\text{kv}} \cdot d_{\text{head}} \cdot b_{\text{elem}} \cdot S$$
+
+<h2 id="attention-evolution">MHA → GQA/MQA → MLA → Sparse Attention</h2>
+
+This section traces how attention architecture co-evolved with KV memory limits — from Multi-Head Attention and Grouped-Query Attention to DeepSeek's **Multi-head Latent Attention (MLA)** and sparse mechanisms such as **MiniMax MSA2**.
+
+<h2 id="hybrid-mamba-swa">Hybrid & Recurrent Models (SWA, Mamba, Linear Attention)</h2>
+
+Recurrent SSM states in Mamba-hybrid models cannot be sliced arbitrarily like attention KV blocks. We unpack vLLM's unified `KVCacheGroups`, aligned block grids, and sub-block shared-prefix checkpoints (`--enable-mamba-shared-prefix-checkpoint`).
+
+<h2 id="quantization-multimodal">KV Quantization, Compression & Multimodal Prefixes</h2>
+
+Covers FP8/INT8 KV quantization, attention sinks, eviction policies (H2O, SnapKV), and why image resize/re-encoding jitter invalidates multimodal prefix hashes.
+
+<Callout locale="en" type="empirics" title="Planned Colab H100 Experiment (E6)">
+Measures FP8 KV quantization capacity gains vs latency overhead and hybrid SWA prefix behavior on a single Colab Pro+ H100.
+</Callout>
