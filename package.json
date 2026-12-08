@@ -6,11 +6,12 @@
   "description": "The Prefix & KV Caching Handbook — bilingual (EN + RU) interactive engineering reference",
   "scripts": {
     "dev": "astro dev",
-    "build": "npm run sync:check && npm run check:i18n && npx tsc --noEmit && astro build",
+    "build": "npm run sync:check && npm run check:i18n && npm run check:simulators && npx tsc --noEmit && astro build",
     "preview": "astro preview",
     "sync:skill": "node scripts/sync-skill-data.mjs",
     "sync:check": "node scripts/sync-skill-data.mjs --check",
-    "check:i18n": "node scripts/check-i18n-parity.mjs"
+    "check:i18n": "node scripts/check-i18n-parity.mjs",
+    "check:simulators": "node scripts/check-simulators.mjs"
   },
   "dependencies": {
     "@astrojs/mdx": "^4.3.0",

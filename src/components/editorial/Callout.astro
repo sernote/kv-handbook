@@ -12,38 +12,38 @@ const dict = t(locale);
 
 const config = {
   note: {
-    border: 'border-l-[var(--text-muted)]',
+    accent: 'text-[var(--text-primary)]',
     bg: 'bg-[var(--bg-subtle)]',
     label: dict.editorial.calloutNote,
   },
   tip: {
-    border: 'border-l-[var(--color-hit)]',
+    accent: 'text-[var(--color-hit)]',
     bg: 'bg-[var(--color-hit-soft)]',
     label: dict.editorial.calloutTip,
   },
   warning: {
-    border: 'border-l-[var(--color-write)]',
+    accent: 'text-[var(--color-write)]',
     bg: 'bg-[var(--color-write-soft)]',
     label: dict.editorial.calloutWarning,
   },
   danger: {
-    border: 'border-l-[var(--color-drift)]',
+    accent: 'text-[var(--color-drift)]',
     bg: 'bg-[var(--color-drift-soft)]',
     label: dict.editorial.calloutDanger,
   },
   empirics: {
-    border: 'border-l-[var(--color-evict)]',
+    accent: 'text-[var(--color-evict)]',
     bg: 'bg-[var(--color-evict-soft)]',
     label: dict.editorial.calloutEmpirics,
   },
 }[type];
 ---
 
-<div class={`my-6 rounded-r-lg border-l-4 px-4 py-3.5 text-sm ${config.border} ${config.bg}`}>
-  <div class="mb-1 text-xs font-bold tracking-wide uppercase text-[var(--text-primary)]">
+<aside class={`my-6 rounded-lg border border-[var(--border-subtle)] px-5 py-4 text-sm leading-relaxed ${config.bg}`}>
+  <div class={`mb-1.5 font-mono text-xs font-bold tracking-wide uppercase ${config.accent}`}>
     {title ?? config.label}
   </div>
-  <div class="text-[var(--text-secondary)] [&>p:last-child]:mb-0">
+  <div class="text-[var(--text-primary)] [&>p:last-child]:mb-0">
     <slot />
   </div>
-</div>
+</aside>

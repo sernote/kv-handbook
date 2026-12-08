@@ -12,7 +12,7 @@ const isRu = locale === 'ru';
 <figure class="wide-breakout my-10">
   <div class="figure-canvas overflow-hidden rounded-xl border border-[var(--border-subtle)] p-4 sm:p-6">
     <svg
-      viewBox="0 0 760 330"
+      viewBox="0 0 760 340"
       class="w-full h-auto"
       role="img"
       aria-label={isRu ? 'Сравнение классической PD-дизагрегации и DeepSeek DualPath' : 'Classic PD Disaggregation vs DeepSeek DualPath'}
@@ -30,122 +30,126 @@ const isRu = locale === 'ru';
       </defs>
 
       <!-- TOP: Classic PD Disaggregation -->
-      <text x="16" y="22" fill="var(--color-drift)" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">
+      <text x="16" y="22" fill="var(--color-drift)" font-size="11.5" font-family="JetBrains Mono, monospace" font-weight="700">
         {isRu ? 'КЛАССИЧЕСКАЯ PD-ДИЗАГРЕГАЦИЯ · ЗАТОР НА STORAGE NIC PREFILL-УЗЛА' : 'CLASSIC PD DISAGGREGATION · PREFILL STORAGE-NIC BOTTLENECK'}
       </text>
 
-      <rect x="16" y="34" width="150" height="92" rx="7" fill="var(--bg-surface)" stroke="var(--color-evict)" stroke-width="1.3" />
-      <text x="91" y="66" text-anchor="middle" fill="var(--color-evict)" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">
+      <rect x="16" y="34" width="152" height="94" rx="7" fill="var(--bg-surface)" stroke="var(--color-evict)" stroke-width="1.3" />
+      <text x="92" y="68" text-anchor="middle" fill="var(--color-evict)" font-size="11.5" font-family="JetBrains Mono, monospace" font-weight="700">
         {isRu ? 'Внешний KV-пул' : 'External KV Pool'}
       </text>
-      <text x="91" y="85" text-anchor="middle" fill="var(--text-secondary)" font-size="9.5" font-family="Inter, sans-serif">
+      <text x="92" y="88" text-anchor="middle" fill="var(--text-secondary)" font-size="10.5" font-family="IBM Plex Sans, sans-serif">
         NVMe / DRAM / 3FS
       </text>
-      <text x="91" y="104" text-anchor="middle" fill="var(--text-muted)" font-size="9" font-family="JetBrains Mono, monospace">
+      <text x="92" y="108" text-anchor="middle" fill="var(--text-muted)" font-size="10" font-family="JetBrains Mono, monospace">
         {isRu ? 'высокий hit rate' : 'high agent hit rate'}
       </text>
 
-      <!-- Congested path to Prefill -->
-      <line x1="166" y1="62" x2="278" y2="62" stroke="var(--color-drift)" stroke-width="2.4" marker-end="url(#dp-arrow-drift)" />
-      <text x="222" y="54" text-anchor="middle" fill="var(--color-drift)" font-size="9" font-family="JetBrains Mono, monospace" font-weight="700">
-        {isRu ? '100% чтений · ЗАТОР' : '100% reads · SATURATED'}
+      <line x1="168" y1="62" x2="278" y2="62" stroke="var(--color-drift)" stroke-width="2.4" marker-end="url(#dp-arrow-drift)" />
+      <text x="223" y="53" text-anchor="middle" fill="var(--color-drift)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">
+        {isRu ? 'Все запросы → PE NIC' : 'All reqs → PE NIC'}
       </text>
 
-      <!-- Idle path to Decode -->
-      <line x1="166" y1="104" x2="278" y2="104" stroke="var(--text-muted)" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.5" />
-      <text x="222" y="120" text-anchor="middle" fill="var(--text-muted)" font-size="8.8" font-family="JetBrains Mono, monospace">
-        {isRu ? 'Storage NIC простаивает' : 'Decode Storage NIC idle'}
+      <line x1="168" y1="106" x2="278" y2="106" stroke="var(--text-muted)" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.55" />
+      <text x="223" y="123" text-anchor="middle" fill="var(--text-muted)" font-size="10" font-family="JetBrains Mono, monospace">
+        {isRu ? 'DE Storage NIC пуст' : 'DE Storage NIC idle'}
       </text>
 
-      <rect x="282" y="34" width="204" height="44" rx="7" fill="var(--color-drift-soft)" stroke="var(--color-drift)" stroke-width="1.4" />
-      <text x="384" y="53" text-anchor="middle" fill="var(--text-primary)" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">
-        {isRu ? 'Prefill-узел (Storage NIC 100%)' : 'Prefill Node (Storage NIC 100%)'}
+      <rect x="282" y="34" width="212" height="44" rx="7" fill="var(--color-drift-soft)" stroke="var(--color-drift)" stroke-width="1.4" />
+      <text x="388" y="53" text-anchor="middle" fill="var(--text-primary)" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">
+        {isRu ? 'Prefill-узел (PE NIC 100%)' : 'Prefill Node (PE NIC 100%)'}
       </text>
-      <text x="384" y="69" text-anchor="middle" fill="var(--color-drift)" font-size="9" font-family="Inter, sans-serif">
-        {isRu ? 'GPU ждут загрузку KV-блоков' : 'GPUs stall waiting for KV load'}
-      </text>
-
-      <rect x="282" y="84" width="204" height="42" rx="7" fill="var(--bg-subtle)" stroke="var(--border-subtle)" stroke-width="1.2" />
-      <text x="384" y="102" text-anchor="middle" fill="var(--text-primary)" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">
-        {isRu ? 'Decode-узел (Storage NIC 0%)' : 'Decode Node (Storage NIC 0%)'}
-      </text>
-      <text x="384" y="117" text-anchor="middle" fill="var(--text-muted)" font-size="9" font-family="Inter, sans-serif">
-        {isRu ? 'сетевая карта хранилища пуста' : 'storage NIC unused'}
+      <text x="388" y="70" text-anchor="middle" fill="var(--color-drift)" font-size="10" font-family="IBM Plex Sans, sans-serif">
+        {isRu ? 'GPU ждут загрузку KV' : 'GPUs stall waiting for KV'}
       </text>
 
-      <line x1="486" y1="56" x2="554" y2="96" stroke="var(--text-muted)" stroke-width="1.3" marker-end="url(#dp-arrow-muted)" />
-      <rect x="558" y="52" width="186" height="58" rx="7" fill="var(--bg-surface)" stroke="var(--border-subtle)" stroke-width="1.2" />
-      <text x="651" y="74" text-anchor="middle" fill="var(--text-primary)" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">
+      <rect x="282" y="84" width="212" height="44" rx="7" fill="var(--bg-subtle)" stroke="var(--border-subtle)" stroke-width="1.2" />
+      <text x="388" y="103" text-anchor="middle" fill="var(--text-primary)" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">
+        {isRu ? 'Decode-узел (DE NIC 0%)' : 'Decode Node (DE NIC 0%)'}
+      </text>
+      <text x="388" y="120" text-anchor="middle" fill="var(--text-muted)" font-size="10" font-family="IBM Plex Sans, sans-serif">
+        {isRu ? 'карта хранилища простаивает' : 'storage NIC unused'}
+      </text>
+
+      <line x1="494" y1="56" x2="556" y2="92" stroke="var(--text-muted)" stroke-width="1.3" marker-end="url(#dp-arrow-muted)" />
+      <rect x="560" y="50" width="184" height="60" rx="7" fill="var(--bg-surface)" stroke="var(--border-subtle)" stroke-width="1.2" />
+      <text x="652" y="74" text-anchor="middle" fill="var(--text-primary)" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">
         RDMA / NIXL
       </text>
-      <text x="651" y="92" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="Inter, sans-serif">
-        {isRu ? 'перенос KV: Prefill → Decode' : 'KV transfer: Prefill → Decode'}
+      <text x="652" y="94" text-anchor="middle" fill="var(--text-secondary)" font-size="10" font-family="IBM Plex Sans, sans-serif">
+        {isRu ? 'перенос KV: PE → DE' : 'KV transfer: PE → DE'}
       </text>
 
       <!-- Divider -->
-      <line x1="16" y1="152" x2="744" y2="152" stroke="var(--border-subtle)" stroke-width="1" />
+      <line x1="16" y1="154" x2="744" y2="154" stroke="var(--border-subtle)" stroke-width="1" />
 
-      <!-- BOTTOM: DeepSeek DualPath -->
-      <text x="16" y="176" fill="var(--color-hit)" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">
-        {isRu ? 'DEEPSEEK DUALPATH · ДВОЙНОЙ ПУТЬ ЧТЕНИЯ ЧЕРЕЗ СВОБОДНЫЙ NIC DECODE-УЗЛА' : 'DEEPSEEK DUALPATH · DUAL-PATH KV INGEST VIA IDLE DECODE STORAGE NIC'}
+      <!-- BOTTOM: DeepSeek DualPath (Per-Request Path Selection) -->
+      <text x="16" y="178" fill="var(--color-hit)" font-size="11.5" font-family="JetBrains Mono, monospace" font-weight="700">
+        {isRu ? 'DEEPSEEK DUALPATH · ВЫБОР ПУТИ ЧТЕНИЯ НА КАЖДЫЙ ЗАПРОС (PE ИЛИ DE)' : 'DEEPSEEK DUALPATH · PER-REQUEST PATH SELECTION (PE OR DE NIC)'}
       </text>
 
-      <rect x="16" y="190" width="150" height="112" rx="7" fill="var(--bg-surface)" stroke="var(--color-evict)" stroke-width="1.3" />
-      <text x="91" y="232" text-anchor="middle" fill="var(--color-evict)" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">
+      <rect x="16" y="192" width="152" height="118" rx="7" fill="var(--bg-surface)" stroke="var(--color-evict)" stroke-width="1.3" />
+      <text x="92" y="232" text-anchor="middle" fill="var(--color-evict)" font-size="11.5" font-family="JetBrains Mono, monospace" font-weight="700">
         {isRu ? 'Внешний KV-пул' : 'External KV Pool'}
       </text>
-      <text x="91" y="252" text-anchor="middle" fill="var(--text-secondary)" font-size="9.5" font-family="Inter, sans-serif">
+      <text x="92" y="253" text-anchor="middle" fill="var(--text-secondary)" font-size="10.5" font-family="IBM Plex Sans, sans-serif">
         NVMe / DRAM / 3FS
       </text>
-      <text x="91" y="272" text-anchor="middle" fill="var(--color-hit)" font-size="9" font-family="JetBrains Mono, monospace" font-weight="600">
-        {isRu ? '2× суммарная полоса' : '2× aggregate ingest'}
+      <text x="92" y="276" text-anchor="middle" fill="var(--color-hit)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="600">
+        {isRu ? 'баланс на потоке' : 'balanced across stream'}
       </text>
 
-      <!-- Path A -->
-      <line x1="166" y1="216" x2="278" y2="216" stroke="var(--color-hit)" stroke-width="2" marker-end="url(#dp-arrow-hit)" />
-      <text x="222" y="208" text-anchor="middle" fill="var(--color-hit)" font-size="9" font-family="JetBrains Mono, monospace" font-weight="700">
-        {isRu ? 'Путь A (~50%)' : 'Path A (~50%)'}
+      <!-- Request 1: Path A -->
+      <line x1="168" y1="218" x2="278" y2="218" stroke="var(--color-hit)" stroke-width="2" marker-end="url(#dp-arrow-hit)" />
+      <text x="223" y="209" text-anchor="middle" fill="var(--color-hit)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">
+        {isRu ? 'Запрос 1 → Путь A' : 'Req 1 → Path A'}
       </text>
 
-      <!-- Path B -->
-      <line x1="166" y1="274" x2="278" y2="274" stroke="var(--color-hit)" stroke-width="2" marker-end="url(#dp-arrow-hit)" />
-      <text x="222" y="292" text-anchor="middle" fill="var(--color-hit)" font-size="9" font-family="JetBrains Mono, monospace" font-weight="700">
-        {isRu ? 'Путь B (~50%)' : 'Path B (~50%)'}
+      <!-- Request 2: Path B -->
+      <line x1="168" y1="280" x2="278" y2="280" stroke="var(--color-hit)" stroke-width="2" marker-end="url(#dp-arrow-hit)" />
+      <text x="223" y="299" text-anchor="middle" fill="var(--color-hit)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">
+        {isRu ? 'Запрос 2 → Путь B' : 'Req 2 → Path B'}
       </text>
 
-      <rect x="282" y="190" width="204" height="48" rx="7" fill="var(--color-hit-soft)" stroke="var(--color-hit)" stroke-width="1.4" />
-      <text x="384" y="211" text-anchor="middle" fill="var(--text-primary)" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">
-        {isRu ? 'Prefill-узел (NIC сбалансирован)' : 'Prefill Node (NIC balanced)'}
+      <rect x="282" y="192" width="212" height="50" rx="7" fill="var(--color-hit-soft)" stroke="var(--color-hit)" stroke-width="1.4" />
+      <text x="388" y="213" text-anchor="middle" fill="var(--text-primary)" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">
+        {isRu ? 'Prefill-узел (PE)' : 'Prefill Node (PE)'}
       </text>
-      <text x="384" y="227" text-anchor="middle" fill="var(--color-hit)" font-size="9" font-family="Inter, sans-serif">
-        {isRu ? 'получает Path A + Path B' : 'receives Path A + Path B'}
-      </text>
-
-      <rect x="282" y="252" width="204" height="50" rx="7" fill="var(--color-hit-soft)" stroke="var(--color-hit)" stroke-width="1.4" />
-      <text x="384" y="273" text-anchor="middle" fill="var(--text-primary)" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">
-        {isRu ? 'Decode-узел (Storage NIC активен)' : 'Decode Node (Storage NIC active)'}
-      </text>
-      <text x="384" y="290" text-anchor="middle" fill="var(--color-hit)" font-size="9" font-family="Inter, sans-serif">
-        {isRu ? 'читает KV и шлёт по RDMA' : 'reads KV & forwards via RDMA'}
+      <text x="388" y="231" text-anchor="middle" fill="var(--color-hit)" font-size="10" font-family="IBM Plex Sans, sans-serif">
+        {isRu ? 'читает Запрос 1 напрямую' : 'loads Req 1 via PE NIC'}
       </text>
 
-      <!-- RDMA forward arrow from Decode back up to Prefill -->
-      <path d="M 486 276 L 548 276 L 548 214 L 490 214" fill="none" stroke="var(--color-hit)" stroke-width="2" marker-end="url(#dp-arrow-hit)" />
-      <rect x="558" y="212" width="186" height="68" rx="7" fill="var(--bg-surface)" stroke="var(--color-hit)" stroke-width="1.3" />
-      <text x="651" y="236" text-anchor="middle" fill="var(--color-hit)" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">
+      <rect x="282" y="256" width="212" height="54" rx="7" fill="var(--color-hit-soft)" stroke="var(--color-hit)" stroke-width="1.4" />
+      <text x="388" y="278" text-anchor="middle" fill="var(--text-primary)" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">
+        {isRu ? 'Decode-узел (DE)' : 'Decode Node (DE)'}
+      </text>
+      <text x="388" y="296" text-anchor="middle" fill="var(--color-hit)" font-size="10" font-family="IBM Plex Sans, sans-serif">
+        {isRu ? 'читает Запрос 2 → шлёт в PE' : 'loads Req 2 → relays to PE'}
+      </text>
+
+      <!-- RDMA relay arrow from Decode up to Prefill -->
+      <path d="M 494 282 L 548 282 L 548 216 L 498 216" fill="none" stroke="var(--color-hit)" stroke-width="2" marker-end="url(#dp-arrow-hit)" />
+      <rect x="560" y="214" width="184" height="72" rx="7" fill="var(--bg-surface)" stroke="var(--color-hit)" stroke-width="1.3" />
+      <text x="652" y="239" text-anchor="middle" fill="var(--color-hit)" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">
         RDMA Compute Fabric
       </text>
-      <text x="651" y="254" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="Inter, sans-serif">
-        {isRu ? 'быстрый переброс Decode → Prefill' : 'fast Decode → Prefill relay'}
+      <text x="652" y="258" text-anchor="middle" fill="var(--text-secondary)" font-size="10" font-family="IBM Plex Sans, sans-serif">
+        {isRu ? 'переброс Запроса 2: DE → PE' : 'relays Req 2: DE → PE'}
       </text>
-      <text x="651" y="269" text-anchor="middle" fill="var(--text-muted)" font-size="8.5" font-family="JetBrains Mono, monospace">
-        400–800 Gb/s InfiniBand / RoCE
+      <text x="652" y="275" text-anchor="middle" fill="var(--text-muted)" font-size="9.5" font-family="JetBrains Mono, monospace">
+        InfiniBand / RoCE
       </text>
     </svg>
+
+    <!-- Mobile-readable summary -->
+    <div class="mt-3 space-y-1.5 border-t border-[var(--border-subtle)] pt-3 font-mono text-xs text-[var(--text-secondary)] md:hidden">
+      <div><strong>{isRu ? 'Классика:' : 'Classic:'}</strong> {isRu ? 'все запросы тянут KV через PE Storage NIC (затор), DE NIC простаивает.' : 'all requests pull KV through PE Storage NIC (bottleneck); DE NIC sits idle.'}</div>
+      <div><strong>DualPath:</strong> {isRu ? 'планировщик на каждый запрос выбирает Путь A (PE NIC) или Путь B (DE NIC → RDMA → PE), разгружая NIC на потоке запросов.' : 'scheduler picks Path A (PE NIC) or Path B (DE NIC → RDMA → PE) per request, balancing storage-NIC load across the stream.'}</div>
+    </div>
   </div>
-  <figcaption class="mt-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-muted)]">
+  <figcaption class="mt-2.5 font-mono text-xs leading-relaxed text-[var(--text-muted)]">
     {isRu
-      ? 'Рисунок 4.2 — Почему в агентских нагрузках с высоким hit rate узким местом становится Storage NIC prefill-узлов, и как DeepSeek DualPath разгружает его через простаивающий Storage NIC decode-узлов и RDMA-фабрику.'
-      : 'Figure 4.2 — Why high-hit-rate agentic workloads saturate prefill storage NICs, and how DeepSeek DualPath doubles KV ingest by relaying through idle decode storage NICs over the RDMA compute fabric.'}
+      ? 'Рисунок 4.2 — В агентских нагрузках с высоким hit rate узким местом становится Storage NIC prefill-узлов. DeepSeek DualPath выбирает на каждый запрос либо Путь A (PE NIC), либо Путь B (DE NIC → RDMA → PE), выравнивая загрузку сетевых карт на потоке запросов.'
+      : 'Figure 4.2 — In high-hit-rate agentic workloads, prefill storage NICs become the bottleneck. DeepSeek DualPath routes each request via either Path A (PE NIC) or Path B (DE NIC → RDMA → PE), balancing storage-NIC load across the request stream.'}
   </figcaption>
 </figure>

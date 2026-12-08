@@ -82,7 +82,7 @@ export default function BenchmarkE1Chart({ locale }: Props) {
         {/* Header & Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
           <div>
-            <div className="font-mono text-[10px] font-bold tracking-widest uppercase text-[var(--color-evict)]">
+            <div className="font-mono text-xs font-bold tracking-wider uppercase text-[var(--color-evict)]">
               {isRu ? 'Эксперимент E1 · Рисунок 2.2' : 'Experiment E1 · Figure 2.2'}
             </div>
             <div className="mt-0.5 font-editorial text-lg font-bold text-[var(--text-primary)]">
@@ -365,13 +365,13 @@ export default function BenchmarkE1Chart({ locale }: Props) {
             </div>
 
             {tail16 && tail32 && (
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--bg-subtle)]/70 px-3 py-1.5 font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--bg-subtle)]/70 px-4 py-2.5 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
                 <span>
                   {isRu ? 'Невыровненный хвост (4 127 ток): ' : 'Unaligned tail probe (4,127 tok): '}
                   <strong>bs=16</strong> → {tail16.expected_tail_loss_tokens} {isRu ? 'ток потерь' : 'tok lost'} ({fmtMs(tail16.warm_p50_ms)}) ·{' '}
                   <strong>bs=32</strong> → {tail32.expected_tail_loss_tokens} {isRu ? 'ток потерь' : 'tok lost'} ({fmtMs(tail32.warm_p50_ms)})
                 </span>
-                <span className="text-[10px] text-[var(--text-muted)]">
+                <span className="text-xs text-[var(--text-muted)]">
                   CUDA Graphs · N={e1Data.cold_runs} cold / N={e1Data.warm_runs} warm · suffix={e1Data.suffix_tokens}
                 </span>
               </div>
@@ -496,7 +496,7 @@ export default function BenchmarkE1Chart({ locale }: Props) {
         )}
       </div>
 
-      <figcaption className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[var(--text-muted)]">
+      <figcaption className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[var(--text-muted)]">
         <span>
           {isRu ? 'Рисунок 2.2' : 'Figure 2.2'} — {e1Data.gpu_name} ({vramGb} {isRu ? 'ГБ' : 'GB'}) · vLLM{' '}
           {e1Data.vllm_version} · {e1Data.model} · CUDA Graphs

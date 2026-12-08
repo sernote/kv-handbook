@@ -10,7 +10,7 @@ const { locale, label } = Astro.props;
 const dict = t(locale);
 ---
 
-<details class="my-4 rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+<details class="my-5 rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-sm text-[var(--text-secondary)]">
   <summary class="cursor-pointer font-semibold text-[var(--text-primary)]">
     {label ?? dict.editorial.marginNoteLabel}
   </summary>

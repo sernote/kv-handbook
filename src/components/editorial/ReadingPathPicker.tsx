@@ -56,8 +56,8 @@ export default function ReadingPathPicker({ locale }: Props) {
 
   return (
     <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-5 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={isRu ? 'Выбор маршрута чтения' : 'Reading track selector'}>
+        <span className="mr-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
           {isRu ? 'Маршрут:' : 'Track:'}
         </span>
         {tracks.map((track) => {
@@ -66,8 +66,9 @@ export default function ReadingPathPicker({ locale }: Props) {
             <button
               key={track.id}
               type="button"
+              aria-pressed={active}
               onClick={() => handleSelect(track.id)}
-              className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition ${
+              className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium transition ${
                 active
                   ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-page)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -80,13 +81,13 @@ export default function ReadingPathPicker({ locale }: Props) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
-        <span className="leading-snug">{current.focus}</span>
-        <div className="flex items-center gap-1">
+        <span className="leading-relaxed">{current.focus}</span>
+        <div className="flex flex-wrap items-center gap-1.5">
           {activeParts.map((num) => (
             <a
               key={num}
               href={`#part-${num}`}
-              className="rounded border border-[var(--color-hit)]/30 bg-[var(--color-hit-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--color-hit)] transition hover:opacity-80"
+              className="rounded bg-[var(--color-hit-soft)] px-2 py-1 font-mono text-xs font-semibold text-[var(--color-hit)] transition hover:opacity-80"
             >
               {String(num).padStart(2, '0')}
             </a>

@@ -299,7 +299,7 @@ export default function KvBlockHashSimulator({ locale }: Props) {
 
         {/* Prompt Segment Ribbon with Live Mutation Pin */}
         <div className="mt-4">
-          <div className="relative mb-1.5 h-5 font-mono text-[10px]">
+          <div className="relative mb-1.5 h-5 font-mono text-xs">
             <div
               className="absolute top-0 -translate-x-1/2 whitespace-nowrap font-bold text-[var(--color-drift)] transition-all duration-200"
               style={{ left: `${Math.min(94, Math.max(6, pinPct))}%` }}
@@ -307,20 +307,20 @@ export default function KvBlockHashSimulator({ locale }: Props) {
               ▼ {tenantB ? 'salt ≠' : `tok #${mutatedTokenIdx}`}
             </div>
           </div>
-          <div className="flex h-6 w-full overflow-hidden rounded-md border border-[var(--border-subtle)] font-mono text-[10px] font-semibold">
-            <div className="flex w-[25%] items-center justify-center border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+          <div className="flex w-full overflow-hidden rounded-md bg-[var(--bg-subtle)] font-mono text-xs font-semibold">
+            <div className="flex w-[25%] items-center justify-center border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-[var(--text-secondary)]">
               <span className="hidden sm:inline">SYSTEM (0–15)</span>
               <span className="sm:hidden">SYS</span>
             </div>
-            <div className="flex w-[37.5%] items-center justify-center border-r border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+            <div className="flex w-[37.5%] items-center justify-center border-r border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-1.5 text-[var(--text-secondary)]">
               <span className="hidden sm:inline">TOOLS (16–39)</span>
               <span className="sm:hidden">TOOLS</span>
             </div>
-            <div className="flex w-[25%] items-center justify-center border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+            <div className="flex w-[25%] items-center justify-center border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-[var(--text-secondary)]">
               <span className="hidden sm:inline">CONTEXT (40–55)</span>
               <span className="sm:hidden">CTX</span>
             </div>
-            <div className="flex w-[12.5%] items-center justify-center bg-[var(--color-write-soft)] text-[var(--color-write)]">
+            <div className="flex w-[12.5%] items-center justify-center bg-[var(--color-write-soft)] px-2 py-1.5 text-[var(--color-write)]">
               <span className="hidden sm:inline">USER</span>
               <span className="sm:hidden">USR</span>
             </div>
@@ -397,10 +397,10 @@ export default function KvBlockHashSimulator({ locale }: Props) {
                       setPreset('custom');
                       setMutatedTokenIdx(blk.start + 1);
                     }}
-                    className="w-full cursor-pointer rounded-lg border px-2.5 py-2 text-left transition hover:-translate-y-0.5"
-                    style={{ borderColor: color, backgroundColor: bg }}
+                    className="w-full cursor-pointer rounded-md px-3 py-2.5 text-left transition hover:opacity-90"
+                    style={{ backgroundColor: bg }}
                   >
-                    <div className="flex items-center justify-between font-mono text-[10px] font-bold">
+                    <div className="flex items-center justify-between font-mono text-xs font-bold">
                       <span className="text-[var(--text-primary)]">
                         B{blk.index} [{blk.start}–{blk.end - 1}]
                       </span>
@@ -408,11 +408,11 @@ export default function KvBlockHashSimulator({ locale }: Props) {
                         {isHit ? 'HIT' : isWrite ? 'TAIL' : blk.isFirstBreak ? 'DRIFT!' : 'MISS'}
                       </span>
                     </div>
-                    <div className="mt-1.5 font-mono text-[10px] leading-tight text-[var(--text-secondary)] tabular-nums">
+                    <div className="mt-1.5 font-mono text-xs leading-snug text-[var(--text-secondary)] tabular-nums">
                       <div>A: 0x{blk.hashA}</div>
                       <div style={{ color }}>B: 0x{blk.hashB}</div>
                     </div>
-                    <div className="mt-1 font-mono text-[9px] text-[var(--text-muted)]">
+                    <div className="mt-1 font-mono text-xs text-[var(--text-muted)]">
                       {blk.index === 0 ? 'H₀(root, salt)' : `H${blk.index - 1} → H${blk.index}`}
                     </div>
                   </button>
@@ -478,7 +478,7 @@ export default function KvBlockHashSimulator({ locale }: Props) {
           </div>
         )}
       </div>
-      <figcaption className="mt-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-muted)]">
+      <figcaption className="mt-2.5 font-mono text-xs leading-relaxed text-[var(--text-muted)]">
         {isRu
           ? 'Рисунок 2.1 — Детерминированная симуляция цепочки хэшей vLLM V1 (H₀ = Hash(root, T₀, cache_salt), далее Hᵢ = Hash(Hᵢ₋₁, Tᵢ)) и токенного совпадения в SGLang RadixAttention при --page-size 1 (в проде с --page-size 16/64 под FA3/FP8/HiCache SGLang также выравнивается по page_size).'
           : 'Figure 2.1 — Deterministic simulation of vLLM V1 chained block hashes (H₀ = Hash(root, T₀, cache_salt), then Hᵢ = Hash(Hᵢ₋₁, Tᵢ)) vs token-level matching in SGLang RadixAttention at --page-size 1 (in production with --page-size 16/64 for FA3/FP8/HiCache, SGLang also aligns to page_size).'}

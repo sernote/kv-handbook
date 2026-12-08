@@ -28,7 +28,7 @@ const isRu = locale === 'ru';
 
       <rect x="16" y="34" width="142" height="54" rx="7" fill="var(--color-write-soft)" stroke="var(--color-write)" stroke-width="1.3" />
       <text x="87" y="56" text-anchor="middle" fill="var(--text-primary)" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">{isRu ? 'Prefill токенов' : 'Token Prefill'}</text>
-      <text x="87" y="74" text-anchor="middle" fill="var(--color-write)" font-size="9.5" font-family="Inter, sans-serif">{isRu ? 'упор в вычисления' : 'compute-bound'}</text>
+      <text x="87" y="74" text-anchor="middle" fill="var(--color-write)" font-size="9.5" font-family="IBM Plex Sans, sans-serif">{isRu ? 'упор в вычисления' : 'compute-bound'}</text>
 
       <line x1="158" y1="61" x2="196" y2="61" stroke="var(--color-evict)" stroke-width="1.6" marker-end="url(#ax-arrow-evict)" />
 
@@ -46,7 +46,7 @@ const isRu = locale === 'ru';
 
       <rect x="626" y="34" width="118" height="54" rx="7" fill="var(--bg-surface)" stroke="var(--border-subtle)" stroke-width="1.3" />
       <text x="685" y="56" text-anchor="middle" fill="var(--text-primary)" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">Decode</text>
-      <text x="685" y="74" text-anchor="middle" fill="var(--text-muted)" font-size="9.5" font-family="Inter, sans-serif">{isRu ? 'упор в память' : 'bandwidth-bound'}</text>
+      <text x="685" y="74" text-anchor="middle" fill="var(--text-muted)" font-size="9.5" font-family="IBM Plex Sans, sans-serif">{isRu ? 'упор в память' : 'bandwidth-bound'}</text>
 
       <!-- Vertical bridge between Axis 1 and Axis 2 -->
       <line x1="496" y1="88" x2="496" y2="128" stroke="var(--color-hit)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ax-arrow-hit)" />
@@ -90,15 +90,15 @@ const isRu = locale === 'ru';
       <!-- 3 KV/Prefix Planes -->
       <rect x="16" y="246" width="140" height="56" rx="6" fill="var(--color-hit-soft)" stroke="var(--color-hit)" stroke-width="1.2" />
       <text x="86" y="268" text-anchor="middle" fill="var(--color-hit)" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">engine_kv</text>
-      <text x="86" y="286" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="Inter, sans-serif">vLLM · SGLang · TRT-LLM</text>
+      <text x="86" y="286" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="IBM Plex Sans, sans-serif">vLLM · SGLang · TRT-LLM</text>
 
       <rect x="164" y="246" width="144" height="56" rx="6" fill="var(--color-evict-soft)" stroke="var(--color-evict)" stroke-width="1.2" />
       <text x="236" y="268" text-anchor="middle" fill="var(--color-evict)" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">external_kv</text>
-      <text x="236" y="286" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="Inter, sans-serif">MFlashKV · Mooncake</text>
+      <text x="236" y="286" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="IBM Plex Sans, sans-serif">MFlashKV · Mooncake</text>
 
       <rect x="316" y="246" width="144" height="56" rx="6" fill="var(--color-write-soft)" stroke="var(--color-write)" stroke-width="1.2" />
       <text x="388" y="268" text-anchor="middle" fill="var(--color-write)" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">provider_prompt</text>
-      <text x="388" y="286" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="Inter, sans-serif">OpenAI · Claude · Gemini</text>
+      <text x="388" y="286" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="IBM Plex Sans, sans-serif">OpenAI · Claude · Gemini</text>
 
       <!-- Hard Boundary Line -->
       <line x1="472" y1="242" x2="472" y2="306" stroke="var(--color-drift)" stroke-width="1.5" stroke-dasharray="4 3" />
@@ -106,14 +106,14 @@ const isRu = locale === 'ru';
       <!-- 2 Response Planes -->
       <rect x="484" y="246" width="126" height="56" rx="6" fill="var(--bg-subtle)" stroke="var(--border-subtle)" stroke-width="1.2" />
       <text x="547" y="268" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">gateway_response</text>
-      <text x="547" y="286" text-anchor="middle" fill="var(--text-muted)" font-size="9" font-family="Inter, sans-serif">{isRu ? 'Точный ответ прокси' : 'Exact proxy hit'}</text>
+      <text x="547" y="286" text-anchor="middle" fill="var(--text-muted)" font-size="9" font-family="IBM Plex Sans, sans-serif">{isRu ? 'Точный ответ прокси' : 'Exact proxy hit'}</text>
 
       <rect x="618" y="246" width="126" height="56" rx="6" fill="var(--bg-subtle)" stroke="var(--border-subtle)" stroke-width="1.2" />
       <text x="681" y="268" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">semantic_response</text>
-      <text x="681" y="286" text-anchor="middle" fill="var(--text-muted)" font-size="9" font-family="Inter, sans-serif">{isRu ? 'Сходство эмбеддингов' : 'Embedding match'}</text>
+      <text x="681" y="286" text-anchor="middle" fill="var(--text-muted)" font-size="9" font-family="IBM Plex Sans, sans-serif">{isRu ? 'Сходство эмбеддингов' : 'Embedding match'}</text>
     </svg>
   </div>
-  <figcaption class="mt-2.5 font-mono text-[11px] leading-relaxed text-[var(--text-muted)]">
+  <figcaption class="mt-2.5 font-mono text-xs leading-relaxed text-[var(--text-muted)]">
     {isRu
       ? 'Рисунок 0.1 — Связь двух осей книги (KV-память внутри запроса × переиспользование префикса между запросами) и жёсткая граница между KV/prefix-плоскостями и кэшем ответов.'
       : 'Figure 0.1 — The two-axis mental model (within-request KV memory × cross-request prefix reuse) and the hard telemetry boundary between KV/prefix planes and response caches.'}

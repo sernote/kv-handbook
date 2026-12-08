@@ -28,7 +28,7 @@ import DualPathDiagram from '@/components/editorial/DualPathDiagram.astro';
 
 ## Multi-Replica Fragmentation & Sticky Sessions vs Prefix Routing
 
-Scaling a single GPU worker to $N$ replicas behind a standard round-robin load balancer immediately divides prefix hit probability by $N$. Each replica warms its own isolated copy of the same system prompt and tool schemas, multiplying redundant prefill compute.
+Scaling a single GPU worker to $N$ replicas behind a standard round-robin load balancer immediately fragments locality: for session-unique or low-frequency prefixes, hit probability drops by up to $N$ until every replica warms its own isolated copy of the same system prompt and tool schemas.
 
 The natural first reaction is **sticky sessions**: pin each `session_id` to one worker. Sticky routing works well for single-user multi-turn dialogues, and if it already meets your latency and cost targets, you do not need a more complex router. Yet sticky routing has two hard limits:
 - **It preserves the address, not the cache.** The pinned worker may have restarted, evicted the prefix under LRU pressure, or received a modified system header.
@@ -44,9 +44,9 @@ The natural first reaction is **sticky sessions**: pin each `session_id` to one 
 <RoutingEvictionSimulator client:visible locale="en" />
 
 Run three quick checks in Simulator #3 above:
-1. Keep **Hot-Tenant Burst** and switch from **Prefix-Aware (Pure)** to **Prefix + Queue Weight**: notice how pure prefix pinning achieves a high hit rate yet explodes **p99 TTFT** and **Peak queue** on one hot worker, while queue-weighted routing keeps `p99` under control.
-2. Switch workload to **Shared System + Tools** and compare **Sticky Session** against **Prefix + Queue Weight** at `N = 8` replicas.
-3. Switch **Per-Replica KV Budget** to **Tight (Eviction Cliff)** on **12 Concurrent Multi-Turn Dialogues**: once active prefixes exceed HBM capacity, evictions spike and hit rate collapses regardless of routing policy.
+1. Keep **Hot-Tenant Burst** (`N = 4`, Balanced) and switch from **Prefix-Aware (Pure)** to **Prefix + Queue Weight**: pure prefix pinning builds a deep queue on one worker (`p99 = 4,555 ms`, breaching the `1,200 ms` SLO), while queue-weighted routing sheds bursts to idle workers and brings `p99` down to **`710 ms`**.
+2. Switch workload to **Shared System + Tools** at `N = 8` replicas and compare **Sticky Session** (`75%` hit) against **Prefix + Queue Weight** (`88%` hit).
+3. Switch **Per-Replica KV Budget** to **Tight (Eviction Cliff — 3 slots)** on **20 Concurrent Multi-Turn Dialogues**: because 20 active dialogues exceed the cluster's `4 × 3 = 12` KV slots, evictions rise across every routing policy.
 
 ## What the Router Knows: vllm-router, llm-d & NVIDIA Dynamo
 
@@ -65,8 +65,8 @@ Three production routing architectures make different trade-offs across those th
 - **`vllm-router` (approximate prefix tree from request history):** records routed string prefixes in a radix tree as predictions — not engine-confirmed KV residency. A worker may evict blocks between turns, or the router may prune its tree while GPU blocks are still warm.
   - **Verified endpoint gotcha (`commit 1d10e71`):** on the standard HTTP `/v1/chat/completions` path, `extract_text_for_routing()` read only `session_params.session_id` (returning an empty string when omitted — `matched_chars=0, input_chars=0` for identical non-empty chat requests!), whereas `/v1/completions` extracted `prompt`. Always verify your deployed revision and what string the policy actually inspects.
   - **Local load visibility:** `load()` reads a process-local worker counter — blind to sibling router replicas or direct bypass traffic — and the best prefix worker in debug logs can differ from the worker actually chosen when load imbalance triggers a fallback.
-- **`llm-d` Endpoint Picker (EPP):** Kubernetes-native routing built on the Gateway API Inference Extension, scoring candidate pods by combining prefix-cache affinity with live KV-cache utilization and waiting queue length.
-- **NVIDIA Dynamo (KV Router + FlashIndexer):** combines KV-cache overlap, active prefill/decode block load, and configurable cost weights. In **KV-events mode**, workers stream block creation/eviction events (`producer epoch`, `sequence`, bounded replay buffer in vLLM — after a long gap you cannot assume all missed events can be replayed); a TTL-based fallback exists without events. Multi-router replica sync is best-effort with bounded queues, so failover still requires testing.
+- **`llm-d` Endpoint Picker (EPP):** Kubernetes-native routing built on the Gateway API Inference Extension, where configurable scorer plugins combine prefix-cache affinity with live KV-cache utilization and waiting queue length.
+- **NVIDIA Dynamo (KV Router + FlashIndexer):** combines KV-cache overlap, active prefill/decode block load, and configurable cost weights. In **KV-events mode**, workers stream block creation/eviction events (in vLLM, bounded replay relies on `producer epoch` and `sequence`, while Dynamo also supports snapshot recovery from its local indexer); a TTL-based fallback exists without events. Multi-router replica sync is best-effort with bounded queues, so failover still requires testing.
 
 ## Production Operations & The Routing Outcome Gate
 
@@ -88,13 +88,13 @@ Three operational rules prevent false conclusions in production:
 
 ## PD Disaggregation, NIXL & DeepSeek DualPath
 
-Even with perfect routing, running compute-bound **prefill** and bandwidth-bound **decode** on the same GPU creates head-of-line interference: a long 32K prefill stalls decode token latency for every concurrent user on that replica. **Prefill–Decode (PD) disaggregation** splits the cluster into dedicated Prefill pools and Decode pools, transferring KV blocks over GPUDirect RDMA via **NVIDIA NIXL** or **Mooncake Transfer Engine** (including dual descriptor views for hybrid SSM/attention models).
+Even with perfect routing, running compute-bound **prefill** and bandwidth-bound **decode** on the same GPU creates head-of-line interference: a long 32K prefill stalls decode token latency for every concurrent user on that replica. **Prefill–Decode (PD) disaggregation** splits the cluster into dedicated Prefill pools and Decode pools, transferring KV blocks over GPUDirect RDMA via **NVIDIA NIXL** (whose vLLM connector handles dual descriptor views for hybrid SSM/attention groups) or **Mooncake Transfer Engine**.
 
 In long-context agentic workloads with high external KV hit rates, however, classic PD disaggregation hits a new hardware wall: **Prefill Storage-NIC saturation**. Prefill nodes pull massive KV blocks from external NVMe/DRAM/3FS storage while Decode nodes' storage NICs sit almost completely idle.
 
-**DeepSeek `DualPath`** breaks that asymmetry by adding a second ingest path:
-- **Path A:** load half the KV blocks directly from external storage through the **Prefill Storage NIC**.
-- **Path B:** load the other half through idle **Decode Storage NICs**, then forward those blocks to the Prefill GPUs over the high-bandwidth **RDMA compute fabric** (400–800 Gb/s InfiniBand / RoCE).
+**DeepSeek `DualPath`** (§6.1) breaks that asymmetry by giving the scheduler **two ingest paths to choose from per request** after selecting a PE/DE pair:
+- **Path A:** load the request's KV blocks directly from external storage through the **Prefill Storage NIC**.
+- **Path B:** load the request's KV blocks through an idle **Decode Storage NIC**, then forward them to the Prefill GPU over the high-bandwidth **RDMA compute fabric** (InfiniBand / RoCE). Across a stream of requests, choosing Path A or Path B based on live queue load balances aggregate storage-NIC utilization.
 
 <DualPathDiagram locale="en" />
 

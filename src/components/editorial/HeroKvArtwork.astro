@@ -13,7 +13,7 @@ const speedupLabel = speedup16k.toLocaleString(isRu ? 'ru-RU' : 'en-US', { maxim
 ---
 
 <div class="figure-canvas relative overflow-hidden rounded-xl border border-[var(--border-subtle)] p-4 sm:p-5">
-  <div class="mb-2 flex items-center justify-between font-mono text-[10px] tracking-wider uppercase text-[var(--text-muted)]">
+  <div class="mb-2 flex items-center justify-between font-mono text-xs tracking-wider uppercase text-[var(--text-muted)]">
     <span>{isRu ? 'Иерархия KV и префикс-кэша' : 'KV & Prefix Memory Hierarchy'}</span>
     <span>HBM → DRAM → 4 KiB NVMe</span>
   </div>
@@ -94,17 +94,17 @@ const speedupLabel = speedup16k.toLocaleString(isRu ? 'ru-RU' : 'en-US', { maxim
 
     <rect x="12" y="226" width="138" height="68" rx="7" fill="var(--bg-surface)" stroke="var(--color-evict)" stroke-width="1.3" />
     <text x="81" y="246" text-anchor="middle" fill="var(--color-evict)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">NVMe · MFlashKV</text>
-    <text x="81" y="263" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="Inter, sans-serif">{isRu ? 'Страницы SSD 4 KiB' : '4 KiB SSD pages'}</text>
-    <text x="81" y="278" text-anchor="middle" fill="var(--text-muted)" font-size="8.2" font-family="JetBrains Mono, monospace">{isRu ? '16 ток INT8 = 4 KiB/голову' : '16 tok INT8 = 4 KiB/head'}</text>
+    <text x="81" y="263" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="IBM Plex Sans, sans-serif">{isRu ? 'Страницы SSD 4 KiB' : '4 KiB SSD pages'}</text>
+    <text x="81" y="278" text-anchor="middle" fill="var(--text-muted)" font-size="8.2" font-family="JetBrains Mono, monospace">{isRu ? '16 ток FP8 = 4 KiB/слой' : '16 tok FP8 = 4 KiB/layer'}</text>
 
     <rect x="160" y="226" width="140" height="68" rx="7" fill="var(--bg-surface)" stroke="var(--border-subtle)" stroke-width="1.3" />
     <text x="230" y="246" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">DRAM · Mooncake</text>
-    <text x="230" y="263" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="Inter, sans-serif">LMCache / HiCache</text>
+    <text x="230" y="263" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="IBM Plex Sans, sans-serif">LMCache / HiCache</text>
     <text x="230" y="278" text-anchor="middle" fill="var(--text-muted)" font-size="8.5" font-family="JetBrains Mono, monospace">{isRu ? 'асинхронный DMA' : 'async DMA offload'}</text>
 
     <rect x="310" y="226" width="138" height="68" rx="7" fill="var(--bg-surface)" stroke="var(--border-subtle)" stroke-width="1.3" />
     <text x="379" y="246" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">RDMA · DualPath</text>
-    <text x="379" y="263" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="Inter, sans-serif">llm-d / Dynamo / NIXL</text>
+    <text x="379" y="263" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="IBM Plex Sans, sans-serif">llm-d / Dynamo / NIXL</text>
     <text x="379" y="278" text-anchor="middle" fill="var(--text-muted)" font-size="8.5" font-family="JetBrains Mono, monospace">{isRu ? 'PD-дизагрегация' : 'PD disaggregation'}</text>
   </svg>
 </div>

@@ -9,19 +9,19 @@
   --bg-subtle: #f3f1ea;
   --border-subtle: #e5e1d8;
   --text-primary: #171614;
-  --text-secondary: #52504a;
-  --text-muted: #7c7970;
-  --grid-dot: rgba(23, 22, 20, 0.09);
+  --text-secondary: #47443e;
+  --text-muted: #57544c;
+  --grid-dot: rgba(23, 22, 20, 0.08);
 
-  /* Global Handbook Color Semantics */
-  --color-hit: #0d9468;
-  --color-hit-soft: rgba(13, 148, 104, 0.1);
-  --color-write: #d97706;
-  --color-write-soft: rgba(217, 119, 6, 0.11);
-  --color-drift: #e11d48;
-  --color-drift-soft: rgba(225, 29, 72, 0.1);
-  --color-evict: #6d28d9;
-  --color-evict-soft: rgba(109, 40, 217, 0.1);
+  /* Global Handbook Color Semantics (WCAG AA+ >= 4.5:1 on light & tinted grounds) */
+  --color-hit: #046c4e;
+  --color-hit-soft: rgba(4, 108, 78, 0.09);
+  --color-write: #9a3412;
+  --color-write-soft: rgba(154, 52, 18, 0.09);
+  --color-drift: #be123c;
+  --color-drift-soft: rgba(190, 18, 60, 0.09);
+  --color-evict: #1e40af;
+  --color-evict-soft: rgba(30, 64, 175, 0.09);
 }
 
 .dark {
@@ -30,25 +30,25 @@
   --bg-subtle: #191c24;
   --border-subtle: #252936;
   --text-primary: #f2f1ed;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
+  --text-secondary: #b4b4bd;
+  --text-muted: #9ca3af;
   --grid-dot: rgba(242, 241, 237, 0.08);
 
-  --color-hit: #10b981;
-  --color-hit-soft: rgba(16, 185, 129, 0.15);
-  --color-write: #f59e0b;
-  --color-write-soft: rgba(245, 158, 11, 0.16);
+  --color-hit: #34d399;
+  --color-hit-soft: rgba(52, 211, 153, 0.14);
+  --color-write: #fbbf24;
+  --color-write-soft: rgba(251, 191, 36, 0.14);
   --color-drift: #fb7185;
-  --color-drift-soft: rgba(251, 113, 133, 0.15);
-  --color-evict: #a78bfa;
-  --color-evict-soft: rgba(167, 139, 250, 0.16);
+  --color-drift-soft: rgba(251, 113, 133, 0.14);
+  --color-evict: #60a5fa;
+  --color-evict-soft: rgba(96, 165, 250, 0.14);
 }
 
 html {
   background-color: var(--bg-page);
   color: var(--text-primary);
   scroll-behavior: smooth;
-  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }

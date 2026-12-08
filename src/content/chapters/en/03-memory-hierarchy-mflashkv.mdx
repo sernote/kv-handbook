@@ -41,21 +41,21 @@ Three practical consequences follow immediately:
 <OffloadRooflineSimulator client:visible locale="en" />
 
 Try three quick experiments in Simulator #2 above:
-1. Select **NVIDIA H100 SXM** + **Llama-3.3-70B** + **Object Store / S3 (2.5 GB/s)** at **32K tokens**: recompute beats S3 restore by a wide margin.
-2. Switch the model to **DeepSeek-V3 MLA (70 KiB/tok)** and the tier to **CPU DRAM · PCIe Gen5 (48 GB/s)**: offload wins cleanly across almost the entire curve.
-3. Drag **Reads per write** down to `1×` or `2×`: even when a single read looks fast, write-once churn burns external tier bandwidth for zero net savings.
+1. Keep **1× NVIDIA H100 SXM** + **Qwen3-8B · GQA BF16** + **Object Store / S3 (2.5 GB/s)** at **16K tokens**: recompute (`~632 ms`) beats S3 restore (`~991 ms`).
+2. Switch the model to **DeepSeek-V3 · MLA BF16 (68.6 KiB/tok)** and the tier to **Host CPU DRAM (PCIe Gen4/Gen5)** at **32K tokens**: offload wins cleanly across the curve.
+3. Drag **Reads per write (R)** down to `1×` or `2×`: watch the net balance (`R × (T_recompute − T_read) − T_write`) drop as write-once churn eats back the read savings.
 
 ## Case Study: MiniMax MFlashKV (Storage–Model Co-Design)
 
 Standard KV offloading treats the model and the SSD as two unrelated layers, which leads to tiny unaligned random reads, Linux VFS overhead, and GPU stalls. **MiniMax MFlashKV** solves million-token contexts by co-designing quantized KV layout, sparse attention, and direct NVMe I/O:
 
-- **4 KiB NVMe page alignment:** 8-bit quantized KV maps 16 tokens neatly into one native 4 KiB SSD page **per KV head per layer** (`16 tokens × 2 (K,V) × 128 head_dim × 1 B INT8 = 4,096 B`), eliminating read amplification.
-- **Tiered residency:** GPU HBM keeps only the index, initial attention-sink blocks, the recent sliding window, and hot blocks; cold long-context history lives on local NVMe.
-- **Two-layer predictive lookahead:** co-designed with sparse attention (`MSA2`), the runtime predicts which cold blocks layer $l+2$ will need and prefetches them while layer $l$ is still computing.
-- **GPU-driven async NVMe I/O:** bypasses CPU scheduling and the Linux VFS stack so transfer latency stays off the critical path.
+- **4 KiB NVMe page alignment (§5.3):** instead of storing separate full K and V heads, all 128 query heads share **one 256-dimensional FP8 vector per token** (64 dimensions for RoPE and 192 dimensions for value without separate K/V storage). Sixteen tokens therefore pack into `16 × 256 × 1 B (FP8) = 4,096 B` — one native 4 KiB SSD page per layer, eliminating read amplification.
+- **Tiered residency:** GPU HBM keeps the index, initial attention-sink blocks, the recent sliding window, and hot prefill prefixes; cold long-context history lives on local NVMe and is fetched selectively during sparse decode.
+- **Two-layer predictive lookahead:** co-designed with sparse attention (`MSA2`), the runtime predicts which cold blocks layer $l+2$ will need and prefetches them while layer $l$ computes — hiding I/O latency whenever the NVMe fetch finishes inside the compute window.
+- **GPU-driven async NVMe I/O:** bypasses CPU scheduling and the Linux VFS stack.
 
-<MarginNote locale="en" label="Why 4 KiB per head matters">
-Dividing 4 KiB by 16 tokens gives 256 bytes per token — that is for <strong>one KV head of one layer</strong>, not the whole transformer. Across all layers and heads, aligned 4 KiB pages let the SSD serve parallel random reads at near-peak IOPS without wasted bytes.
+<MarginNote locale="en" label="Why 4 KiB per layer matters">
+Dividing 4 KiB by 16 tokens gives 256 bytes per token per layer — achieved specifically because MFlashKV shares one 256-dim FP8 representation across all query heads. Aligned 4 KiB pages let the NVMe SSD serve parallel random reads at near-peak IOPS without wasted bytes.
 </MarginNote>
 
 ## vLLM OffloadingConnector, Mooncake, LMCache, HiCache & CXL
@@ -94,5 +94,5 @@ Aligning <code>prefix_caching_hash_algo</code> and a shared seed lets authorized
 </Callout>
 
 Before enabling any shared external KV tier, verify two contracts:
-- **Within an authorized sharing group:** align hash algorithm (`prefix_caching_hash_algo`), effective seed (never a predictable non-crypto default), vLLM/connector version and serialization format, model weights/revision, block size, and TP/PP layout.
+- **Within an authorized sharing group:** align hash algorithm (`prefix_caching_hash_algo`), effective seed (in vLLM `0.35.0`, when `PYTHONHASHSEED` is unset, cryptographic hashes use a compatible fixed default seed whereas non-crypto hashes use a random per-process seed), vLLM/connector version and serialization format, model weights/revision, block size, and TP/PP layout.
 - **Verification by transport:** for **P2P** transfers, verify handshake compatibility, reject-on-mismatch, config fingerprint/block length, and an actual cross-worker read; for **FS/OBJ** pools, independently verify config parity and confirm a real cross-process read without exposing the raw seed in logs or metrics.
