@@ -36,10 +36,10 @@
       "id": "AP-4",
       "category": "agent-tools",
       "default_severity": "high",
-      "summary": "Динамическая мутация списка инструментов в агенте.",
+      "summary": "Список инструментов агента меняется на лету.",
       "search": "get_active_tools, listToolsets, prepareStep activeTools.",
-      "fix": "После Applicability Gate и проверки экономики использовать стабильный полный каталог плюс проверенный allow-list; иначе — стабильные бандлы, tool search, deferred loading или компактный стабильный каталог.",
-      "avoid": "Мутировать activeTools без замеров префикса и экономики; переносить правила Responses API на Chat Completions или обёртки; игнорировать предупреждения SDK.",
+      "fix": "После проверки применимости и экономики используйте стабильный полный каталог плюс проверенный allow-list; иначе — стабильные наборы, tool search, отложенную загрузку или компактный стабильный каталог.",
+      "avoid": "Менять activeTools на лету без замеров префикса и экономики; переносить правила Responses API на Chat Completions или обёртки; игнорировать предупреждения SDK.",
       "validation": "Сравнить хэши tools/префикса, итоговый wire tool_choice, предупреждения, usage кэша и экономику cached/uncached."
     },
     {
@@ -79,7 +79,7 @@
       "summary": "Параллельный fan-out по холодному префиксу.",
       "search": "asyncio.gather, Promise.all, ThreadPoolExecutor.",
       "fix": "Выполнять лёгкий warm-up с телеметрией до массового запуска.",
-      "avoid": "Прогревать мутирующие промпты или нестабильные наборы инструментов.",
+      "avoid": "Прогревать меняющиеся промпты или нестабильные наборы инструментов.",
       "validation": "Телеметрия подтверждает чтение кэша после прогрева."
     },
     {
@@ -116,7 +116,7 @@
       "id": "AP-11",
       "category": "explicit-cache-policy",
       "default_severity": "high",
-      "summary": "Некорректные настройки эксплицитного кэша GPT-5.6+.",
+      "summary": "Некорректные настройки явного кэширования GPT-5.6+.",
       "search": "prompt_cache_options, prompt_cache_breakpoint, prompt_cache_retention.",
       "fix": "Использовать документированный режим, TTL и поддерживаемые маркеры блоков.",
       "avoid": "Переносить правила прямого OpenAI API на сторонние обёртки.",
@@ -128,7 +128,7 @@
       "default_severity": "medium",
       "summary": "Потеря непрерывности диалога или состояния рассуждений.",
       "search": "previous_interaction_id, previous_response_id, session_id, clear_thinking.",
-      "fix": "Сохранять документированный непрозрачный handle в пределах одной целевой сессии.",
+      "fix": "Сохранять серверный идентификатор сессии (handle) в пределах одного диалога.",
       "avoid": "Переиспользовать сырые ID между тенантами или логировать их в открытом виде.",
       "validation": "Сравнить хэш handle, поля кэша и TTFT на шагах продолжения диалога."
     },
@@ -147,7 +147,7 @@
       "category": "cache-identity-compatibility",
       "default_severity": "medium",
       "summary": "Смешение совместимости cross-process хэшей с изоляцией кэша.",
-      "search": "prefix_caching_hash_algo, PYTHONHASHSEED, seed mismatch, разные версии vLLM, общий FS/OBJ/P2P KV-тир, отсутствие cache_salt.",
+      "search": "prefix_caching_hash_algo, PYTHONHASHSEED, seed mismatch, разные версии vLLM, общий FS/OBJ/P2P уровень KV, отсутствие cache_salt.",
       "fix": "Внутри авторизованной группы шаринга согласовать алгоритм, эффективный seed и сериализацию, сохранив отдельную границу cache_salt.",
       "avoid": "Логировать сырой seed, использовать PYTHONHASHSEED вместо изоляции тенантов или заменять им cache_salt.",
       "validation": "Для P2P проверить handshake и отказ при несовпадении; для FS/OBJ подтвердить реальное cross-process чтение без раскрытия seed."

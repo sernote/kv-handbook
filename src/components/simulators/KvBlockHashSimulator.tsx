@@ -354,8 +354,8 @@ export default function KvBlockHashSimulator({ locale }: Props) {
           <div className="mt-4">
             <div className="mb-2.5 text-[11px] text-[var(--text-secondary)]">
               {isRu
-                ? 'Кликните по любому блоку, чтобы внести мутацию в 1 токен и проследить каскад стрелок Hᵢ → Hᵢ₊₁:'
-                : 'Click any block to mutate 1 token and watch the chained hash arrows Hᵢ → Hᵢ₊₁ cascade-invalidate:'}
+                ? 'Кликните по любому блоку, чтобы изменить 1 токен и проследить каскад стрелок Hᵢ → Hᵢ₊₁:'
+                : 'Click any block to change 1 token and watch the chained hash arrows Hᵢ → Hᵢ₊₁ cascade-invalidate:'}
             </div>
             <div className="flex flex-wrap items-center gap-y-2.5">
               {sim.blocks.map((blk, i) => {

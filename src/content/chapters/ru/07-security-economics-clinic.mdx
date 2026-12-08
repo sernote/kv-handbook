@@ -19,13 +19,13 @@ import Callout from '@/components/editorial/Callout.astro';
   locale="ru"
   cost="Считайте точку окупаемости платной записи и итоговую effective cost с учётом output-токенов до того, как радоваться высокому hit rate."
   latency="Разница TTFT между тёплым попаданием и холодным prefill достаточна для межтенантных атак по времени отклика (PROMPTPEEK)."
-  risk="Разделяйте криптографические соли на тенанта (KVGov / cache_salt), требования ZDR и резидентность данных."
+  risk="Разделяйте криптографические соли на тенанта (KVGov / cache_salt), требования ZDR и правила регионального хранения данных (data residency)."
   takeaway="Внедрите 7-мерную карточку Cache Clinic и CI-гейт стабильности префикса на базе audit-prompt-caching."
 />
 
 <h2 id="security-side-channels">Атаки по сторонним каналам и изоляция тенантов</h2>
 
-Разбираем **PROMPTPEEK**, **EarlyBird**, **InputSnatch** и **PrefixWall** — как разница TTFT раскрывает чужие промпты в общем KV-пуле — и методы защиты: криптографические соли (**KVGov**, vLLM `cache_salt`), ZDR и границы резидентности.
+Разбираем **PROMPTPEEK**, **EarlyBird**, **InputSnatch** и **PrefixWall** — как разница TTFT раскрывает чужие промпты в общем KV-пуле — и методы защиты: криптографические соли (**KVGov**, vLLM `cache_salt`), ZDR и границы регионального хранения (`data residency`).
 
 <h2 id="honest-economics-tco">Честная экономика и Build-vs-Buy (для CTO / CAIO)</h2>
 
@@ -33,15 +33,15 @@ import Callout from '@/components/editorial/Callout.astro';
 
 $$N_{\text{min}} = \left\lceil \frac{\alpha_w - 1}{1 - \alpha_r} \right\rceil$$
 
-Расширяем модель до полной `effective cost` с учётом доли output-токенов (H1 + `corrections.md`) и сравнения TCO managed API против self-hosted KV (`LMCache` / `MFlashKV`).
+Расширяем модель до полной `effective cost` с учётом доли output-токенов и сравнения TCO managed API против self-hosted KV (`LMCache` / `MFlashKV`).
 
 <h2 id="anti-pattern-catalog">Полный каталог антипаттернов AP-1–AP-15</h2>
 
-Синхронизирован напрямую из `sernote/audit-prompt-caching` (`src/data/synced/rules.ru.json`) с сигналами поиска, исправлениями, типичными ошибками и фальсифицируемыми проверками.
+Синхронизирован напрямую из `sernote/audit-prompt-caching` с сигналами поиска, исправлениями, типичными ошибками и проверяемыми тестами.
 
 <h2 id="cache-clinic-ci">Клиника кэша и CI-гейт стабильности префикса</h2>
 
-Вводим 7-мерную карточку здоровья Cache Clinic (без искусственной «единой оценки») и 6-шаговую интерактивную лабораторию починки префикса на реальных фикстурах `stream-demo/00-bad.json` → `05-final.json`.
+Вводим 7-мерную карточку здоровья Cache Clinic (без искусственной «единой оценки») и 6-шаговую интерактивную лабораторию починки сломанного префикса.
 
 <Callout locale="ru" type="tip" title="Запланированные виджеты № 6 и № 7">
 Включает честный калькулятор ROI и Build-vs-Buy, а также 6-шаговую клинику починки префикса поверх <code>src/data/clinic-demo.json</code>.

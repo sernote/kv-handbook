@@ -33,15 +33,15 @@ With ordinary input price $p_{\text{in}}$, cache write multiplier $\alpha_w \ge 
 
 $$N_{\text{min}} = \left\lceil \frac{\alpha_w - 1}{1 - \alpha_r} \right\rceil$$
 
-We extend this to full effective cost including output-token dominance (H1 + `corrections.md`) and managed API vs self-hosted KV (`LMCache` / `MFlashKV`) TCO.
+We extend this to full effective cost including output-token dominance and managed API vs self-hosted KV (`LMCache` / `MFlashKV`) TCO.
 
 <h2 id="anti-pattern-catalog">The Complete AP-1–AP-15 Anti-Pattern Catalog</h2>
 
-Synced directly from `sernote/audit-prompt-caching` (`src/data/synced/rules.en.json`) with search signals, fixes, pitfalls to avoid, and falsifiable validation checks.
+Synced directly from `sernote/audit-prompt-caching` with search signals, fixes, pitfalls to avoid, and testable validation checks.
 
 <h2 id="cache-clinic-ci">The Cache Clinic & CI Prefix-Stability Gate</h2>
 
-Introduces the 7-dimension Cache Clinic scorecard (never collapsed into a single bogus grade) and the 6-step interactive repair clinic built from `stream-demo/00-bad.json` → `05-final.json`.
+Introduces the 7-dimension Cache Clinic scorecard (never collapsed into a single bogus grade) and a 6-step interactive broken-prefix repair clinic.
 
 <Callout locale="en" type="tip" title="Planned Interactive Widgets #6 & #7">
 Includes the Honest Cache ROI & Build-vs-Buy Calculator plus the interactive 6-step Fix the Broken Prefix Clinic powered by <code>src/data/clinic-demo.json</code>.

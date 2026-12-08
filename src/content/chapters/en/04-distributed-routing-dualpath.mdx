@@ -25,15 +25,15 @@ import Callout from '@/components/editorial/Callout.astro';
 
 <h2 id="replica-fragmentation">Multi-Replica Fragmentation & Sticky Sessions vs Prefix Routing</h2>
 
-Explains why round-robin collapses hit rates as replica count scales, and why session-level sticky routing misses cross-session shared prefixes (`drafts/sticky-vs-prefix.md`).
+Explains why round-robin collapses hit rates as replica count scales, and why session-level sticky routing misses cross-session shared prefixes.
 
 <h2 id="router-state-dynamo">What the Router Knows: vllm-router, llm-d & NVIDIA Dynamo</h2>
 
-Compares approximate prefix trees, Kubernetes-native prefix-cache-aware Endpoint Picker (**`llm-d`**), KV-cache event streams, **NVIDIA Dynamo (KV Router + FlashIndexer)**, and state recovery after worker failure (`drafts/router-state-vllm-dynamo.md`).
+Compares approximate prefix trees, Kubernetes-native prefix-cache-aware Endpoint Picker (**`llm-d`**), KV-cache event streams, **NVIDIA Dynamo (KV Router + FlashIndexer)**, and state recovery after worker failure.
 
 <h2 id="production-routing-gate">Production Operations & The Routing Outcome Gate</h2>
 
-Details router overhead, streaming retries, mixed ingress paths, and the full **Routing Outcome Gate** (`drafts/habr-cache-router-production.md`, `routing-evidence.md`).
+Details router overhead, streaming retries, mixed ingress paths, and the full **Routing Outcome Gate**.
 
 <h2 id="pd-disaggregation-dualpath">PD Disaggregation, NIXL & DeepSeek DualPath</h2>
 

@@ -25,15 +25,15 @@ import Callout from '@/components/editorial/Callout.astro';
 
 <h2 id="replica-fragmentation">Фрагментация на N репликах и sticky sessions против prefix routing</h2>
 
-Показываем, почему round-robin обрушивает hit rate с ростом числа реплик и почему sticky sessions не дают межсессионного переиспользования (`drafts/sticky-vs-prefix.md`).
+Показываем, почему round-robin обрушивает hit rate с ростом числа реплик и почему sticky sessions не дают межсессионного переиспользования.
 
 <h2 id="router-state-dynamo">Что роутер знает о кэше: vllm-router, llm-d и NVIDIA Dynamo</h2>
 
-Сравниваем приближённые префиксные деревья, Kubernetes-нативный prefix-cache-aware Endpoint Picker (**`llm-d`**), потоки KV-событий, **NVIDIA Dynamo (KV Router + FlashIndexer)** и восстановление состояния после падения worker (`drafts/router-state-vllm-dynamo.md`).
+Сравниваем приближённые префиксные деревья, Kubernetes-нативный prefix-cache-aware Endpoint Picker (**`llm-d`**), потоки KV-событий, **NVIDIA Dynamo (KV Router + FlashIndexer)** и восстановление состояния после падения worker.
 
 <h2 id="production-routing-gate">Эксплуатация в проде и Routing Outcome Gate</h2>
 
-Разбираем собственную задержку роутера, ретраи на стриминге, смешанный ingress и полный **Routing Outcome Gate** (`drafts/habr-cache-router-production.md`, `routing-evidence.md`).
+Разбираем собственную задержку роутера, ретраи на стриминге, смешанный ingress и полный **Routing Outcome Gate**.
 
 <h2 id="pd-disaggregation-dualpath">PD-дизагрегация, NIXL и DeepSeek DualPath</h2>
 

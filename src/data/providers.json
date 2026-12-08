@@ -11,7 +11,7 @@
       "source_sha256": "de60ddbe328911ed40371a298fb65ad03f1c5edc0d2481e4f3cf431505ead1b9",
       "official_doc_url": "https://developers.openai.com/api/docs/guides/prompt-caching",
       "notes_en": "Strict 1,024-token minimum on GPT-5.6+; supports implicit & explicit breakpoints, paid writes (1.25x), optional prompt_cache_key for isolation/accounting, and configuration_update for AP-15.",
-      "notes_ru": "Строгий порог 1 024 токена на GPT-5.6+; имплицитный и эксплицитный режимы, платная запись (1,25x), опциональный prompt_cache_key для изоляции/учёта и configuration_update против AP-15."
+      "notes_ru": "Строгий порог 1 024 токена на GPT-5.6+; автоматический (implicit) и явный (explicit) режимы, платная запись (1,25x), опциональный prompt_cache_key для изоляции/учёта и configuration_update против AP-15."
     },
     {
       "id": "anthropic",
@@ -23,7 +23,7 @@
       "source_sha256": "05fc41833f84079d53d7b49b9ea49fd74a4c5dc78d37edb52ad5956584e3cd9d",
       "official_doc_url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
       "notes_en": "Explicit cache_control breakpoints and automatic caching options, 5m/1h TTL tiers with paid writes, additive usage counters, and per-message output_config.effort on supported models.",
-      "notes_ru": "Эксплицитные брейкпоинты cache_control и автоматический режим, тиры TTL 5m/1h с платной записью, аддитивные счётчики usage и per-message output_config.effort на поддерживаемых моделях."
+      "notes_ru": "Явные контрольные точки cache_control и автоматический режим, варианты TTL 5m/1h с платной записью, раздельные счётчики usage (сверх input_tokens) и per-message output_config.effort на поддерживаемых моделях."
     },
     {
       "id": "gemini",
@@ -35,7 +35,7 @@
       "source_sha256": "4949e54f609f4956b652320ed01d6ba5fbb778de546b282ecea93a77e2240978",
       "official_doc_url": "https://ai.google.dev/gemini-api/docs/caching",
       "notes_en": "Implicit prefix caching plus explicit Context Caching objects (with storage billing) and opaque continuation handles (previous_interaction_id); inclusive total_cached_tokens.",
-      "notes_ru": "Имплицитный префикс-кэш, эксплицитные объекты Context Caching (с тарификацией хранения) и непрозрачные handle (previous_interaction_id); инклюзивный счётчик total_cached_tokens."
+      "notes_ru": "Автоматический префикс-кэш, явные объекты Context Caching (с оплатой хранения) и серверные идентификаторы сессии (previous_interaction_id); счётчик total_cached_tokens входит в общий input."
     },
     {
       "id": "bedrock",
@@ -83,7 +83,7 @@
       "source_sha256": "aa641ab35733daa02db7f1baf5505f833f2a48243312bc3353d59bdb44f7c501",
       "official_doc_url": "https://api-docs.deepseek.com/guides/kv_cache",
       "notes_en": "Automatic disk-backed context caching with low hit pricing and no write premium; verify hit/miss usage field split.",
-      "notes_ru": "Автоматический context cache с дисковым тиром, глубокой скидкой на чтение и без наценки за запись; проверять разделение hit/miss полей в usage."
+      "notes_ru": "Автоматический context cache с дисковым уровнем хранения, глубокой скидкой на чтение и без наценки за запись; проверять разделение hit/miss полей в usage."
     },
     {
       "id": "moonshot",
@@ -95,7 +95,7 @@
       "source_sha256": "6e2ae9ec3cd314a2cee88dbe211ee950a320a793ec53e2cd053600d32e3e19b5",
       "official_doc_url": "https://platform.moonshot.cn/docs",
       "notes_en": "OpenAI-compatible surface with automatic and explicit context caching; label vendor explicitly in usage normalizers to resolve inclusive/additive semantics.",
-      "notes_ru": "OpenAI-совместимый API с автоматическим и эксплицитным кэшем; в нормализаторе usage нужно явно маркировать вендора для корректного расчёта знаменателя."
+      "notes_ru": "OpenAI-совместимый API с автоматическим и явным кэшированием; в нормализаторе usage нужно явно указывать вендора для корректного расчёта знаменателя."
     },
     {
       "id": "qwen",
@@ -107,7 +107,7 @@
       "source_sha256": "205629ac2096b757748631410c4b619e418e696a97f1b071e2da73fc558d9975",
       "official_doc_url": "https://www.alibabacloud.com/help/en/model-studio/",
       "notes_en": "Supports implicit and explicit caching across DashScope and OpenAI-compatible endpoints; verify regional endpoint and usage field conventions.",
-      "notes_ru": "Поддерживает имплицитный и эксплицитный кэш в DashScope и OpenAI-совместимом API; сверять региональный эндпоинт и семантику полей usage."
+      "notes_ru": "Поддерживает автоматический и явный кэш в DashScope и OpenAI-совместимом API; сверять региональный эндпоинт и семантику полей usage."
     },
     {
       "id": "minimax",
@@ -215,7 +215,7 @@
       "source_sha256": "ec645f2e38ff78a9d1ebcf67d3c9123baab503d8dde2324aa4a6a7d982cdc369",
       "official_doc_url": "https://docs.sglang.ai/",
       "notes_en": "Radix-tree prefix reuse with Longest Prefix Match scheduling, HiCache hierarchical CPU/storage tiering, and PD disaggregation support.",
-      "notes_ru": "Переиспользование префиксов на радикс-дереве с LPM-шедулингом, иерархическим тирингом HiCache (GPU/CPU/диск) и поддержкой PD-дизагрегации."
+      "notes_ru": "Переиспользование префиксов на радикс-дереве с LPM-шедулингом, многоуровневым хранением HiCache (GPU/CPU/диск) и поддержкой PD-дизагрегации."
     },
     {
       "id": "vercel-ai-sdk",

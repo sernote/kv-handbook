@@ -44,5 +44,5 @@ Compares the major open-source external KV ecosystems: **vLLM `OffloadingConnect
 Details every input that must align across processes or storage tiers (`prefix_caching_hash_algo`, effective seed, runtime version, block geometry) while keeping `cache_salt` strictly separate for tenant isolation.
 
 <Callout locale="en" type="empirics" title="Source & Benchmark Integration">
-Builds on <code>drafts/kv-offload.md</code> and pairs with Colab Experiment E5 (vLLM OffloadingConnector / LMCache CPU RAM vs H100 recompute).
+Pairs the critical-path KV offload evaluation framework with GPU Experiment E5 (vLLM OffloadingConnector / LMCache CPU RAM vs cold prefill recompute).
 </Callout>

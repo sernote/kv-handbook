@@ -2,7 +2,7 @@
 partNumber: 3
 chapterSlug: "03-memory-hierarchy-mflashkv"
 locale: "ru"
-title: "Иерархия памяти и Storage–Model Co-Design"
+title: "Иерархия памяти и связка модели с хранилищем"
 subtitle: "Roofline «пересчёт против переноса», кейс MiniMax MFlashKV (4 KiB страницы NVMe), LMCache, HiCache, Mooncake и AP-14."
 summary: "Раскладывает полную иерархию памяти KV — от HBM в GPU до CPU DRAM, NVMe SSD и кластерных пулов хранения."
 status: "planned"
@@ -19,20 +19,20 @@ import Callout from '@/components/editorial/Callout.astro';
   locale="ru"
   cost="Вынос холодного KV длинного контекста из дорогой HBM в DRAM или на NVMe SSD снижает стоимость гигабайта контекста на порядок."
   latency="Offload выигрывает только тогда, когда время чтения по PCIe/NVMe/RDMA меньше времени холодного пересчёта prefill на H100/B200."
-  risk="Несовпадение cross-process хэшей (seed, геометрия блоков, TP/PP-шардирование — AP-14) тихо превращает общий тир хранения в write-only с 0% попаданий."
-  takeaway="Сначала считайте Roofline «загрузить vs пересчитать», а затем разворачивайте внешний тир — и никогда не путайте hash seed с изоляцией тенантов."
+  risk="Несовпадение cross-process хэшей (seed, геометрия блоков, TP/PP-шардирование — AP-14) тихо превращает общий уровень хранения в write-only с 0% попаданий."
+  takeaway="Сначала считайте Roofline «загрузить vs пересчитать», а затем разворачивайте внешний уровень хранения — и никогда не путайте hash seed с изоляцией тенантов."
 />
 
 <h2 id="recompute-vs-transfer">Roofline «Recompute vs Transfer»</h2>
 
 Выводим точную точку пересечения пропускной способности и FLOP: когда чтение KV из CPU RAM (PCIe Gen5), локальных NVMe SSD, RDMA или S3 действительно обгоняет пересчёт prefill.
 
-<h2 id="mflashkv-case-study">Кейс-стади: MiniMax MFlashKV (Storage–Model Co-Design)</h2>
+<h2 id="mflashkv-case-study">Кейс-стади: MiniMax MFlashKV (связка модели и NVMe)</h2>
 
 Разбираем, как **MFlashKV** закрывает разрыв между HBM и SSD для контекстов на миллионы токенов:
 - **Выравнивание под 4 KiB страницы NVMe:** 8-битный KV укладывает 16 токенов ровно в одну страницу SSD 4 KiB.
-- **Тиринг памяти:** HBM держит индекс, начальные sink-блоки, недавнее окно и горячие блоки; NVMe хранит холодную историю.
-- **Предиктивный lookahead на 2 слоя вперёд:** в ко-дизайне с разреженным вниманием (MSA2) подгружает нужные блоки до остановки GPU.
+- **Многоуровневое хранение:** HBM держит индекс, начальные sink-блоки, недавнее окно и горячие блоки; NVMe хранит холодную историю.
+- **Предиктивный lookahead на 2 слоя вперёд:** в связке с разреженным вниманием (MSA2) подгружает нужные блоки до остановки GPU.
 - **GPU-driven async NVMe I/O:** обходит CPU и накладные расходы Linux VFS.
 
 <h2 id="external-kv-ecosystems">vLLM OffloadingConnector, Mooncake, LMCache, HiCache и CXL</h2>
@@ -41,8 +41,8 @@ import Callout from '@/components/editorial/Callout.astro';
 
 <h2 id="cross-process-hashing">Cross-process и cross-tier хэширование (AP-14)</h2>
 
-Разбираем все параметры, которые обязаны совпадать между процессами и тирами (`prefix_caching_hash_algo`, seed, версия рантайма, геометрия блоков), при сохранении отдельной границы `cache_salt` для изоляции.
+Разбираем все параметры, которые обязаны совпадать между процессами и уровнями хранения (`prefix_caching_hash_algo`, seed, версия рантайма, геометрия блоков), при сохранении отдельной границы `cache_salt` для изоляции.
 
 <Callout locale="ru" type="empirics" title="Источники и замеры">
-Опирается на черновик <code>drafts/kv-offload.md</code> и дополняется экспериментом E5 в Colab Pro+ (vLLM OffloadingConnector / LMCache CPU RAM против пересчёта на H100).
+Опирается на методику оценки выгрузки KV и дополняется экспериментом E5 на GPU (vLLM OffloadingConnector / LMCache CPU RAM против пересчёта).
 </Callout>
