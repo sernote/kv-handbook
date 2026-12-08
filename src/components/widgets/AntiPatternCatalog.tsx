@@ -9,11 +9,37 @@ interface Props {
 
 type SevFilter = 'all' | 'high' | 'medium';
 
+const RU_CATEGORIES: Record<string, string> = {
+  'prefix-instability': 'нестабильность префикса',
+  'serialization-drift': 'дрейф сериализации',
+  'tool-drift': 'дрейф инструментов',
+  'routing-locality': 'роутинг и локальность',
+  'provider-semantics': 'семантика провайдера',
+  'usage-telemetry': 'телеметрия usage',
+  'cache-economics': 'экономика кэша',
+  'security-isolation': 'безопасность и изоляция',
+  'cache-identity-compatibility': 'совместимость хэшей',
+  'effort-continuity': 'стабильность effort',
+  'compaction-history': 'сжатие истории',
+};
+
 export default function AntiPatternCatalog({ locale }: Props) {
   const isRu = locale === 'ru';
   const rules = isRu ? rulesRu.rules : rulesEn.rules;
   const [query, setQuery] = useState('');
   const [sev, setSev] = useState<SevFilter>('all');
+
+  const sevLabel = (s: string) => {
+    if (!isRu) return s;
+    if (s === 'high') return 'высокая';
+    if (s === 'medium') return 'средняя';
+    return s;
+  };
+
+  const catLabel = (cat: string) => {
+    if (!isRu) return cat;
+    return RU_CATEGORIES[cat] ?? cat;
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -24,10 +50,11 @@ export default function AntiPatternCatalog({ locale }: Props) {
         r.id.toLowerCase().includes(q) ||
         r.summary.toLowerCase().includes(q) ||
         r.search.toLowerCase().includes(q) ||
-        r.fix.toLowerCase().includes(q)
+        r.fix.toLowerCase().includes(q) ||
+        catLabel(r.category).toLowerCase().includes(q)
       );
     });
-  }, [rules, query, sev]);
+  }, [rules, query, sev, isRu]);
 
   return (
     <div className="wide-breakout my-8 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
@@ -54,60 +81,79 @@ export default function AntiPatternCatalog({ locale }: Props) {
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
               }`}
             >
-              {s === 'all' ? (isRu ? 'Все' : 'All') : s}
+              {s === 'all' ? (isRu ? 'Все' : 'All') : sevLabel(s)}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="mt-3.5">
+      <div className="mt-3.5 flex flex-wrap items-center gap-3">
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={isRu ? 'Поиск по коду (AP-15), симптому или решению…' : 'Search by code (AP-15), signal, or fix…'}
           aria-label={isRu ? 'Поиск по каталогу AP-1–AP-15' : 'Search AP-1–AP-15 catalog'}
-          className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+          className="min-w-[200px] flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
         />
+        <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
+          {isRu ? `Показано ${filtered.length} из ${rules.length}` : `Showing ${filtered.length} of ${rules.length}`}
+        </span>
       </div>
 
       <div className="mt-4 divide-y divide-[var(--border-subtle)]">
-        {filtered.map((rule) => (
-          <div key={rule.id} className="py-3.5 text-xs">
-            <div className="flex flex-wrap items-center gap-2 font-mono">
-              <span className="font-bold text-[var(--text-primary)]">{rule.id}</span>
-              <span
-                className="rounded px-2 py-0.5 font-semibold uppercase"
-                style={{
-                  backgroundColor: rule.default_severity === 'high' ? 'var(--color-drift-soft)' : 'var(--color-write-soft)',
-                  color: rule.default_severity === 'high' ? 'var(--color-drift)' : 'var(--color-write)',
-                }}
-              >
-                {rule.default_severity}
-              </span>
-              <span className="text-[var(--text-muted)]">{rule.category}</span>
-            </div>
-            <p className="mt-1.5 text-sm font-semibold leading-snug text-[var(--text-primary)]">{rule.summary}</p>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2 text-[var(--text-secondary)] leading-relaxed">
-              <div>
-                <strong className="font-mono text-[var(--text-primary)]">{isRu ? 'Искать: ' : 'Signals: '}</strong>
-                {rule.search}
-              </div>
-              <div>
-                <strong className="font-mono text-[var(--color-hit)]">{isRu ? 'Решение: ' : 'Fix: '}</strong>
-                {rule.fix}
-              </div>
-              <div>
-                <strong className="font-mono text-[var(--color-drift)]">{isRu ? 'Избегать: ' : 'Avoid: '}</strong>
-                {rule.avoid}
-              </div>
-              <div>
-                <strong className="font-mono text-[var(--color-evict)]">{isRu ? 'Проверка: ' : 'Validation: '}</strong>
-                {rule.validation}
-              </div>
-            </div>
+        {filtered.length === 0 ? (
+          <div className="py-8 text-center font-mono text-xs text-[var(--text-muted)]">
+            <p className="m-0">{isRu ? 'По вашему запросу правил не найдено.' : 'No anti-patterns match your current filter.'}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setSev('all');
+              }}
+              className="mt-3 cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-1 font-mono text-xs text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+            >
+              {isRu ? 'Сбросить фильтр' : 'Reset filters'}
+            </button>
           </div>
-        ))}
+        ) : (
+          filtered.map((rule) => (
+            <div key={rule.id} className="py-3.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2 font-mono">
+                <span className="font-bold text-[var(--text-primary)]">{rule.id}</span>
+                <span
+                  className="rounded px-2 py-0.5 font-semibold uppercase"
+                  style={{
+                    backgroundColor: rule.default_severity === 'high' ? 'var(--color-drift-soft)' : 'var(--color-write-soft)',
+                    color: rule.default_severity === 'high' ? 'var(--color-drift)' : 'var(--color-write)',
+                  }}
+                >
+                  {sevLabel(rule.default_severity)}
+                </span>
+                <span className="text-[var(--text-muted)]">{catLabel(rule.category)}</span>
+              </div>
+              <p className="mt-1.5 text-sm font-semibold leading-snug text-[var(--text-primary)]">{rule.summary}</p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2 text-[var(--text-secondary)] leading-relaxed">
+                <div>
+                  <strong className="font-mono text-[var(--text-primary)]">{isRu ? 'Искать: ' : 'Signals: '}</strong>
+                  {rule.search}
+                </div>
+                <div>
+                  <strong className="font-mono text-[var(--color-hit)]">{isRu ? 'Решение: ' : 'Fix: '}</strong>
+                  {rule.fix}
+                </div>
+                <div>
+                  <strong className="font-mono text-[var(--color-drift)]">{isRu ? 'Избегать: ' : 'Avoid: '}</strong>
+                  {rule.avoid}
+                </div>
+                <div>
+                  <strong className="font-mono text-[var(--color-evict)]">{isRu ? 'Проверка: ' : 'Validation: '}</strong>
+                  {rule.validation}
+                </div>
+              </div>
+            </div>
+          ))
+        )}
       </div>
     </div>
   );

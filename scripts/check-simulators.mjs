@@ -68,24 +68,61 @@ const p3Js = ts.transpileModule(fs.readFileSync(p3Path, 'utf8'), {
 const p3 = await import(`data:text/javascript;base64,${Buffer.from(p3Js).toString('base64')}`);
 
 const loopClean = p3.simulateAgentLoop({ mcpDrift: false, ap15EffortToggle: false, compaction: 'append-only' });
-const loopMcp = p3.simulateAgentLoop({ mcpDrift: true, ap15EffortToggle: false, compaction: 'append-only' });
 const loopRolling = p3.simulateAgentLoop({ mcpDrift: false, ap15EffortToggle: false, compaction: 'rolling-window' });
+const loopRollingAp15 = p3.simulateAgentLoop({ mcpDrift: false, ap15EffortToggle: true, compaction: 'rolling-window' });
 const loopCompact = p3.simulateAgentLoop({ mcpDrift: false, ap15EffortToggle: false, compaction: 'checkpoint-compact' });
-assert(loopMcp.totalCostUsd > loopClean.totalCostUsd, 'AgentLoop: MCP drift must cost more than clean append-only');
-assert(loopRolling.totalCostUsd > loopCompact.totalCostUsd, 'AgentLoop: rolling-window must cost more than checkpoint-compact');
-assert(loopCompact.effectiveHitPct > loopRolling.effectiveHitPct, 'AgentLoop: checkpoint-compact must have higher hit rate than rolling-window');
+const loopBothDrift = p3.simulateAgentLoop({ mcpDrift: true, ap15EffortToggle: true, compaction: 'append-only' });
 
-const roi125 = p3.calcHonestRoi({ inputTokens: 8000, outputTokens: 1000, hitRatePct: 90, priceInPer1M: 3, priceOutPer1M: 15, writeMult: 1.25, readMult: 0.1, readsPerWrite: 10, monthlyReqsK: 500 });
-const roiChurn = p3.calcHonestRoi({ inputTokens: 8000, outputTokens: 1000, hitRatePct: 90, priceInPer1M: 3, priceOutPer1M: 15, writeMult: 2.0, readMult: 0.1, readsPerWrite: 1, monthlyReqsK: 500 });
-assert(roi125.nMinReads === 1, `ROI 1.25x/0.1x: expected nMinReads=1, got ${roi125.nMinReads}`);
-assert(roiChurn.nMinReads === 2, `ROI 2.0x/0.1x: expected nMinReads=2, got ${roiChurn.nMinReads}`);
-assert(roiChurn.writeChurnLoss && roiChurn.totalSavingsPct < 0, `ROI Short-Churn Trap: expected negative savings, got ${roiChurn.totalSavingsPct.toFixed(1)}%`);
+assert(loopClean.effectiveHitPct === 90, `AgentLoop clean: expected effectiveHitPct=90, got ${loopClean.effectiveHitPct}`);
+assert(Math.abs(loopClean.totalCostUsd - 0.305775) < 1e-4, `AgentLoop clean: expected $0.305775, got $${loopClean.totalCostUsd}`);
+assert(loopClean.summaryCallCostUsd === 0, 'AgentLoop clean: summaryCallCostUsd must be 0');
 
-const clinic = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'data', 'clinic-demo.json'), 'utf8'));
-const c0 = p3.analyzeClinicStep(clinic.steps[0]);
-const c5 = p3.analyzeClinicStep(clinic.steps[5]);
-assert(c0.firstDiffKey === 'instructions' && c0.matchPct < 20, `Clinic Step 0: expected instructions divergence <20%, got ${c0.firstDiffKey} (${c0.matchPct}%)`);
-assert(c5.firstDiffKey === 'input' && c5.matchPct > 75, `Clinic Step 5: expected input divergence >75%, got ${c5.firstDiffKey} (${c5.matchPct}%)`);
+assert(Math.abs(loopRolling.totalCostUsd - 0.5184) < 1e-4, `AgentLoop rolling: expected $0.5184, got $${loopRolling.totalCostUsd}`);
+assert(loopRolling.effectiveHitPct === 65, `AgentLoop rolling: expected effectiveHitPct=65, got ${loopRolling.effectiveHitPct}`);
+for (let t = 7; t <= 15; t++) {
+  const turn = loopRolling.turns[t - 1];
+  assert(turn.totalInput === 21000 && turn.cachedRead === 12000, `AgentLoop rolling turn ${t}: expected totalInput=21000 & cachedRead=12000, got ${turn.totalInput}/${turn.cachedRead}`);
+}
+assert(
+  loopRollingAp15.turns[7].totalInput === 21000 && loopRollingAp15.turns[7].cachedRead === 0,
+  `AgentLoop rolling+AP15 turn 8: expected totalInput=21000 & cachedRead=0, got ${loopRollingAp15.turns[7].totalInput}/${loopRollingAp15.turns[7].cachedRead}`,
+);
+
+assert(loopCompact.summaryCallCostUsd > 0.038, `AgentLoop compact: expected billed summaryCallCostUsd > $0.038, got $${loopCompact.summaryCallCostUsd}`);
+assert(Math.abs(loopCompact.totalCostUsd - 0.33075) < 1e-4, `AgentLoop compact: expected $0.33075, got $${loopCompact.totalCostUsd}`);
+assert(
+  loopClean.totalCostUsd < loopCompact.totalCostUsd && loopCompact.totalCostUsd < loopRolling.totalCostUsd,
+  'AgentLoop 15-turn ordering: expected clean < compact < rolling',
+);
+assert(Math.abs(loopBothDrift.totalCostUsd - 0.688725) < 1e-4 && loopBothDrift.prefixBreaks === 5, `AgentLoop both drift: expected $0.688725 & 5 breaks, got $${loopBothDrift.totalCostUsd} & ${loopBothDrift.prefixBreaks}`);
+
+// Honest ROI checks
+const roiAgent3500 = p3.calcHonestRoi({ inputTokens: 8000, outputTokens: 3500, cacheablePrefixPct: 90, priceInPer1M: 3, priceOutPer1M: 15, writeMult: 1.25, readMult: 0.1, readsPerWrite: 10, monthlyReqsK: 500 });
+const roiChurn = p3.calcHonestRoi({ inputTokens: 8000, outputTokens: 1000, cacheablePrefixPct: 90, priceInPer1M: 3, priceOutPer1M: 15, writeMult: 2.0, readMult: 0.1, readsPerWrite: 1, monthlyReqsK: 500 });
+const roiZeroReads = p3.calcHonestRoi({ inputTokens: 8000, outputTokens: 1000, cacheablePrefixPct: 90, priceInPer1M: 3, priceOutPer1M: 15, writeMult: 1.25, readMult: 0.1, readsPerWrite: 0, monthlyReqsK: 500 });
+
+assert(Math.abs(roiAgent3500.ordinaryInputTokens + roiAgent3500.writtenInputTokens + roiAgent3500.readInputTokens - 8000) < 1e-6, 'ROI ledger: token buckets must sum to inputTokens');
+assert(Math.abs(roiAgent3500.maxPossibleSavingsPct - 31.3725) < 0.05, `ROI agent 3500 out: expected ceiling ~31.37%, got ${roiAgent3500.maxPossibleSavingsPct.toFixed(2)}%`);
+assert(Math.abs(roiAgent3500.totalSavingsPct - 22.46) < 0.05, `ROI agent 3500 out: expected savings ~22.46%, got ${roiAgent3500.totalSavingsPct.toFixed(2)}%`);
+assert(roiChurn.nMinReads === 2 && Math.abs(roiChurn.observedReadSharePct - 45) < 1e-6, `ROI churn: expected nMinReads=2 & observedReadSharePct=45%, got ${roiChurn.nMinReads}/${roiChurn.observedReadSharePct}`);
+assert(roiChurn.writeChurnLoss && roiChurn.totalSavingsPct < -2.7, `ROI churn: expected negative savings ~-2.77%, got ${roiChurn.totalSavingsPct.toFixed(2)}%`);
+assert(roiZeroReads.observedReadSharePct === 0 && roiZeroReads.totalSavingsPct < 0, 'ROI R=0: expected 0% observed read share and negative savings');
+
+// Prefix Clinic (Responses API fixture) strict monotonic UTF-8 byte checks
+const clinic = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'data', 'clinic-responses-demo.json'), 'utf8'));
+const clinicResults = clinic.steps.map((s) => p3.analyzeClinicStep(s));
+assert(clinicResults.length === 6, `Clinic: expected 6 steps, got ${clinicResults.length}`);
+assert(clinicResults[0].firstDiffKey === 'instructions' && clinicResults[0].matchPct < 15, `Clinic Step 0: expected instructions divergence <15%, got ${clinicResults[0].firstDiffKey} (${clinicResults[0].matchPct}%)`);
+for (let i = 1; i < clinicResults.length; i++) {
+  assert(
+    clinicResults[i].commonPrefixBytes > clinicResults[i - 1].commonPrefixBytes,
+    `Clinic Step ${i}: commonPrefixBytes (${clinicResults[i].commonPrefixBytes}) must strictly exceed Step ${i - 1} (${clinicResults[i - 1].commonPrefixBytes})`,
+  );
+}
+for (let i = 0; i < 5; i++) {
+  assert(!clinicResults[i].differsOnlyInInput, `Clinic Step ${i}: differsOnlyInInput must be false`);
+}
+assert(clinicResults[5].differsOnlyInInput && clinicResults[5].firstDiffKey === 'input', `Clinic Step 5: expected differsOnlyInInput=true & firstDiffKey='input'`);
 
 if (errors.length > 0) {
   console.error('\nSimulator invariant check FAILED:');
@@ -94,5 +131,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `OK: simulator checks passed (Roofline Ex1=${ex1.recomputeMs.toFixed(0)}ms vs ${ex1.restoreMs.toFixed(0)}ms; Hot-Tenant p99: pure=${hotPure.p99}ms vs queue=${hotQueue.p99}ms; AgentLoop: clean=$${loopClean.totalCostUsd.toFixed(3)} vs rolling=$${loopRolling.totalCostUsd.toFixed(3)} vs compact=$${loopCompact.totalCostUsd.toFixed(3)}; ROI churn=${roiChurn.totalSavingsPct.toFixed(1)}%; Clinic: ${c0.matchPct}% -> ${c5.matchPct}%).`,
+  `OK: simulator checks passed (Roofline Ex1=${ex1.recomputeMs.toFixed(0)}ms vs ${ex1.restoreMs.toFixed(0)}ms; Hot-Tenant p99: pure=${hotPure.p99}ms vs queue=${hotQueue.p99}ms; AgentLoop: clean=$${loopClean.totalCostUsd.toFixed(3)} vs compact=$${loopCompact.totalCostUsd.toFixed(3)} vs rolling=$${loopRolling.totalCostUsd.toFixed(3)}; ROI churn=${roiChurn.totalSavingsPct.toFixed(1)}%; Clinic UTF-8: ${clinicResults.map((r) => `${r.commonPrefixBytes}B(${r.matchPct}%)`).join(' -> ')}).`,
 );

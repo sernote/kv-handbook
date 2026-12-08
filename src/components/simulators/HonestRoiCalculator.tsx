@@ -12,7 +12,7 @@ export default function HonestRoiCalculator({ locale }: Props) {
 
   const [inputTokens, setInputTokens] = useState(8000);
   const [outputTokens, setOutputTokens] = useState(1500);
-  const [hitRatePct, setHitRatePct] = useState(90);
+  const [cacheablePrefixPct, setCacheablePrefixPct] = useState(90);
   const [priceIn, setPriceIn] = useState(3.0);
   const [priceOut, setPriceOut] = useState(15.0);
   const [writeMult, setWriteMult] = useState(1.25);
@@ -25,7 +25,7 @@ export default function HonestRoiCalculator({ locale }: Props) {
       calcHonestRoi({
         inputTokens,
         outputTokens,
-        hitRatePct,
+        cacheablePrefixPct,
         priceInPer1M: priceIn,
         priceOutPer1M: priceOut,
         writeMult,
@@ -33,14 +33,14 @@ export default function HonestRoiCalculator({ locale }: Props) {
         readsPerWrite,
         monthlyReqsK,
       }),
-    [inputTokens, outputTokens, hitRatePct, priceIn, priceOut, writeMult, readMult, readsPerWrite, monthlyReqsK],
+    [inputTokens, outputTokens, cacheablePrefixPct, priceIn, priceOut, writeMult, readMult, readsPerWrite, monthlyReqsK],
   );
 
   function applyPreset(id: 'agent' | 'churn' | 'support') {
     if (id === 'agent') {
       setInputTokens(8000);
       setOutputTokens(1500);
-      setHitRatePct(90);
+      setCacheablePrefixPct(90);
       setPriceIn(3.0);
       setPriceOut(15.0);
       setWriteMult(1.25);
@@ -50,7 +50,7 @@ export default function HonestRoiCalculator({ locale }: Props) {
     } else if (id === 'churn') {
       setInputTokens(8000);
       setOutputTokens(1000);
-      setHitRatePct(90);
+      setCacheablePrefixPct(90);
       setPriceIn(3.0);
       setPriceOut(15.0);
       setWriteMult(2.0);
@@ -60,7 +60,7 @@ export default function HonestRoiCalculator({ locale }: Props) {
     } else {
       setInputTokens(6000);
       setOutputTokens(300);
-      setHitRatePct(85);
+      setCacheablePrefixPct(85);
       setPriceIn(2.0);
       setPriceOut(8.0);
       setWriteMult(1.0);
@@ -70,7 +70,7 @@ export default function HonestRoiCalculator({ locale }: Props) {
     }
   }
 
-  const inputSharePct = Math.max(0, 100 - roi.outputSharePct);
+  const inputShareAfterCachePct = Math.max(0, 100 - roi.outputShareAfterCachePct);
 
   return (
     <figure className="wide-breakout my-10">
@@ -82,8 +82,8 @@ export default function HonestRoiCalculator({ locale }: Props) {
             </div>
             <div className="mt-0.5 font-editorial text-lg font-bold text-[var(--text-primary)]">
               {isRu
-                ? 'Честный ROI кэширования и порог окупаемости платной записи'
-                : 'Honest Cache ROI & Paid-Write Break-Even Calculator'}
+                ? 'Калькулятор ROI токенов API и порога платной записи'
+                : 'Managed API Token ROI & Paid-Write Break-Even Calculator'}
             </div>
           </div>
           <span className="font-mono text-xs text-[var(--text-muted)]">
@@ -112,12 +112,12 @@ export default function HonestRoiCalculator({ locale }: Props) {
             onClick={() => applyPreset('support')}
             className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-xs text-[var(--color-hit)] hover:bg-[var(--color-hit-soft)]"
           >
-            {isRu ? 'Поддержка (бесплатная запись 1,0×)' : 'Support Bot (Free write 1.0×)'}
+            {isRu ? 'Поддержка (запись 1,0×)' : 'Support Bot (1.0× standard write)'}
           </button>
         </div>
 
         {/* Sliders */}
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        <div className="mt-4 grid gap-4 sm:grid-cols-4">
           <label className="block font-mono text-xs">
             <div className="mb-1 flex justify-between text-[var(--text-secondary)]">
               <span>{isRu ? 'Input токенов' : 'Input tokens'}</span>
@@ -136,10 +136,18 @@ export default function HonestRoiCalculator({ locale }: Props) {
 
           <label className="block font-mono text-xs">
             <div className="mb-1 flex justify-between text-[var(--text-secondary)]">
-              <span>{isRu ? 'Повторов до TTL (R)' : 'Reads per write (R)'}</span>
+              <span>{isRu ? 'Кэшируемый префикс' : 'Cacheable prefix'}</span>
+              <strong className="text-[var(--text-primary)] tabular-nums">{cacheablePrefixPct}%</strong>
+            </div>
+            <input type="range" min={0} max={100} step={5} value={cacheablePrefixPct} onChange={(e) => setCacheablePrefixPct(Number(e.target.value))} className="w-full accent-[var(--color-evict)]" />
+          </label>
+
+          <label className="block font-mono text-xs">
+            <div className="mb-1 flex justify-between text-[var(--text-secondary)]">
+              <span>{isRu ? 'Чтений на запись (R)' : 'Reads per write (R)'}</span>
               <strong className="text-[var(--text-primary)] tabular-nums">{readsPerWrite}×</strong>
             </div>
-            <input type="range" min={1} max={30} step={1} value={readsPerWrite} onChange={(e) => setReadsPerWrite(Number(e.target.value))} className="w-full accent-[var(--color-hit)]" />
+            <input type="range" min={0} max={30} step={1} value={readsPerWrite} onChange={(e) => setReadsPerWrite(Number(e.target.value))} className="w-full accent-[var(--color-hit)]" />
           </label>
         </div>
 
@@ -148,18 +156,19 @@ export default function HonestRoiCalculator({ locale }: Props) {
           <label className="block font-mono text-xs">
             <span className="mb-1 block text-[var(--text-muted)]">{isRu ? 'Множитель записи (α_w)' : 'Write multiplier (α_w)'}</span>
             <select value={writeMult} onChange={(e) => setWriteMult(Number(e.target.value))} className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs text-[var(--text-primary)]">
-              <option value={1.0}>1.0× ({isRu ? 'бесплатная запись' : 'free write'})</option>
-              <option value={1.25}>1.25× (OpenAI / Anthropic 5m)</option>
-              <option value={2.0}>2.0× (Anthropic 1h TTL)</option>
+              <option value={1.0}>{isRu ? '1,0× (без наценки за запись)' : '1.0× (no write surcharge)'}</option>
+              <option value={1.25}>{isRu ? '1,25× (OpenAI 30m / Anthropic 5m)' : '1.25× (OpenAI 30m / Anthropic 5m)'}</option>
+              <option value={2.0}>{isRu ? '2,0× (Anthropic 1h TTL)' : '2.0× (Anthropic 1h TTL)'}</option>
             </select>
           </label>
 
           <label className="block font-mono text-xs">
             <span className="mb-1 block text-[var(--text-muted)]">{isRu ? 'Множитель чтения (α_r)' : 'Read multiplier (α_r)'}</span>
             <select value={readMult} onChange={(e) => setReadMult(Number(e.target.value))} className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs text-[var(--text-primary)]">
-              <option value={0.1}>0.1× (90% {isRu ? 'скидка' : 'discount'})</option>
-              <option value={0.25}>0.25× (75% {isRu ? 'скидка' : 'discount'})</option>
-              <option value={0.5}>0.5× (50% {isRu ? 'скидка' : 'discount'})</option>
+              <option value={0.05}>{isRu ? '0,05× (скидка 95%, Opus/Sonnet 5.5)' : '0.05× (95% off, Opus/Sonnet 5.5)'}</option>
+              <option value={0.1}>{isRu ? '0,1× (скидка 90%)' : '0.1× (90% off)'}</option>
+              <option value={0.25}>{isRu ? '0,25× (скидка 75%)' : '0.25× (75% off)'}</option>
+              <option value={0.5}>{isRu ? '0,5× (скидка 50%)' : '0.5× (50% off)'}</option>
             </select>
           </label>
 
@@ -168,60 +177,100 @@ export default function HonestRoiCalculator({ locale }: Props) {
             <select value={monthlyReqsK} onChange={(e) => setMonthlyReqsK(Number(e.target.value))} className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs text-[var(--text-primary)]">
               <option value={100}>100K / {isRu ? 'мес' : 'mo'}</option>
               <option value={500}>500K / {isRu ? 'мес' : 'mo'}</option>
+              <option value={1000}>1M / {isRu ? 'мес' : 'mo'}</option>
               <option value={2000}>2M / {isRu ? 'мес' : 'mo'}</option>
             </select>
           </label>
         </div>
 
-        {/* Output Dominance Bar */}
-        <div className="mt-4">
-          <div className="mb-1.5 flex justify-between font-mono text-xs text-[var(--text-secondary)] tabular-nums">
-            <span>{isRu ? `Доля Input в чеке: ${inputSharePct.toFixed(0)}%` : `Input share of bill: ${inputSharePct.toFixed(0)}%`}</span>
-            <span>{isRu ? `Доля Output (не кэшируется): ${roi.outputSharePct.toFixed(0)}%` : `Uncacheable Output share: ${roi.outputSharePct.toFixed(0)}%`}</span>
+        {/* Results */}
+        <div className="mt-4 grid gap-3 border-t border-[var(--border-subtle)] pt-4 sm:grid-cols-3">
+          <div className="rounded-lg bg-[var(--bg-subtle)] p-3.5">
+            <div className="font-mono text-xs text-[var(--text-muted)]">{isRu ? 'Итоговая экономия счёта' : 'Net Total Bill Savings'}</div>
+            <div
+              className="mt-1 font-mono text-2xl font-bold tabular-nums"
+              style={{ color: roi.totalSavingsPct >= 0 ? 'var(--color-hit)' : 'var(--color-drift)' }}
+            >
+              {roi.totalSavingsPct >= 0 ? '+' : ''}
+              {roi.totalSavingsPct.toLocaleString(numLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%
+            </div>
+            <div className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
+              {isRu ? 'Потолок (если input = $0): ' : 'Ceiling (if input = $0): '}
+              <strong>{roi.maxPossibleSavingsPct.toLocaleString(numLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</strong>
+            </div>
           </div>
-          <div className="flex h-3 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
-            <div className="h-full bg-[var(--color-hit)]" style={{ width: `${inputSharePct}%` }} />
-            <div className="h-full bg-[var(--color-write)]" style={{ width: `${roi.outputSharePct}%` }} />
+
+          <div className="rounded-lg bg-[var(--bg-subtle)] p-3.5">
+            <div className="font-mono text-xs text-[var(--text-muted)]">{isRu ? 'Эффект в месяц' : 'Monthly Net Delta'}</div>
+            <div
+              className="mt-1 font-mono text-2xl font-bold tabular-nums"
+              style={{ color: roi.monthlyDeltaUsd >= 0 ? 'var(--color-hit)' : 'var(--color-drift)' }}
+            >
+              {roi.monthlyDeltaUsd >= 0 ? '−$' : '+$'}
+              {Math.abs(roi.monthlyDeltaUsd).toLocaleString(numLocale, { maximumFractionDigits: 0 })}
+            </div>
+            <div className="mt-1 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+              ${roi.uncachedReqCost.toLocaleString(numLocale, { minimumFractionDigits: 4, maximumFractionDigits: 4 })} → $
+              {roi.cachedReqCost.toLocaleString(numLocale, { minimumFractionDigits: 4, maximumFractionDigits: 4 })} / req
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-[var(--bg-subtle)] p-3.5">
+            <div className="font-mono text-xs text-[var(--text-muted)]">
+              {isRu ? 'Структура итогового счёта (после кэша)' : 'Post-Cache Bill Split'}
+            </div>
+            <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-[var(--bg-surface)] flex">
+              <div style={{ width: `${inputShareAfterCachePct}%`, backgroundColor: 'var(--color-evict)' }} />
+              <div style={{ width: `${roi.outputShareAfterCachePct}%`, backgroundColor: 'var(--color-write)' }} />
+            </div>
+            <div className="mt-1.5 flex justify-between font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+              <span>Input {Math.round(inputShareAfterCachePct)}%</span>
+              <span>Output {Math.round(roi.outputShareAfterCachePct)}%</span>
+            </div>
           </div>
         </div>
 
-        {/* Summary Strip */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3.5 font-mono text-xs tabular-nums">
-          <span>
-            <span className="text-[var(--text-muted)]">{isRu ? 'Итоговая экономия чека: ' : 'Total bill savings: '}</span>
-            <strong style={{ color: roi.totalSavingsPct > 0 ? 'var(--color-hit)' : 'var(--color-drift)' }}>
-              {roi.totalSavingsPct >= 0 ? '+' : ''}
-              {roi.totalSavingsPct.toLocaleString(numLocale, { maximumFractionDigits: 1 })}%
-            </strong>
-          </span>
-          <span>
-            <span className="text-[var(--text-muted)]">{isRu ? 'Без кэша / С кэшем (мес): ' : 'Monthly (no cache / cached): '}</span>
-            <strong className="text-[var(--text-primary)]">
-              ${Math.round(roi.monthlyUncachedUsd).toLocaleString(numLocale)} → ${Math.round(roi.monthlyCachedUsd).toLocaleString(numLocale)}
-            </strong>
-          </span>
-          <span
-            className="rounded px-2.5 py-1 font-bold"
-            style={{
-              backgroundColor: roi.writeChurnLoss ? 'var(--color-drift-soft)' : 'var(--color-hit-soft)',
-              color: roi.writeChurnLoss ? 'var(--color-drift)' : 'var(--color-hit)',
-            }}
-          >
-            {roi.writeChurnLoss
-              ? isRu
-                ? `Убыток: нужно ≥ ${roi.nMinReads} чтений`
-                : `Net loss: need ≥ ${roi.nMinReads} reads`
-              : isRu
-                ? `Экономия $${Math.round(roi.monthlyDeltaUsd).toLocaleString(numLocale)}/мес`
-                : `Saves $${Math.round(roi.monthlyDeltaUsd).toLocaleString(numLocale)}/mo`}
-          </span>
+        {/* Inspectable Per-Request Token & Price Ledger */}
+        <div className="mt-3 rounded-lg bg-[var(--bg-subtle)] p-3.5 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {isRu ? 'Тариф: ' : 'Prices: '}
+              <strong className="text-[var(--text-primary)]">
+                ${priceIn.toLocaleString(numLocale)} / ${priceOut.toLocaleString(numLocale)}
+              </strong>{' '}
+              {isRu ? 'за 1M (in/out)' : 'per 1M (in/out)'}
+            </span>
+            <span>
+              {isRu ? 'Наблюдаемая доля чтений: ' : 'Observed read rate: '}
+              <strong className="text-[var(--text-primary)]">
+                {roi.observedReadSharePct.toLocaleString(numLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%
+              </strong>
+            </span>
+          </div>
+          <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[var(--text-muted)]">
+            <span>
+              {isRu ? 'Обычный in: ' : 'Ordinary in: '}
+              {Math.round(roi.ordinaryInputTokens).toLocaleString(numLocale)} tok (${roi.ordinaryInputCost.toLocaleString(numLocale, { minimumFractionDigits: 5, maximumFractionDigits: 5 })})
+            </span>
+            <span>
+              {isRu ? 'Запись: ' : 'Write: '}
+              {Math.round(roi.writtenInputTokens).toLocaleString(numLocale)} tok (${roi.writtenInputCost.toLocaleString(numLocale, { minimumFractionDigits: 5, maximumFractionDigits: 5 })})
+            </span>
+            <span>
+              {isRu ? 'Чтение: ' : 'Read: '}
+              {Math.round(roi.readInputTokens).toLocaleString(numLocale)} tok (${roi.readInputCost.toLocaleString(numLocale, { minimumFractionDigits: 5, maximumFractionDigits: 5 })})
+            </span>
+            <span>
+              Output: {outputTokens.toLocaleString(numLocale)} tok (${roi.outputCost.toLocaleString(numLocale, { minimumFractionDigits: 5, maximumFractionDigits: 5 })})
+            </span>
+          </div>
         </div>
       </div>
 
       <figcaption className="mt-2.5 font-mono text-xs leading-relaxed text-[var(--text-muted)]">
         {isRu
-          ? 'Рисунок 7.1 — Калькулятор effective cost с учётом платной записи кэша, точки окупаемости N_min и некэшируемой доли output-токенов.'
-          : 'Figure 7.1 — Effective-cost calculator modeling paid cache writes, break-even read count N_min, and the uncacheable output-token ceiling.'}
+          ? 'Рисунок 7.1 — Калькулятор стоимости токенов managed API с учётом платной записи и некэшируемого output. Наблюдаемая доля чтений = доля_префикса × R / (1 + R); при платной записи 2,0× и R < 2 кэш увеличивает счёт.'
+          : 'Figure 7.1 — Managed API token cost ledger with paid-write amortization and uncacheable output tokens. Observed read rate = cacheable_prefix × R / (1 + R); with 2.0× writes and R < 2, caching increases spend.'}
       </figcaption>
     </figure>
   );

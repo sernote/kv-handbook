@@ -19,15 +19,15 @@ import AgentLoopSimulator from '@/components/simulators/AgentLoopSimulator';
 
 <DecisionSummary
   locale="en"
-  cost="In a 15–20 turn coding agent, 90%+ of tokens are repeated input; breaking the prefix mid-loop multiplies trajectory cost by 3×–10×."
-  latency="Stable prefixes keep each agent step responsive even as conversation history grows past 100K tokens."
-  risk="Naive rolling-window truncation, dynamic MCP tool injection, or top-level reasoning effort toggles silently reset cache reuse to 0%."
-  takeaway="Keep tools, schemas, and early anchors immutable; use allow-lists or deferred loading, native effort updates (AP-15), and checkpoint compaction."
+  cost="In a 15-turn coding agent, 90% of input tokens are repeated prefix; breaking that prefix mid-loop raises trajectory cost by 1.7×–2.3× in the model below, and even more on longer sessions."
+  latency="Preserving the shared prefix avoids repeating full prefill on every turn as conversation history grows."
+  risk="Naive rolling-window truncation, dynamic MCP tool injection, or top-level reasoning effort toggles silently invalidate cached prefixes."
+  takeaway="Keep tools, schemas, and early anchors immutable; use allow-lists or deferred loading, native effort updates (AP-15), and billed checkpoint compaction."
 />
 
 ## Prompt Anatomy & Segment Stability
 
-In multi-turn agents, **“shorter prompt ≠ cheaper prompt”**. Dropping 500 old tokens from the middle of a 20K prompt saves 500 input tokens while invalidating the next 10,000 cached tokens — turning cheap `0.1×` reads into expensive `1.0×`–`1.25×` writes.
+In multi-turn agents, **“shorter prompt ≠ cheaper prompt”**. Dropping 500 old tokens from the middle of a 20K prompt saves 500 input tokens while invalidating the next 10,000 previously reusable tokens — turning cheap `0.1×` reads into expensive `1.0×`–`1.25×` writes.
 
 Order every request strictly from **most static** to **most dynamic**:
 1. **Tool catalog & JSON schemas** (sorted canonically, `sort_keys=True`, no dynamic defaults).
@@ -48,34 +48,34 @@ Three production patterns avoid `AP-4` without bloating tool selection:
 
 ## Mid-Conversation Reasoning & Effort Changes (AP-15)
 
-Teams often try to save cost by routing simple agent steps to `low` effort and hard steps to `high` effort. Toggling top-level `reasoning.effort` or `thinking.budget_tokens` mid-conversation rewrites the request configuration prefix and breaks the cache (`AP-15`).
+Teams often try to save cost by routing simple agent steps to `low` effort and hard steps to `high` effort. Toggling top-level `reasoning.effort` or `thinking.budget_tokens` mid-conversation rewrites the request configuration prefix and breaks the cache (`AP-15`). On Anthropic, also watch the **20-content-block lookback limit** in long tool loops: once a moving breakpoint sits 20+ blocks past the last write, it can miss an otherwise unchanged prefix.
 
 <Callout locale="en" type="warning" title="AP-15: Use native mid-conversation effort updates where supported">
-Hold top-level effort constant inside a cached conversation. On standard single-agent <code>gpt-6</code> / <code>gpt-6-astra</code> / <code>gpt-6-sol</code> / <code>gpt-6-luna</code> / <code>gpt-6.1-sol</code> routes, append a <code>configuration_update</code> input item (never in <code>pro mode</code>). On supported Claude 5 / 5.1 / 5.2 / 5.5 models, append an effort-only <code>role: system</code> message with the <code>mid-conversation-output-config</code> beta header (on <code>claude-sonnet-5-5</code> and <code>claude-haiku-5-5</code>, vary effort only under <code>adaptive thinking</code> — never under <code>between_tools</code> or <code>disabled</code> thinking).
+Hold top-level effort constant inside a cached conversation. On standard single-agent <code>gpt-6</code> / <code>gpt-6-astra</code> / <code>gpt-6-sol</code> / <code>gpt-6-luna</code> / <code>gpt-6.1-sol</code> routes, append a <code>configuration_update</code> input item (never in <code>pro mode</code>; during stateless compaction, preserve the returned compaction item and any following <code>configuration_update</code> in order). On supported Claude 5 / 5.1 / 5.2 / 5.5 models, append a <code>role: system</code> message with empty <code>content</code> and <code>output_config.effort</code> using the <code>mid-conversation-output-config-2026-07-01</code> beta header (on <code>claude-sonnet-5-5</code> and <code>claude-haiku-5-5</code>, vary effort only under <code>adaptive thinking</code> — never under <code>between_tools</code> or <code>disabled</code> thinking; note that compacting away that system message reverts later turns to the top-level or model default effort).
 </Callout>
 
 <AgentLoopSimulator client:visible locale="en" />
 
 Try three concrete checks in Simulator #5 above:
-1. Start on **Append-Only** (`$0.306`, `87%` effective hit) and switch to **Rolling Window**: even though prompts are shorter, breaking the prefix on every turn `7..15` triples trajectory cost to **`$0.891`** (**`2.91×`**!).
-2. Switch to **Checkpoint /compact**: compacting once at turn 9 while keeping the `12K` static prefix intact brings cost down to **`$0.292`** — cheaper than both rolling-window and raw append-only.
-3. On **Append-Only**, toggle **MCP Tool Drift (AP-4)** and **Effort Toggle (AP-15)**: watch just 5 mid-loop resets push cost up sharply despite identical task output.
+1. Start on **Append-Only** (**`$0.306`**, **`90%`** cached read share) and switch to **Rolling Window**: even when the `12K` static prefix stays warm, rewriting `9K` of history on turns `7–15` lifts trajectory cost to **`$0.518`** (**`1.70×`**) despite 19% fewer total input tokens.
+2. Switch to **Checkpoint `/compact`**: compacting once at turn 9 preserves the `12K` static prefix (`87%` read share) and cuts cost sharply versus rolling-window (**`$0.331`** vs `$0.518`). Because the simulator bills the `$0.039` summary generation call upfront, checkpoint compaction beats raw append-only (`$0.306`) only on longer sessions or near the context ceiling.
+3. On **Append-Only**, toggle **MCP Tool Drift (AP-4)** and **Effort Toggle (AP-15)**: just 5 mid-loop resets push cost to **`$0.689`** (**`2.25×`**, `60%` read share) at the exact same output token count.
 
 ## Cache-Preserving Compaction & Real AI Harness Architectures
 
 When a coding agent approaches the context limit, **how** you compact determines whether you keep or destroy prefix caching:
-- **Rolling-window truncation (worst):** drops the oldest turns on every step, causing 100% prefix misses from that turn onward.
+- **Rolling-window truncation (worst):** drops the oldest turns on every step, rewriting the entire history suffix from that turn onward.
 - **Micro-compaction / tool-result clearing:** clears bulky old tool outputs only at explicit checkpoints, never continuously on every turn.
-- **Warm-cache checkpoint `/compact` (Claude Code):** summarizes history once into an append-only checkpoint while keeping the static system prompt, tool catalog, and early anchors intact so turns `t+1..N` immediately resume warm cache hits.
+- **Warm-cache checkpoint `/compact` (Claude Code):** summarizes history once into an append-only checkpoint while keeping the static system prompt, tool catalog, and early anchors intact so subsequent turns can resume warm cache reads.
 
-| Harness | Primary cache-preserving architecture | Key operational lesson |
+| Harness | Documented cache-preserving pattern | Key operational lesson |
 |---|---|---|
-| **Claude Code** | Static/dynamic system boundary + warm-cache `/compact` + micro-compaction | Never edit static system header mid-session; compact at discrete checkpoints |
-| **OpenAI Codex CLI** | Canonical prefix layout + native `configuration_update` + checkpoint compaction | Verify wire payload stability across forks and reasoning effort changes |
-| **Manus** | Append-only context + logit/state-machine tool masking + filesystem pointers + tail recitation | Treat KV-cache hit rate as the #1 production agent metric |
+| **Claude Code** | Static/dynamic system boundary + `/compact` summarization + deferred tools | Keep static system header immutable mid-session; compact at discrete checkpoints |
+| **OpenAI Codex CLI** | Cache-sensitive prefix layout + native `configuration_update` + compaction | Verify wire payload stability across forks, compaction items, and effort updates |
+| **Manus** | Append-only context + logit/state-machine tool masking + filesystem pointers + tail recitation | Treat KV-cache hit rate as a primary production agent metric |
 | **Aider** | `--cache-prompts` + stable repository map placement | Keep repo map stable at the top; append file diffs at the tail |
-| **Cline / OpenCode / Warp** | Tool-list canonicalization + explicit cache breakpoints | Audit dynamic environment metadata (`cwd`, git branch, timestamps) for `AP-1`/`AP-6` |
+| **Other IDE/CLI agents** | Tool-list canonicalization + explicit cache breakpoints | Audit dynamic environment metadata (`cwd`, git branch, timestamps) for `AP-1`/`AP-6` |
 
 <MarginNote locale="en" label="Tail recitation trick (Manus)">
-Instead of updating a plan or checklist inside the system prompt (which breaks the prefix on every turn), append a short updated TODO summary at the <strong>very end</strong> of the conversation. The model still attends strongly to the tail while the entire prefix stays 100% cached.
+Instead of updating a plan or checklist inside the system prompt (which breaks the prefix on every turn), append a short updated TODO summary at the <strong>very end</strong> of the conversation. The model still attends strongly to the tail while the static prefix stays cached across turns.
 </MarginNote>

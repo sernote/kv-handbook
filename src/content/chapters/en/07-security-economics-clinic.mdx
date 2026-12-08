@@ -3,11 +3,11 @@ partNumber: 7
 chapterSlug: "07-security-economics-clinic"
 locale: "en"
 title: "Security, CTO/CAIO Economics & The Cache Clinic"
-subtitle: "PROMPTPEEK timing side-channels, KVGov & ZDR isolation, honest ROI/TCO math, AP-1–AP-15 catalog, and live prefix repair."
-summary: "Brings together multi-tenant security, executive unit-economics modeling, the full AP-1–AP-15 catalog, and CI/audit workflows."
+subtitle: "PROMPTPEEK timing side-channels, KVGov & ZDR isolation, managed API token ROI math, AP-1–AP-15 catalog, and wire-payload clinic."
+summary: "Brings together multi-tenant security, managed API token economics, the full AP-1–AP-15 catalog, and CI prefix-stability checks."
 status: "complete"
 readingPaths: ["cto", "product", "infra"]
-simulators: ["Honest Cache ROI & Build-vs-Buy Calculator", "Fix the Broken Prefix Clinic"]
+simulators: ["Managed API Token ROI Calculator", "Wire-Payload Serialization Clinic"]
 experiments: []
 sectionIds: ["security-side-channels", "honest-economics-tco", "anti-pattern-catalog", "cache-clinic-ci"]
 ---
@@ -21,22 +21,22 @@ import PrefixClinicWidget from '@/components/simulators/PrefixClinicWidget';
 
 <DecisionSummary
   locale="en"
-  cost="Calculate paid-write break-even reads and total output-adjusted effective cost before celebrating a high input hit rate."
-  latency="TTFT differences between warm hits and cold prefills are large enough to create cross-tenant timing side-channels (PROMPTPEEK)."
-  risk="Enforce cryptographic per-principal salts (KVGov / cache_salt), ZDR compliance, and regional residency without conflating them."
-  takeaway="Adopt the 7-dimension Cache Clinic scorecard and a CI prefix-stability gate powered by audit-prompt-caching."
+  cost="Calculate paid-write break-even reads, observed read share, and output-adjusted total bill savings before celebrating a high cacheable-prefix ratio."
+  latency="Observable TTFT differences between warm cache hits and cold prefills create cross-tenant timing side-channels (PROMPTPEEK) whenever KV blocks are shared."
+  risk="Verify three separate assurances — who can reuse an entry, what persists and for how long (ZDR), and where it resides (regional boundary) — without conflating them."
+  takeaway="Audit every hot route across seven independent criteria and enforce a CI prefix-stability check on rendered payloads."
 />
 
 ## Timing Side-Channels & Multi-Tenant Isolation
 
-Sharing physical KV blocks across tenants turns a 50× prefill speedup into a **timing side-channel**. Research such as **PROMPTPEEK** (NDSS 2025), **EarlyBird**, **InputSnatch**, and **PrefixWall** demonstrates that an attacker sharing a cache pool can probe candidate prompt prefixes and detect whether another tenant recently sent that text simply by measuring TTFT.
+Sharing physical KV blocks across tenants turns an observable prefill speedup into a **timing side-channel**. Research such as **PROMPTPEEK** (NDSS 2025), **EarlyBird**, **InputSnatch**, and **CacheSolidarity** (`arXiv:2603.10726`, formerly PrefixWall) demonstrates that an attacker sharing a cache pool can probe candidate prompt prefixes and detect whether another tenant recently sent that text simply by measuring TTFT.
 
-Production defenses operate at three clear boundaries:
-- **Cryptographic per-principal salts (`KVGov`, vLLM `cache_salt`):** mix a secret tenant/principal salt into the root block hash `H_0` so identical tokens from Tenant A and Tenant B never collide in HBM or external KV stores.
-- **Trust-boundary sizing (`AP-9b`):** choose the largest *safe* trust boundary (e.g., organization/workspace rather than per-request UUID) without relaxing privacy, tenant isolation, or Zero Data Retention (ZDR) commitments.
-- **ZDR & regional data residency:** verify whether a managed provider disables or scopes prefix caching under ZDR contracts, and keep cross-region inference profiles strictly within your compliance boundary.
+Keep three separately verifiable security assurances distinct:
+- **Who can reuse an entry (`cache_salt`, `KVGov`, `AP-9b`):** vLLM mixes a per-principal `cache_salt` into the root block hash `H_0`, while **KVGov** (`arXiv:2608.09225`) also evaluates placing the separation boundary where principal-specific content begins. Choose the largest *safe* trust boundary (e.g., organization/workspace rather than a per-request UUID) and verify that every external KV store or connector enforces the same boundary.
+- **What state may persist and for how long (ZDR):** verify whether a managed provider supports ZDR-eligible caching, what retention defaults apply per model, and whether cache writes/entries expire strictly within your compliance window.
+- **Where cached state may reside (regional residency):** confirm that deployment geography (e.g., Azure deployment region, Bedrock cross-region inference profiles, OpenAI regional processing) keeps cached prefixes inside your allowed jurisdiction.
 
-## Honest Economics & Build-vs-Buy (CTO / CAIO)
+## Managed API Token ROI & Paid-Write Economics (CTO / CAIO)
 
 With ordinary input price $p_{\text{in}}$, cache write multiplier $\alpha_w \ge 1$, and cache read multiplier $\alpha_r < 1$, a paid cache write breaks even only after at least $N_{\min}$ cache reads before expiry:
 
@@ -45,12 +45,14 @@ $$N_{\min} = \left\lceil \frac{\alpha_w - 1}{1 - \alpha_r} \right\rceil$$
 - At `1.25×` write and `0.1×` read (`90%` discount): $N_{\min} = \lceil 0.25 / 0.9 \rceil = 1$ read.
 - At `2.0×` (1-hour TTL) write and `0.1×` read: $N_{\min} = \lceil 1.0 / 0.9 \rceil = 2$ reads — if a prefix is read only once before expiring, caching **increases** your bill.
 
+*(Calculator #6 below models **managed API token cost**; for self-hosted GPU vs DRAM/NVMe/object-store hardware tradeoffs, see Simulator #2 in Part 3.)*
+
 <HonestRoiCalculator client:visible locale="en" />
 
 Test three scenarios in Calculator #6 above:
-1. Click **Short-Churn Trap (2.0×, R=1)**: with 1h TTL writes read only once, total bill savings turn **negative (`−2.8%`)** — caching loses money.
-2. Click **Reasoning Agent (1.25× write)** and drag **Output tokens** from `500` to `3,500`: watch the uncacheable output share dominate the bill and cap total savings even at `90%` input hit rate.
-3. Click **Support Bot (Free write 1.0×)** with short outputs (`300` tokens): input dominates spend, so prefix caching delivers deep real-world bill reduction.
+1. Click **Short-Churn Trap (2.0×, R=1)**: with a `90%` cacheable prefix read once before expiry, the observed read rate is **`45.0%`** and total bill savings turn **negative (`−2.8%`, `$0.0390 → $0.0401`)** — caching loses money.
+2. Click **Reasoning Agent (1.25× write)**: starts at `1,500` output tokens (**`37.0%`** savings, `81.8%` observed read rate). Drag **Output tokens** to `3,500`: total savings drop to **`22.5%`** (original-bill ceiling **`31.4%`**, post-cache output share **`88.5%`**).
+3. Click **Support Bot (1.0× standard write)** with short outputs (`300` tokens, `1M` reqs/mo): observed read rate is **`81.7%`** and input dominates spend, cutting the total bill by **`61.3%`** (`$0.0144 → $0.0056`, saving **`$8,827/mo`**).
 
 ## The Complete AP-1–AP-15 Anti-Pattern Catalog
 
@@ -60,19 +62,19 @@ Every anti-pattern below is synced directly from [`sernote/audit-prompt-caching`
 
 ## The Cache Clinic & CI Prefix-Stability Gate
 
-Never collapse a caching audit into a bogus single letter grade (“B+”). Score every production route across **seven independent dimensions**:
+Never collapse a caching audit into an arbitrary single letter grade (“B+”). Score every production route across **seven independent dimensions**:
 1. **Applicability & Economics:** does repeated input dominate spend and beat paid-write break-even?
 2. **Prefix Stability:** are tools, schemas, system headers, and early anchors byte-stable?
 3. **Provider / Engine Semantics:** are thresholds, TTLs, and hybrid block sizes verified for the exact model?
-4. **Routing & Locality:** does multi-replica routing pass the Routing Outcome Gate (`p99`, queue skew, retries)?
+4. **Routing & Locality:** does multi-replica routing hold `p99` TTFT, queue skew, and retry overhead within SLO?
 5. **Memory & Offload Hierarchy:** does external KV restore beat recompute on the critical path?
 6. **Security & Isolation:** are `cache_salt`, ZDR, and data residency enforced without leaking seeds?
 7. **Usage Evidence & CI Gate:** are provider counters normalized (inclusive vs additive) and guarded in CI?
 
-Walk through all 6 real wire-payload repair steps (`00-bad` → `05-final`) in Clinic #7 below — watching the byte-level common prefix climb from **`4%`** (broken by a timestamp in `instructions`) to **`87%`** (diverging only in `input`):
+Walk through all 6 **OpenAI Responses API** wire-payload serialization steps (`00-broken` → `05-stable-prefix`, scoped to one shared tenant `org_acme_code_audit_v1`) in Clinic #7 below — watching the common UTF-8 prefix grow monotonically from **`74 B (2%)`** to **`2,922 B (98%)`** until only `input` differs:
 
 <PrefixClinicWidget client:visible locale="en" />
 
 <MarginNote locale="en" label="CI Prefix-Stability Gate">
-Add <code>scripts/prefix_stability_check.py --prefix-bytes N</code> from <code>sernote/audit-prompt-caching</code> to your CI pipeline on two rendered turn payloads. Any accidental timestamp, unsorted tool schema, or template whitespace drift fails the PR before it ever reaches production.
+Add <code>scripts/prefix_stability_check.py --prefix-bytes N</code> from <code>sernote/audit-prompt-caching</code> to your CI pipeline on two rendered turn payloads. Any accidental timestamp, unsorted tool schema, or template whitespace drift inside the first <code>N</code> bytes fails the PR before it reaches production.
 </MarginNote>

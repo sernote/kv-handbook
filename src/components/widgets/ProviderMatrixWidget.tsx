@@ -16,22 +16,8 @@ export default function ProviderMatrixWidget({ locale }: Props) {
   const [plane, setPlane] = useState<PlaneFilter>('all');
   const [mode, setMode] = useState<ModeFilter>('all');
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return providersData.providers.filter((p) => {
-      if (plane !== 'all' && p.plane !== plane) return false;
-      if (mode !== 'all' && p.mode !== mode) return false;
-      if (!q) return true;
-      const notes = isRu ? p.notes_ru : p.notes_en;
-      return (
-        p.name.toLowerCase().includes(q) ||
-        p.id.toLowerCase().includes(q) ||
-        notes.toLowerCase().includes(q)
-      );
-    });
-  }, [query, plane, mode, isRu]);
-
   const modeLabel = (m: string) => {
+    if (m === 'engine') return isRu ? 'движок' : 'engine';
     if (!isRu) return m;
     if (m === 'implicit') return 'авто';
     if (m === 'explicit') return 'явный';
@@ -44,6 +30,27 @@ export default function ProviderMatrixWidget({ locale }: Props) {
     return isRu ? 'движок KV' : 'engine KV';
   };
 
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return providersData.providers.filter((p) => {
+      if (plane !== 'all' && p.plane !== plane) return false;
+      if (mode === 'implicit' && p.mode !== 'implicit' && p.mode !== 'both') return false;
+      if (mode === 'explicit' && p.mode !== 'explicit' && p.mode !== 'both') return false;
+      if (mode === 'both' && p.mode !== 'both') return false;
+      if (!q) return true;
+      const notes = isRu ? p.notes_ru : p.notes_en;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.id.toLowerCase().includes(q) ||
+        p.mode.toLowerCase().includes(q) ||
+        p.plane.toLowerCase().includes(q) ||
+        modeLabel(p.mode).toLowerCase().includes(q) ||
+        planeLabel(p.plane).toLowerCase().includes(q) ||
+        notes.toLowerCase().includes(q)
+      );
+    });
+  }, [query, plane, mode, isRu]);
+
   return (
     <figure className="wide-breakout my-10">
       <div className="figure-canvas overflow-hidden rounded-xl border border-[var(--border-subtle)] p-5">
@@ -54,12 +61,12 @@ export default function ProviderMatrixWidget({ locale }: Props) {
             </div>
             <div className="mt-0.5 font-editorial text-lg font-bold text-[var(--text-primary)]">
               {isRu
-                ? `Живая матрица провайдеров, шлюзов и движков (${providersData.providers.length})`
-                : `Live Provider, Wrapper & Engine Matrix (${providersData.providers.length})`}
+                ? `Версионированная матрица провайдеров, шлюзов и движков (${providersData.providers.length})`
+                : `Versioned Provider, Wrapper & Engine Matrix (${providersData.providers.length})`}
             </div>
           </div>
           <span className="font-mono text-xs text-[var(--text-muted)]">
-            {isRu ? `Синхронизировано: ${manifest.synced_at.slice(0, 10)}` : `Synced: ${manifest.synced_at.slice(0, 10)}`}
+            {isRu ? `Снимок от: ${manifest.synced_at.slice(0, 10)}` : `Snapshot: ${manifest.synced_at.slice(0, 10)}`}
           </span>
         </div>
 
@@ -99,76 +106,123 @@ export default function ProviderMatrixWidget({ locale }: Props) {
                 type="button"
                 aria-pressed={mode === m}
                 onClick={() => setMode(m)}
-                className={`cursor-pointer rounded border px-2.5 py-1 font-mono text-xs font-medium transition ${
+                className={`cursor-pointer rounded-full border px-3 py-1.5 font-mono text-xs font-medium transition ${
                   mode === m
-                    ? 'border-[var(--color-hit)] bg-[var(--color-hit-soft)] text-[var(--color-hit)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                    ? 'border-[var(--color-evict)] bg-[var(--color-evict-soft)] text-[var(--color-evict)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {m === 'all' ? (isRu ? 'Любой режим' : 'Any mode') : modeLabel(m)}
+                {m === 'all' ? (isRu ? 'Все режимы' : 'All modes') : modeLabel(m)}
               </button>
             ))}
           </div>
         </div>
 
-        {/* Scrollable Matrix Table */}
+        {/* Table */}
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full border-collapse text-xs">
+          <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="border-y border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-left font-mono">
-                <th className="px-3 py-2.5">{isRu ? 'Провайдер / движок' : 'Provider / Engine'}</th>
-                <th className="px-3 py-2.5">{isRu ? 'Слой' : 'Plane'}</th>
-                <th className="px-3 py-2.5">{isRu ? 'Режим' : 'Mode'}</th>
-                <th className="px-3 py-2.5">{isRu ? 'Проверено' : 'Reviewed'}</th>
-                <th className="px-3 py-2.5">{isRu ? 'Ключевые особенности' : 'Key Semantics'}</th>
+              <tr className="border-b border-[var(--border-strong)] font-mono text-[var(--text-muted)]">
+                <th className="py-2 pr-3 font-semibold">{isRu ? 'Провайдер / инструмент' : 'Provider / Surface'}</th>
+                <th className="hidden py-2 px-2 font-semibold md:table-cell">{isRu ? 'Слой' : 'Plane'}</th>
+                <th className="hidden py-2 px-2 font-semibold md:table-cell">{isRu ? 'Режим' : 'Mode'}</th>
+                <th className="py-2 px-2 font-semibold">{isRu ? 'Ключевые контракты и ограничения' : 'Key Contracts & Caveats'}</th>
+                <th className="py-2 pl-2 font-semibold whitespace-nowrap">{isRu ? 'Проверено' : 'Reviewed'}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-[var(--border-subtle)]">
               {filtered.map((p) => (
-                <tr key={p.id} className="border-b border-[var(--border-subtle)] align-top">
-                  <td className="px-3 py-2.5 font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                <tr key={p.id} className="align-top hover:bg-[var(--bg-subtle)]/50">
+                  <td className="py-2.5 pr-3">
                     <a
                       href={p.official_doc_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="underline decoration-[var(--border-subtle)] underline-offset-2 hover:text-[var(--color-hit)]"
+                      className="font-semibold text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-2 hover:text-[var(--color-evict)]"
                     >
-                      {p.name} ↗
+                      {p.name}
                     </a>
+                    <div className="mt-1 flex flex-wrap gap-1 md:hidden">
+                      <span className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-secondary)]">
+                        {planeLabel(p.plane)}
+                      </span>
+                      <span
+                        className="rounded px-1.5 py-0.5 font-mono text-xs font-medium"
+                        style={{
+                          backgroundColor:
+                            p.mode === 'explicit'
+                              ? 'var(--color-write-soft)'
+                              : p.mode === 'implicit'
+                                ? 'var(--color-hit-soft)'
+                                : 'var(--color-evict-soft)',
+                          color:
+                            p.mode === 'explicit'
+                              ? 'var(--color-write)'
+                              : p.mode === 'implicit'
+                                ? 'var(--color-hit)'
+                                : 'var(--color-evict)',
+                        }}
+                      >
+                        {modeLabel(p.mode)}
+                      </span>
+                    </div>
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-[var(--text-secondary)] whitespace-nowrap">
+                  <td className="hidden py-2.5 px-2 font-mono text-[var(--text-secondary)] whitespace-nowrap md:table-cell">
                     {planeLabel(p.plane)}
                   </td>
-                  <td className="px-3 py-2.5 font-mono whitespace-nowrap">
-                    <span className="rounded bg-[var(--bg-subtle)] px-2 py-0.5 text-[var(--text-primary)]">
+                  <td className="hidden py-2.5 px-2 font-mono whitespace-nowrap md:table-cell">
+                    <span
+                      className="rounded px-2 py-0.5 font-medium"
+                      style={{
+                        backgroundColor:
+                          p.mode === 'explicit'
+                            ? 'var(--color-write-soft)'
+                            : p.mode === 'implicit'
+                              ? 'var(--color-hit-soft)'
+                              : 'var(--color-evict-soft)',
+                        color:
+                          p.mode === 'explicit'
+                            ? 'var(--color-write)'
+                            : p.mode === 'implicit'
+                              ? 'var(--color-hit)'
+                              : 'var(--color-evict)',
+                      }}
+                    >
                       {modeLabel(p.mode)}
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 font-mono text-[var(--text-muted)] whitespace-nowrap tabular-nums">
-                    {p.last_reviewed}
-                  </td>
-                  <td className="px-3 py-2.5 leading-relaxed text-[var(--text-secondary)] min-w-[260px]">
+                  <td className="py-2.5 px-2 text-[var(--text-secondary)] leading-relaxed min-w-[220px]">
                     {isRu ? p.notes_ru : p.notes_en}
+                  </td>
+                  <td className="py-2.5 pl-2 font-mono text-[var(--text-muted)] whitespace-nowrap tabular-nums">
+                    {p.last_reviewed}
                   </td>
                 </tr>
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-3 py-6 text-center font-mono text-[var(--text-muted)]">
-                    {isRu ? 'Ничего не найдено по текущему фильтру.' : 'No providers match the current filter.'}
+                  <td colSpan={5} className="py-6 text-center font-mono text-[var(--text-muted)]">
+                    {isRu ? 'Нет совпадений по текущему фильтру.' : 'No providers match the current filter.'}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
-      </div>
 
-      <figcaption className="mt-2.5 font-mono text-xs leading-relaxed text-[var(--text-muted)]">
-        {isRu
-          ? `Рисунок 5.1 — Матрица из ${providersData.providers.length} провайдеров, обёрток и движков с проверкой SHA-256 по справочникам sernote/audit-prompt-caching.`
-          : `Figure 5.1 — Live matrix of ${providersData.providers.length} providers, wrappers, and engines with SHA-256 provenance verified against sernote/audit-prompt-caching.`}
-      </figcaption>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3 font-mono text-xs text-[var(--text-muted)]">
+          <span>
+            {isRu
+              ? `Показано ${filtered.length} из ${providersData.providers.length}`
+              : `Showing ${filtered.length} of ${providersData.providers.length}`}
+          </span>
+          <span>
+            {isRu
+              ? 'Сверяйте дату проверки в каждой строке с актуальными доками вендора'
+              : 'Verify each row’s last_reviewed date against official vendor docs'}
+          </span>
+        </div>
+      </div>
     </figure>
   );
 }

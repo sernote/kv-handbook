@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Locale } from '@/i18n';
-import clinicData from '@/data/clinic-demo.json';
+import clinicData from '@/data/clinic-responses-demo.json';
 import { analyzeClinicStep, type ClinicStepInput } from '@/lib/phase3-simulators-math';
 
 interface Props {
@@ -9,13 +9,14 @@ interface Props {
 
 export default function PrefixClinicWidget({ locale }: Props) {
   const isRu = locale === 'ru';
+  const numLocale = isRu ? 'ru-RU' : 'en-US';
   const [stepIdx, setStepIdx] = useState(0);
 
   const steps = clinicData.steps as ClinicStepInput[];
   const activeStep = steps[stepIdx] ?? steps[0];
   const analysis = useMemo(() => analyzeClinicStep(activeStep), [activeStep]);
 
-  const isHealthy = analysis.firstDiffKey === 'input' && analysis.matchPct >= 75;
+  const isHealthy = analysis.differsOnlyInInput;
 
   return (
     <figure className="wide-breakout my-10">
@@ -26,10 +27,14 @@ export default function PrefixClinicWidget({ locale }: Props) {
               {isRu ? 'Клиника № 7 · Рисунок 7.2' : 'Clinic #7 · Figure 7.2'}
             </div>
             <div className="mt-0.5 font-editorial text-lg font-bold text-[var(--text-primary)]">
-              {isRu ? 'Почините сломанный префикс: 6 реальных шагов' : 'Fix the Broken Prefix: 6 Real Wire-Payload Steps'}
+              {isRu
+                ? 'Стабилизация wire-payload: 6 шагов (OpenAI Responses API)'
+                : 'Wire-Payload Serialization Clinic: 6 Steps (OpenAI Responses API)'}
             </div>
           </div>
-          <span className="font-mono text-xs text-[var(--text-muted)]">{activeStep.file}.json</span>
+          <span className="font-mono text-xs text-[var(--text-muted)]">
+            {clinicData.endpoint} · {clinicData.model}
+          </span>
         </div>
 
         {/* Step Pills */}
@@ -54,20 +59,29 @@ export default function PrefixClinicWidget({ locale }: Props) {
         <div className="mt-3 font-editorial text-base font-semibold text-[var(--text-primary)]">
           {isRu ? activeStep.title_ru : activeStep.title_en}
         </div>
+        {(activeStep.note_en || activeStep.note_ru) && (
+          <p className="mt-1 mb-0 text-xs leading-relaxed text-[var(--text-secondary)]">
+            {isRu ? activeStep.note_ru : activeStep.note_en}
+          </p>
+        )}
 
-        {/* Byte-level Common Prefix Bar */}
-        <div className="mt-3">
+        {/* UTF-8 Byte-level Common Prefix Bar */}
+        <div className="mt-3.5">
           <div className="mb-1.5 flex flex-wrap justify-between gap-2 font-mono text-xs tabular-nums">
             <span className="text-[var(--text-secondary)]">
-              {isRu ? 'Общий байтовый префикс: ' : 'Byte-level common prefix: '}
+              {isRu ? 'Общий UTF-8 префикс: ' : 'Common UTF-8 prefix: '}
               <strong style={{ color: isHealthy ? 'var(--color-hit)' : 'var(--color-drift)' }}>
-                {analysis.matchPct}% ({analysis.commonPrefixBytes} / {analysis.totalBytesA} B)
+                {analysis.commonPrefixBytes.toLocaleString(numLocale)} / {analysis.totalBytesA.toLocaleString(numLocale)} B ({analysis.matchPct}%)
               </strong>
             </span>
             <span className="text-[var(--text-muted)]">
               {isRu ? 'Первое расхождение: ' : 'First divergence: '}
               <strong className="text-[var(--text-primary)]">
-                {analysis.firstDiffKey} (line {analysis.firstDiffLine})
+                {analysis.identical
+                  ? isRu
+                    ? 'нет (идентичны)'
+                    : 'none (identical)'
+                  : `${analysis.firstDiffKey} (${isRu ? 'строка' : 'line'} ${analysis.firstDiffLine})`}
               </strong>
             </span>
           </div>
@@ -82,20 +96,66 @@ export default function PrefixClinicWidget({ locale }: Props) {
           </div>
         </div>
 
-        {/* Side-by-side Wire Diff */}
+        {/* Side-by-side Wire Diff with Highlighted Diverging Line */}
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-lg bg-[var(--bg-subtle)] p-3.5">
-            <div className="mb-1.5 font-mono text-xs font-bold text-[var(--text-primary)]">Request A</div>
-            <pre className="m-0 overflow-x-auto bg-transparent p-0 font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
-              <code>{analysis.snippetA}</code>
+            <div className="mb-1.5 font-mono text-xs font-bold text-[var(--text-primary)]">
+              {isRu ? 'Запрос A (org_acme)' : 'Request A (org_acme)'}
+            </div>
+            <pre className="!m-0 !border-0 !bg-transparent !p-0 overflow-x-auto font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
+              <code>
+                {analysis.snippetLinesA.map((line, idx) => (
+                  <div
+                    key={idx}
+                    className={idx === analysis.diffLineIdxInSnippet ? 'rounded bg-[var(--color-write-soft)] px-1 text-[var(--text-primary)]' : 'px-1'}
+                  >
+                    <span className="mr-2 select-none text-[var(--text-muted)]">{analysis.startLine + idx}</span>
+                    {line}
+                  </div>
+                ))}
+              </code>
             </pre>
           </div>
           <div className="rounded-lg bg-[var(--bg-subtle)] p-3.5">
             <div className="mb-1.5 font-mono text-xs font-bold" style={{ color: isHealthy ? 'var(--color-hit)' : 'var(--color-drift)' }}>
-              Request B ({isHealthy ? (isRu ? 'отличие только в input' : 'differs only in input') : (isRu ? 'дрейф префикса' : 'prefix drift')})
+              {isRu ? 'Запрос B' : 'Request B'} (
+              {isHealthy
+                ? isRu
+                  ? 'отличие только в input'
+                  : 'differs only in input'
+                : isRu
+                  ? 'дрейф префикса'
+                  : 'prefix drift'}
+              )
             </div>
-            <pre className="m-0 overflow-x-auto bg-transparent p-0 font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
-              <code>{analysis.snippetB}</code>
+            <pre className="!m-0 !border-0 !bg-transparent !p-0 overflow-x-auto font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
+              <code>
+                {analysis.snippetLinesB.map((line, idx) => {
+                  const isDiff = idx === analysis.diffLineIdxInSnippet;
+                  return (
+                    <div
+                      key={idx}
+                      className={
+                        isDiff
+                          ? isHealthy
+                            ? 'rounded bg-[var(--color-hit-soft)] px-1 text-[var(--text-primary)]'
+                            : 'rounded bg-[var(--color-drift-soft)] px-1 text-[var(--text-primary)]'
+                          : 'px-1'
+                      }
+                    >
+                      <span className="mr-2 select-none text-[var(--text-muted)]">{analysis.startLine + idx}</span>
+                      {isDiff && analysis.diffCharCol < line.length ? (
+                        <>
+                          {line.slice(0, analysis.diffCharCol)}
+                          <strong className="underline">{line.slice(analysis.diffCharCol)}</strong>
+                        </>
+                      ) : (
+                        line
+                      )}
+                    </div>
+                  );
+                })}
+              </code>
             </pre>
           </div>
         </div>
@@ -103,8 +163,8 @@ export default function PrefixClinicWidget({ locale }: Props) {
 
       <figcaption className="mt-2.5 font-mono text-xs leading-relaxed text-[var(--text-muted)]">
         {isRu
-          ? 'Рисунок 7.2 — Реальные пары wire-payload из stream-demo (00-bad → 05-final): пошаговое устранение AP-1, AP-2 и AP-4 до стабильного префикса.'
-          : 'Figure 7.2 — Real wire-payload pairs from stream-demo (00-bad → 05-final): step-by-step elimination of AP-1, AP-2, and AP-4 until only the final user input differs.'}
+          ? 'Рисунок 7.2 — Упражнение по сериализации wire-payload для OpenAI Responses API в границах одного тенанта (org_acme_code_audit_v1). Показывает рост общего UTF-8 префикса по шагам; фактические чтения кэша в биллинге всегда подтверждаются счётчиками usage провайдера.'
+          : 'Figure 7.2 — OpenAI Responses API wire-payload serialization exercise scoped to one shared tenant (org_acme_code_audit_v1). Tracks exact common UTF-8 prefix bytes; confirm actual billed cache reads via provider usage counters.'}
       </figcaption>
     </figure>
   );

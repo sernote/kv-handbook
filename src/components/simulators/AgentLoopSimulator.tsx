@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Locale } from '@/i18n';
-import { simulateAgentLoop, type CompactionPolicy } from '@/lib/phase3-simulators-math';
+import { simulateAgentLoop, type CompactionPolicy, type AgentTurnResult } from '@/lib/phase3-simulators-math';
 
 interface Props {
   locale: Locale;
@@ -35,6 +35,15 @@ export default function AgentLoopSimulator({ locale }: Props) {
     { id: 'rolling-window', labelEn: 'Rolling Window', labelRu: 'Скользящее окно' },
     { id: 'checkpoint-compact', labelEn: 'Checkpoint /compact', labelRu: 'Checkpoint /compact' },
   ];
+
+  const reasonLabel = (r: AgentTurnResult['reason']) => {
+    if (r === 'cold') return isRu ? 'холодный старт' : 'cold start';
+    if (r === 'warm') return isRu ? 'тёплое чтение' : 'warm hit';
+    if (r === 'mcp') return isRu ? 'сброс: MCP (AP-4)' : 'break: MCP (AP-4)';
+    if (r === 'ap15') return isRu ? 'сброс: effort (AP-15)' : 'break: effort (AP-15)';
+    if (r === 'rolling') return isRu ? 'сброс хвоста (окно)' : 'history suffix break';
+    return isRu ? 'чекпоинт /compact' : 'checkpoint /compact';
+  };
 
   return (
     <figure className="wide-breakout my-10">
@@ -104,9 +113,15 @@ export default function AgentLoopSimulator({ locale }: Props) {
             <strong className="text-[var(--text-primary)]">
               ${sim.totalCostUsd.toLocaleString(numLocale, { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
             </strong>
+            {sim.summaryCallCostUsd > 0 && (
+              <span className="ml-1 text-[var(--text-muted)]">
+                ({isRu ? 'вкл. $' : 'incl. $'}
+                {sim.summaryCallCostUsd.toLocaleString(numLocale, { minimumFractionDigits: 3, maximumFractionDigits: 3 })} /compact)
+              </span>
+            )}
           </span>
           <span>
-            <span className="text-[var(--text-muted)]">{isRu ? 'Эфф. hit rate: ' : 'Effective hit: '}</span>
+            <span className="text-[var(--text-muted)]">{isRu ? 'Доля чтений кэша: ' : 'Cached read share: '}</span>
             <strong style={{ color: sim.effectiveHitPct >= 75 ? 'var(--color-hit)' : 'var(--color-drift)' }}>
               {sim.effectiveHitPct}%
             </strong>
@@ -137,12 +152,12 @@ export default function AgentLoopSimulator({ locale }: Props) {
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-xs bg-[var(--color-drift)]"></span>
-            {isRu ? 'Сброс кэша (полная запись)' : 'Cache break (full rewrite)'}
+            {isRu ? 'Перезапись после сброса' : 'Rewrite after prefix break'}
           </span>
         </div>
 
         {/* SVG Stacked Bars */}
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={isRu ? 'График токенов по 15 шагам агента' : '15-turn agent token timeline'}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={isRu ? 'График входных токенов по 15 шагам агента' : 'Per-turn input token breakdown across 15 agent turns'}>
           {[0, 12000, 24000, 36000].map((tick) => {
             const y = yPos(tick);
             return (
@@ -184,12 +199,49 @@ export default function AgentLoopSimulator({ locale }: Props) {
             );
           })}
         </svg>
+
+        {/* Accessible & Mobile-Readable Turn Table */}
+        <details className="mt-3 border-t border-[var(--border-subtle)] pt-3">
+          <summary className="cursor-pointer font-mono text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+            {isRu ? 'Подробная таблица по 15 шагам (токены, причина, цена)' : 'Inspect turn-by-turn breakdown (15 turns)'}
+          </summary>
+          <div className="mt-2.5 overflow-x-auto">
+            <table className="w-full border-collapse text-left font-mono text-xs tabular-nums">
+              <thead>
+                <tr className="border-b border-[var(--border-strong)] text-[var(--text-muted)]">
+                  <th className="py-1.5 pr-2">{isRu ? 'Шаг' : 'Turn'}</th>
+                  <th className="py-1.5 px-2">{isRu ? 'Всего in' : 'Total in'}</th>
+                  <th className="py-1.5 px-2">{isRu ? 'Чтение' : 'Cached'}</th>
+                  <th className="py-1.5 px-2">{isRu ? 'Запись' : 'Write'}</th>
+                  <th className="py-1.5 px-2">{isRu ? 'Событие' : 'Event'}</th>
+                  <th className="py-1.5 pl-2 text-right">{isRu ? 'Цена' : 'Cost'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)] text-[var(--text-secondary)]">
+                {sim.turns.map((t) => (
+                  <tr key={t.turn}>
+                    <td className="py-1 pr-2 font-semibold text-[var(--text-primary)]">{t.turn}</td>
+                    <td className="py-1 px-2">{t.totalInput.toLocaleString(numLocale)}</td>
+                    <td className="py-1 px-2 text-[var(--color-hit)]">{t.cachedRead.toLocaleString(numLocale)}</td>
+                    <td className="py-1 px-2" style={{ color: t.isBreak ? 'var(--color-drift)' : 'var(--color-write)' }}>
+                      {t.uncachedWrite.toLocaleString(numLocale)}
+                    </td>
+                    <td className="py-1 px-2">{reasonLabel(t.reason)}</td>
+                    <td className="py-1 pl-2 text-right text-[var(--text-primary)]">
+                      ${t.turnCostUsd.toLocaleString(numLocale, { minimumFractionDigits: 4, maximumFractionDigits: 4 })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       </div>
 
       <figcaption className="mt-2.5 font-mono text-xs leading-relaxed text-[var(--text-muted)]">
         {isRu
-          ? 'Рисунок 6.1 — Сравнение стоимости 15-шаговой траектории агента. Скользящее окно сокращает длину промпта, но ломает префикс на каждом шаге и выходит дороже, чем append-only или checkpoint /compact.'
-          : 'Figure 6.1 — Cumulative cost of a 15-turn coding agent trajectory. Rolling-window truncation shortens prompts yet breaks the prefix on every turn, costing far more than append-only or checkpoint /compact.'}
+          ? 'Рисунок 6.1 — Входные токены по шагам и итоговая стоимость 15-шаговой траектории агента. Даже при сохранении 12K статичного префикса скользящее окно перезаписывает 9K истории на шагах 7–15 ($0,518 против $0,306 в append-only). Checkpoint /compact включает счёт за вызов суммаризации ($0,039 → $0,331) и окупается на более длинных сессиях.'
+          : 'Figure 6.1 — Per-turn input token breakdown and total cost of a 15-turn coding agent trajectory. Even when the 12K static prefix stays warm, rolling-window truncation rewrites 9K of history on turns 7–15 ($0.518 vs $0.306 append-only). Checkpoint /compact bills its summary call ($0.039 → $0.331 total), paying off on longer sessions.'}
       </figcaption>
     </figure>
   );

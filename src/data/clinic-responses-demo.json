@@ -1,0 +1,413 @@
+{
+  "schema_version": 1,
+  "endpoint": "POST /v1/responses",
+  "model": "gpt-5.6-sol",
+  "trust_boundary": "org_acme_code_audit_v1 (same-tenant)",
+  "steps": [
+    {
+      "step": 0,
+      "file": "00-broken",
+      "title_en": "Baseline: Volatile metadata at the start of instructions (AP-1)",
+      "title_ru": "Исходное состояние: изменчивые метаданные в начале instructions (AP-1)",
+      "note_en": "Timestamp and request_id sit at byte 1 of instructions, so the two same-tenant requests diverge immediately.",
+      "note_ru": "Временная метка и request_id стоят в начале instructions, поэтому два запроса одного тенанта расходятся сразу.",
+      "request_a": {
+        "model": "gpt-5.6-sol",
+        "instructions": "timestamp=2026-10-14T09:11:03Z request_id=req_001. You are a code-audit agent for org_acme. Inspect repository policy, safety rules, architecture notes, tool contracts, and output rubric before answering. Cite exact file paths and verification commands.",
+        "tools": [
+          { "type": "function", "name": "write_report", "description": "Write the final audit report.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } },
+          { "type": "function", "name": "search_repo", "description": "Search source files and config.", "strict": true, "parameters": { "type": "object", "properties": { "query": { "type": "string" } }, "required": ["query"], "additionalProperties": false } },
+          { "type": "function", "name": "read_file", "description": "Read a repository file.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } },
+          { "type": "function", "name": "classify_patch", "description": "Classify patch risk level.", "strict": true, "parameters": { "type": "object", "properties": { "diff": { "type": "string" } }, "required": ["diff"], "additionalProperties": false } },
+          { "type": "function", "name": "run_tests", "description": "Run focused verification tests.", "strict": true, "parameters": { "type": "object", "properties": { "cmd": { "type": "string" } }, "required": ["cmd"], "additionalProperties": false } }
+        ],
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "audit_finding",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "const": "req_001" },
+                "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+                "summary": { "type": "string" }
+              },
+              "required": ["requestId", "severity", "summary"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "prompt_cache_key": "org_acme_req_001",
+        "input": "Audit PR #418 for prefix stability."
+      },
+      "request_b": {
+        "model": "gpt-5.6-sol",
+        "instructions": "timestamp=2026-10-14T09:11:19Z request_id=req_002. You are a code-audit agent for org_acme. Inspect repository policy, safety rules, architecture notes, tool contracts, and output rubric before answering. Cite exact file paths and verification commands.",
+        "tools": [
+          { "type": "function", "name": "read_file", "description": "Read a repository file.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } },
+          { "type": "function", "name": "search_repo", "description": "Search source files and config.", "strict": true, "parameters": { "type": "object", "properties": { "query": { "type": "string" } }, "required": ["query"], "additionalProperties": false } },
+          { "type": "function", "name": "run_tests", "description": "Run focused verification tests.", "strict": true, "parameters": { "type": "object", "properties": { "cmd": { "type": "string" } }, "required": ["cmd"], "additionalProperties": false } },
+          { "type": "function", "name": "classify_patch", "description": "Classify patch risk level.", "strict": true, "parameters": { "type": "object", "properties": { "diff": { "type": "string" } }, "required": ["diff"], "additionalProperties": false } }
+        ],
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "audit_finding",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "const": "req_002" },
+                "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+                "summary": { "type": "string" }
+              },
+              "required": ["requestId", "severity", "summary"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "prompt_cache_key": "org_acme_req_002",
+        "input": "Audit PR #419 for prefix stability."
+      }
+    },
+    {
+      "step": 1,
+      "file": "01-metadata-late",
+      "title_en": "Step 1: Move volatile metadata from instructions into trailing input (AP-1)",
+      "title_ru": "Шаг 1: перенос изменчивых метаданных из instructions в хвост input (AP-1)",
+      "note_en": "instructions is now byte-identical; the first divergence shifts forward to unsorted tools[].",
+      "note_ru": "Поле instructions теперь побайтово совпадает; первое расхождение смещается к неотсортированному tools[].",
+      "request_a": {
+        "model": "gpt-5.6-sol",
+        "instructions": "You are a code-audit agent for org_acme. Inspect repository policy, safety rules, architecture notes, tool contracts, and output rubric before answering. Cite exact file paths and verification commands.",
+        "tools": [
+          { "type": "function", "name": "write_report", "description": "Write the final audit report.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } },
+          { "type": "function", "name": "search_repo", "description": "Search source files and config.", "strict": true, "parameters": { "type": "object", "properties": { "query": { "type": "string" } }, "required": ["query"], "additionalProperties": false } },
+          { "type": "function", "name": "read_file", "description": "Read a repository file.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } },
+          { "type": "function", "name": "classify_patch", "description": "Classify patch risk level.", "strict": true, "parameters": { "type": "object", "properties": { "diff": { "type": "string" } }, "required": ["diff"], "additionalProperties": false } },
+          { "type": "function", "name": "run_tests", "description": "Run focused verification tests.", "strict": true, "parameters": { "type": "object", "properties": { "cmd": { "type": "string" } }, "required": ["cmd"], "additionalProperties": false } }
+        ],
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "audit_finding",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "const": "req_001" },
+                "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+                "summary": { "type": "string" }
+              },
+              "required": ["requestId", "severity", "summary"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "prompt_cache_key": "org_acme_req_001",
+        "input": "[meta: timestamp=2026-10-14T09:11:03Z request_id=req_001] Audit PR #418 for prefix stability."
+      },
+      "request_b": {
+        "model": "gpt-5.6-sol",
+        "instructions": "You are a code-audit agent for org_acme. Inspect repository policy, safety rules, architecture notes, tool contracts, and output rubric before answering. Cite exact file paths and verification commands.",
+        "tools": [
+          { "type": "function", "name": "read_file", "description": "Read a repository file.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } },
+          { "type": "function", "name": "search_repo", "description": "Search source files and config.", "strict": true, "parameters": { "type": "object", "properties": { "query": { "type": "string" } }, "required": ["query"], "additionalProperties": false } },
+          { "type": "function", "name": "run_tests", "description": "Run focused verification tests.", "strict": true, "parameters": { "type": "object", "properties": { "cmd": { "type": "string" } }, "required": ["cmd"], "additionalProperties": false } },
+          { "type": "function", "name": "classify_patch", "description": "Classify patch risk level.", "strict": true, "parameters": { "type": "object", "properties": { "diff": { "type": "string" } }, "required": ["diff"], "additionalProperties": false } }
+        ],
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "audit_finding",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "const": "req_002" },
+                "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+                "summary": { "type": "string" }
+              },
+              "required": ["requestId", "severity", "summary"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "prompt_cache_key": "org_acme_req_002",
+        "input": "[meta: timestamp=2026-10-14T09:11:19Z request_id=req_002] Audit PR #419 for prefix stability."
+      }
+    },
+    {
+      "step": 2,
+      "file": "02-tools-sorted",
+      "title_en": "Step 2: Canonically sort tools[] alphabetically (AP-2)",
+      "title_ru": "Шаг 2: каноническая сортировка tools[] по алфавиту (AP-2)",
+      "note_en": "The first 4 tools now match byte-for-byte; divergence shifts to the missing 5th tool (write_report) in Request B (AP-4).",
+      "note_ru": "Первые 4 инструмента совпадают побайтово; расхождение сдвигается к отсутствующему 5-му инструменту (write_report) в Запросе B (AP-4).",
+      "request_a": {
+        "model": "gpt-5.6-sol",
+        "instructions": "You are a code-audit agent for org_acme. Inspect repository policy, safety rules, architecture notes, tool contracts, and output rubric before answering. Cite exact file paths and verification commands.",
+        "tools": [
+          { "type": "function", "name": "classify_patch", "description": "Classify patch risk level.", "strict": true, "parameters": { "type": "object", "properties": { "diff": { "type": "string" } }, "required": ["diff"], "additionalProperties": false } },
+          { "type": "function", "name": "read_file", "description": "Read a repository file.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } },
+          { "type": "function", "name": "run_tests", "description": "Run focused verification tests.", "strict": true, "parameters": { "type": "object", "properties": { "cmd": { "type": "string" } }, "required": ["cmd"], "additionalProperties": false } },
+          { "type": "function", "name": "search_repo", "description": "Search source files and config.", "strict": true, "parameters": { "type": "object", "properties": { "query": { "type": "string" } }, "required": ["query"], "additionalProperties": false } },
+          { "type": "function", "name": "write_report", "description": "Write the final audit report.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } }
+        ],
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "audit_finding",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "const": "req_001" },
+                "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+                "summary": { "type": "string" }
+              },
+              "required": ["requestId", "severity", "summary"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "prompt_cache_key": "org_acme_req_001",
+        "input": "[meta: timestamp=2026-10-14T09:11:03Z request_id=req_001] Audit PR #418 for prefix stability."
+      },
+      "request_b": {
+        "model": "gpt-5.6-sol",
+        "instructions": "You are a code-audit agent for org_acme. Inspect repository policy, safety rules, architecture notes, tool contracts, and output rubric before answering. Cite exact file paths and verification commands.",
+        "tools": [
+          { "type": "function", "name": "classify_patch", "description": "Classify patch risk level.", "strict": true, "parameters": { "type": "object", "properties": { "diff": { "type": "string" } }, "required": ["diff"], "additionalProperties": false } },
+          { "type": "function", "name": "read_file", "description": "Read a repository file.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } },
+          { "type": "function", "name": "run_tests", "description": "Run focused verification tests.", "strict": true, "parameters": { "type": "object", "properties": { "cmd": { "type": "string" } }, "required": ["cmd"], "additionalProperties": false } },
+          { "type": "function", "name": "search_repo", "description": "Search source files and config.", "strict": true, "parameters": { "type": "object", "properties": { "query": { "type": "string" } }, "required": ["query"], "additionalProperties": false } }
+        ],
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "audit_finding",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "const": "req_002" },
+                "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+                "summary": { "type": "string" }
+              },
+              "required": ["requestId", "severity", "summary"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "prompt_cache_key": "org_acme_req_002",
+        "input": "[meta: timestamp=2026-10-14T09:11:19Z request_id=req_002] Audit PR #419 for prefix stability."
+      }
+    },
+    {
+      "step": 3,
+      "file": "03-stable-toolset",
+      "title_en": "Step 3: Keep full canonical tools[] identical across turns (AP-4)",
+      "title_ru": "Шаг 3: сохранение полного канонического списка tools[] (AP-4)",
+      "note_en": "All 5 tools now match (enforce write permissions in the harness/allow-list, not by mutating tools[]); divergence moves to text.format.schema.",
+      "note_ru": "Все 5 инструментов совпадают (права на запись проверяет харнес/allow-list, а не вырезание из tools[]); расхождение смещается в text.format.schema.",
+      "request_a": {
+        "model": "gpt-5.6-sol",
+        "instructions": "You are a code-audit agent for org_acme. Inspect repository policy, safety rules, architecture notes, tool contracts, and output rubric before answering. Cite exact file paths and verification commands.",
+        "tools": [
+          { "type": "function", "name": "classify_patch", "description": "Classify patch risk level.", "strict": true, "parameters": { "type": "object", "properties": { "diff": { "type": "string" } }, "required": ["diff"], "additionalProperties": false } },
+          { "type": "function", "name": "read_file", "description": "Read a repository file.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } },
+          { "type": "function", "name": "run_tests", "description": "Run focused verification tests.", "strict": true, "parameters": { "type": "object", "properties": { "cmd": { "type": "string" } }, "required": ["cmd"], "additionalProperties": false } },
+          { "type": "function", "name": "search_repo", "description": "Search source files and config.", "strict": true, "parameters": { "type": "object", "properties": { "query": { "type": "string" } }, "required": ["query"], "additionalProperties": false } },
+          { "type": "function", "name": "write_report", "description": "Write the final audit report.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } }
+        ],
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "audit_finding",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "const": "req_001" },
+                "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+                "summary": { "type": "string" }
+              },
+              "required": ["requestId", "severity", "summary"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "prompt_cache_key": "org_acme_req_001",
+        "input": "[meta: timestamp=2026-10-14T09:11:03Z request_id=req_001] Audit PR #418 for prefix stability."
+      },
+      "request_b": {
+        "model": "gpt-5.6-sol",
+        "instructions": "You are a code-audit agent for org_acme. Inspect repository policy, safety rules, architecture notes, tool contracts, and output rubric before answering. Cite exact file paths and verification commands.",
+        "tools": [
+          { "type": "function", "name": "classify_patch", "description": "Classify patch risk level.", "strict": true, "parameters": { "type": "object", "properties": { "diff": { "type": "string" } }, "required": ["diff"], "additionalProperties": false } },
+          { "type": "function", "name": "read_file", "description": "Read a repository file.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } },
+          { "type": "function", "name": "run_tests", "description": "Run focused verification tests.", "strict": true, "parameters": { "type": "object", "properties": { "cmd": { "type": "string" } }, "required": ["cmd"], "additionalProperties": false } },
+          { "type": "function", "name": "search_repo", "description": "Search source files and config.", "strict": true, "parameters": { "type": "object", "properties": { "query": { "type": "string" } }, "required": ["query"], "additionalProperties": false } },
+          { "type": "function", "name": "write_report", "description": "Write the final audit report.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } }
+        ],
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "audit_finding",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string", "const": "req_002" },
+                "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+                "summary": { "type": "string" }
+              },
+              "required": ["requestId", "severity", "summary"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "prompt_cache_key": "org_acme_req_002",
+        "input": "[meta: timestamp=2026-10-14T09:11:19Z request_id=req_002] Audit PR #419 for prefix stability."
+      }
+    },
+    {
+      "step": 4,
+      "file": "04-schema-clean",
+      "title_en": "Step 4: Remove dynamic const from text.format.schema (AP-2)",
+      "title_ru": "Шаг 4: удаление динамического const из text.format.schema (AP-2)",
+      "note_en": "The structured output schema is now identical; only the per-request prompt_cache_key still splits the same-tenant cache (AP-9b).",
+      "note_ru": "Схема структурированного ответа теперь идентична; префикс всё ещё дробит одноразовый prompt_cache_key (AP-9b).",
+      "request_a": {
+        "model": "gpt-5.6-sol",
+        "instructions": "You are a code-audit agent for org_acme. Inspect repository policy, safety rules, architecture notes, tool contracts, and output rubric before answering. Cite exact file paths and verification commands.",
+        "tools": [
+          { "type": "function", "name": "classify_patch", "description": "Classify patch risk level.", "strict": true, "parameters": { "type": "object", "properties": { "diff": { "type": "string" } }, "required": ["diff"], "additionalProperties": false } },
+          { "type": "function", "name": "read_file", "description": "Read a repository file.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } },
+          { "type": "function", "name": "run_tests", "description": "Run focused verification tests.", "strict": true, "parameters": { "type": "object", "properties": { "cmd": { "type": "string" } }, "required": ["cmd"], "additionalProperties": false } },
+          { "type": "function", "name": "search_repo", "description": "Search source files and config.", "strict": true, "parameters": { "type": "object", "properties": { "query": { "type": "string" } }, "required": ["query"], "additionalProperties": false } },
+          { "type": "function", "name": "write_report", "description": "Write the final audit report.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } }
+        ],
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "audit_finding",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string" },
+                "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+                "summary": { "type": "string" }
+              },
+              "required": ["requestId", "severity", "summary"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "prompt_cache_key": "org_acme_req_001",
+        "input": "[meta: timestamp=2026-10-14T09:11:03Z request_id=req_001] Audit PR #418 for prefix stability."
+      },
+      "request_b": {
+        "model": "gpt-5.6-sol",
+        "instructions": "You are a code-audit agent for org_acme. Inspect repository policy, safety rules, architecture notes, tool contracts, and output rubric before answering. Cite exact file paths and verification commands.",
+        "tools": [
+          { "type": "function", "name": "classify_patch", "description": "Classify patch risk level.", "strict": true, "parameters": { "type": "object", "properties": { "diff": { "type": "string" } }, "required": ["diff"], "additionalProperties": false } },
+          { "type": "function", "name": "read_file", "description": "Read a repository file.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } },
+          { "type": "function", "name": "run_tests", "description": "Run focused verification tests.", "strict": true, "parameters": { "type": "object", "properties": { "cmd": { "type": "string" } }, "required": ["cmd"], "additionalProperties": false } },
+          { "type": "function", "name": "search_repo", "description": "Search source files and config.", "strict": true, "parameters": { "type": "object", "properties": { "query": { "type": "string" } }, "required": ["query"], "additionalProperties": false } },
+          { "type": "function", "name": "write_report", "description": "Write the final audit report.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } }
+        ],
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "audit_finding",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string" },
+                "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+                "summary": { "type": "string" }
+              },
+              "required": ["requestId", "severity", "summary"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "prompt_cache_key": "org_acme_req_002",
+        "input": "[meta: timestamp=2026-10-14T09:11:19Z request_id=req_002] Audit PR #419 for prefix stability."
+      }
+    },
+    {
+      "step": 5,
+      "file": "05-stable-prefix",
+      "title_en": "Step 5: Scope prompt_cache_key to the shared same-tenant boundary (AP-9b)",
+      "title_ru": "Шаг 5: привязка prompt_cache_key к общей границе одного тенанта (AP-9b)",
+      "note_en": "Every non-input field matches byte-for-byte within the org_acme boundary; only the trailing user input differs. Confirm actual cache reads via provider usage telemetry.",
+      "note_ru": "Все поля до input совпадают побайтово внутри границы org_acme; различается только хвост input. Фактические чтения кэша подтверждаются счётчиками usage провайдера.",
+      "request_a": {
+        "model": "gpt-5.6-sol",
+        "instructions": "You are a code-audit agent for org_acme. Inspect repository policy, safety rules, architecture notes, tool contracts, and output rubric before answering. Cite exact file paths and verification commands.",
+        "tools": [
+          { "type": "function", "name": "classify_patch", "description": "Classify patch risk level.", "strict": true, "parameters": { "type": "object", "properties": { "diff": { "type": "string" } }, "required": ["diff"], "additionalProperties": false } },
+          { "type": "function", "name": "read_file", "description": "Read a repository file.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } },
+          { "type": "function", "name": "run_tests", "description": "Run focused verification tests.", "strict": true, "parameters": { "type": "object", "properties": { "cmd": { "type": "string" } }, "required": ["cmd"], "additionalProperties": false } },
+          { "type": "function", "name": "search_repo", "description": "Search source files and config.", "strict": true, "parameters": { "type": "object", "properties": { "query": { "type": "string" } }, "required": ["query"], "additionalProperties": false } },
+          { "type": "function", "name": "write_report", "description": "Write the final audit report.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } }
+        ],
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "audit_finding",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string" },
+                "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+                "summary": { "type": "string" }
+              },
+              "required": ["requestId", "severity", "summary"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "prompt_cache_key": "org_acme_code_audit_v1",
+        "input": "[meta: timestamp=2026-10-14T09:11:03Z request_id=req_001] Audit PR #418 for prefix stability."
+      },
+      "request_b": {
+        "model": "gpt-5.6-sol",
+        "instructions": "You are a code-audit agent for org_acme. Inspect repository policy, safety rules, architecture notes, tool contracts, and output rubric before answering. Cite exact file paths and verification commands.",
+        "tools": [
+          { "type": "function", "name": "classify_patch", "description": "Classify patch risk level.", "strict": true, "parameters": { "type": "object", "properties": { "diff": { "type": "string" } }, "required": ["diff"], "additionalProperties": false } },
+          { "type": "function", "name": "read_file", "description": "Read a repository file.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } },
+          { "type": "function", "name": "run_tests", "description": "Run focused verification tests.", "strict": true, "parameters": { "type": "object", "properties": { "cmd": { "type": "string" } }, "required": ["cmd"], "additionalProperties": false } },
+          { "type": "function", "name": "search_repo", "description": "Search source files and config.", "strict": true, "parameters": { "type": "object", "properties": { "query": { "type": "string" } }, "required": ["query"], "additionalProperties": false } },
+          { "type": "function", "name": "write_report", "description": "Write the final audit report.", "strict": true, "parameters": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"], "additionalProperties": false } }
+        ],
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "audit_finding",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "requestId": { "type": "string" },
+                "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+                "summary": { "type": "string" }
+              },
+              "required": ["requestId", "severity", "summary"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "prompt_cache_key": "org_acme_code_audit_v1",
+        "input": "[meta: timestamp=2026-10-14T09:11:19Z request_id=req_002] Audit PR #419 for prefix stability."
+      }
+    }
+  ]
+}
