@@ -29,6 +29,12 @@ const ruAlt = chapterSlug ? chapterUrl('ru', chapterSlug) : localeHome('ru');
     <meta name="description" content={pageDesc} />
     <link rel="alternate" hreflang="en" href={enAlt} />
     <link rel="alternate" hreflang="ru" href={ruAlt} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap"
+      rel="stylesheet"
+    />
     <script is:inline>
       (() => {
         try {
@@ -42,13 +48,13 @@ const ruAlt = chapterSlug ? chapterUrl('ru', chapterSlug) : localeHome('ru');
     </script>
   </head>
   <body class="flex min-h-screen flex-col">
-    <header class="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-page)]/90 backdrop-blur">
+    <header class="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-page)]/92 backdrop-blur-md">
       <div class="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-        <a href={localeHome(locale)} class="flex items-center gap-2.5 text-sm font-bold tracking-tight text-[var(--text-primary)]">
-          <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[var(--color-hit-soft)] font-mono text-xs text-[var(--color-hit)]">
+        <a href={localeHome(locale)} class="flex items-center gap-2.5 text-[var(--text-primary)]">
+          <span class="inline-flex h-6 w-6 items-center justify-center rounded border border-[var(--color-hit)]/40 bg-[var(--color-hit-soft)] font-mono text-[11px] font-bold text-[var(--color-hit)]">
             KV
           </span>
-          <span class="truncate">{dict.site.title}</span>
+          <span class="font-editorial truncate text-base font-semibold tracking-tight">{dict.site.title}</span>
         </a>
 
         <div class="flex items-center gap-2.5">
@@ -56,9 +62,9 @@ const ruAlt = chapterSlug ? chapterUrl('ru', chapterSlug) : localeHome('ru');
             href="https://github.com/sernote/audit-prompt-caching"
             target="_blank"
             rel="noopener noreferrer"
-            class="hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] sm:inline-flex"
+            class="hidden px-2 py-1 font-mono text-xs text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] sm:inline-flex"
           >
-            {dict.site.skillCta}
+            {dict.site.skillCta} ↗
           </a>
           <LanguageSwitcher locale={locale} chapterSlug={chapterSlug} />
           <ThemeToggle client:load label={dict.ui.toggleTheme} />
@@ -70,10 +76,10 @@ const ruAlt = chapterSlug ? chapterUrl('ru', chapterSlug) : localeHome('ru');
       <slot />
     </main>
 
-    <footer class="mt-20 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] py-8 text-xs text-[var(--text-secondary)]">
+    <footer class="mt-24 border-t border-[var(--border-subtle)] py-10 text-xs text-[var(--text-secondary)]">
       <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>{dict.site.footerNote}</p>
-        <p class="font-medium text-[var(--text-primary)]">{dict.site.author} · 2026</p>
+        <p class="max-w-2xl leading-relaxed">{dict.site.footerNote}</p>
+        <p class="font-mono text-[11px] text-[var(--text-primary)]">{dict.site.author} · notevskii.tech · 2026</p>
       </div>
     </footer>
   </body>

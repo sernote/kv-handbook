@@ -4,46 +4,53 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-page: #fafaf8;
+  --bg-page: #fbfaf6;
   --bg-surface: #ffffff;
-  --bg-subtle: #f3f3ef;
-  --border-subtle: #e4e4df;
-  --text-primary: #18181b;
-  --text-secondary: #52525b;
-  --text-muted: #71717a;
+  --bg-subtle: #f3f1ea;
+  --border-subtle: #e5e1d8;
+  --text-primary: #171614;
+  --text-secondary: #52504a;
+  --text-muted: #7c7970;
+  --grid-dot: rgba(23, 22, 20, 0.09);
 
   /* Global Handbook Color Semantics */
-  --color-hit: #10b981;
-  --color-hit-soft: rgba(16, 185, 129, 0.12);
-  --color-write: #f59e0b;
-  --color-write-soft: rgba(245, 158, 11, 0.14);
-  --color-drift: #f43f5e;
-  --color-drift-soft: rgba(244, 63, 94, 0.12);
-  --color-evict: #8b5cf6;
-  --color-evict-soft: rgba(139, 92, 246, 0.12);
+  --color-hit: #0d9468;
+  --color-hit-soft: rgba(13, 148, 104, 0.1);
+  --color-write: #d97706;
+  --color-write-soft: rgba(217, 119, 6, 0.11);
+  --color-drift: #e11d48;
+  --color-drift-soft: rgba(225, 29, 72, 0.1);
+  --color-evict: #6d28d9;
+  --color-evict-soft: rgba(109, 40, 217, 0.1);
 }
 
 .dark {
-  --bg-page: #0c0d10;
-  --bg-surface: #14161c;
-  --bg-subtle: #1b1e26;
-  --border-subtle: #272b36;
-  --text-primary: #f4f4f5;
+  --bg-page: #0b0c0f;
+  --bg-surface: #12141a;
+  --bg-subtle: #191c24;
+  --border-subtle: #252936;
+  --text-primary: #f2f1ed;
   --text-secondary: #a1a1aa;
   --text-muted: #71717a;
+  --grid-dot: rgba(242, 241, 237, 0.08);
 
-  --color-hit-soft: rgba(16, 185, 129, 0.16);
-  --color-write-soft: rgba(245, 158, 11, 0.18);
-  --color-drift-soft: rgba(244, 63, 94, 0.16);
-  --color-evict-soft: rgba(139, 92, 246, 0.18);
+  --color-hit: #10b981;
+  --color-hit-soft: rgba(16, 185, 129, 0.15);
+  --color-write: #f59e0b;
+  --color-write-soft: rgba(245, 158, 11, 0.16);
+  --color-drift: #fb7185;
+  --color-drift-soft: rgba(251, 113, 133, 0.15);
+  --color-evict: #a78bfa;
+  --color-evict-soft: rgba(167, 139, 250, 0.16);
 }
 
 html {
   background-color: var(--bg-page);
   color: var(--text-primary);
   scroll-behavior: smooth;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 body {
@@ -53,21 +60,38 @@ body {
 }
 
 .font-editorial {
-  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-optical-sizing: auto;
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.figure-canvas {
+  background-color: var(--bg-surface);
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
 .prose-editorial {
   max-width: 68ch;
-  font-size: 1.0625rem;
-  line-height: 1.75;
+  font-size: 1.035rem;
+  line-height: 1.78;
   color: var(--text-primary);
 }
 
 .prose-editorial h2 {
-  font-size: 1.55rem;
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-optical-sizing: auto;
+  font-size: 1.6rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
-  margin-top: 2.75rem;
+  letter-spacing: -0.015em;
+  margin-top: 3rem;
   margin-bottom: 1rem;
   scroll-margin-top: 5.5rem;
   border-bottom: 1px solid var(--border-subtle);
@@ -75,21 +99,21 @@ body {
 }
 
 .prose-editorial h3 {
-  font-size: 1.2rem;
+  font-size: 1.15rem;
   font-weight: 650;
   margin-top: 2rem;
-  margin-bottom: 0.65rem;
+  margin-bottom: 0.6rem;
   scroll-margin-top: 5.5rem;
 }
 
 .prose-editorial p {
   margin-top: 0;
-  margin-bottom: 1.15rem;
+  margin-bottom: 1.2rem;
 }
 
 .prose-editorial ul,
 .prose-editorial ol {
-  margin-bottom: 1.2rem;
+  margin-bottom: 1.25rem;
   padding-left: 1.4rem;
 }
 
@@ -102,72 +126,77 @@ body {
 }
 
 .prose-editorial li {
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.48rem;
 }
 
 .prose-editorial code:not(pre code) {
   background-color: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
-  border-radius: 0.3rem;
-  padding: 0.1rem 0.35rem;
-  font-size: 0.875em;
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  border-radius: 0.25rem;
+  padding: 0.08rem 0.32rem;
+  font-size: 0.85em;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .prose-editorial pre {
-  border-radius: 0.75rem;
+  border-radius: 0.6rem;
   border: 1px solid var(--border-subtle);
   padding: 1rem 1.25rem;
   overflow-x: auto;
   margin: 1.5rem 0;
-  font-size: 0.875rem;
-  line-height: 1.6;
+  font-size: 0.86rem;
+  line-height: 1.65;
 }
 
 .prose-editorial blockquote {
-  border-left: 3px solid var(--color-hit);
-  padding: 0.25rem 0 0.25rem 1.1rem;
-  margin: 1.5rem 0;
+  border-left: 2px solid var(--color-hit);
+  padding: 0.2rem 0 0.2rem 1.15rem;
+  margin: 1.6rem 0;
   color: var(--text-secondary);
+  font-family: 'Source Serif 4', Georgia, serif;
   font-style: italic;
+  font-size: 1.08rem;
 }
 
 .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 0.75rem 0;
+  padding: 0.85rem 0;
 }
 
 .wide-breakout {
   width: 100%;
   max-width: 100%;
-  margin: 2rem 0;
+  margin: 2.25rem 0;
 }
 
 .prose-editorial table {
   width: 100%;
   border-collapse: collapse;
-  margin: 1.5rem 0;
-  font-size: 0.9rem;
+  margin: 1.6rem 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .prose-editorial th,
 .prose-editorial td {
-  border: 1px solid var(--border-subtle);
-  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0.65rem 0.75rem;
   text-align: left;
   vertical-align: top;
 }
 
 .prose-editorial th {
+  border-top: 1px solid var(--border-subtle);
   background-color: var(--bg-subtle);
-  font-weight: 650;
+  font-weight: 600;
+  font-size: 0.8rem;
+  letter-spacing: 0.01em;
   color: var(--text-primary);
 }
 
 [data-toc-link][data-active="true"] {
-  background-color: var(--color-hit-soft);
   color: var(--color-hit);
   border-left-color: var(--color-hit);
-  font-weight: 650;
+  font-weight: 600;
 }

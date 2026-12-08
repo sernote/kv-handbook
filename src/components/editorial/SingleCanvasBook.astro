@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import HeroKvArtwork from '@/components/editorial/HeroKvArtwork.astro';
 import ReadingPathPicker from '@/components/editorial/ReadingPathPicker';
 import { t, type Locale } from '@/i18n';
 import { chapterUrl } from '@/lib/paths';
@@ -37,88 +38,62 @@ const renderedChapters = await Promise.all(
     class="fixed top-14 left-0 z-30 h-0.5 w-0 bg-[var(--color-hit)] transition-[width] duration-75"
   ></div>
 
-  <!-- Editorial Hero Band -->
-  <section class="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/70">
-    <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
-      <div class="max-w-4xl">
-        <div class="mb-4 inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)]">
-          <span class="h-2 w-2 rounded-full bg-[var(--color-hit)]"></span>
-          <span>{dict.site.syncedBadge}</span>
-          <span class="font-mono text-[11px] text-[var(--text-muted)]">· {manifest.synced_at.slice(0, 10)}</span>
-        </div>
-
-        <h1 class="font-editorial text-4xl font-bold tracking-tight text-[var(--text-primary)] sm:text-5xl lg:text-6xl">
-          {dict.site.title}
-        </h1>
-        <p class="mt-4 text-lg leading-relaxed text-[var(--text-secondary)] sm:text-xl">
-          {dict.site.subtitle}
-        </p>
-
-        <blockquote class="mt-6 border-l-4 border-[var(--color-hit)] bg-[var(--bg-page)] px-5 py-4 text-sm leading-relaxed text-[var(--text-primary)] shadow-xs sm:text-base">
-          {dict.site.thesis}
-        </blockquote>
-
-        <div class="mt-7 flex flex-wrap items-center gap-3">
-          <a
-            href="#part-0"
-            class="inline-flex items-center rounded-xl bg-[var(--text-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--bg-page)] transition hover:opacity-90"
-          >
-            {dict.site.startReading} ↓
-          </a>
-          <a
-            href="https://github.com/sernote/audit-prompt-caching"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)]"
-          >
-            {dict.site.skillCta}
-          </a>
-        </div>
-
-        <!-- Global Color Semantics Legend -->
-        <div class="mt-7 flex flex-wrap items-center gap-2.5 text-xs text-[var(--text-secondary)]">
-          <span class="font-semibold text-[var(--text-primary)]">{dict.semantics.label}:</span>
-          <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-hit-soft)] px-2.5 py-0.5 font-medium text-[var(--color-hit)]">
-            <span class="h-2 w-2 rounded-full bg-[var(--color-hit)]"></span>
-            {dict.semantics.hit}
-          </span>
-          <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-write-soft)] px-2.5 py-0.5 font-medium text-[var(--color-write)]">
-            <span class="h-2 w-2 rounded-full bg-[var(--color-write)]"></span>
-            {dict.semantics.write}
-          </span>
-          <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-drift-soft)] px-2.5 py-0.5 font-medium text-[var(--color-drift)]">
-            <span class="h-2 w-2 rounded-full bg-[var(--color-drift)]"></span>
-            {dict.semantics.drift}
-          </span>
-          <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-evict-soft)] px-2.5 py-0.5 font-medium text-[var(--color-evict)]">
-            <span class="h-2 w-2 rounded-full bg-[var(--color-evict)]"></span>
-            {dict.semantics.evict}
-          </span>
-        </div>
+  <!-- Asymmetric Editorial Book Cover Hero -->
+  <section class="border-b border-[var(--border-subtle)]">
+    <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
+      <!-- Publication Byline Strip -->
+      <div class="mb-6 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-[var(--text-muted)]">
+        <span class="font-semibold text-[var(--text-primary)]">{dict.site.author}</span>
+        <span>·</span>
+        <span>{isRu ? 'Интерактивное издание 2026' : 'Interactive Edition 2026'}</span>
+        <span>·</span>
+        <span>
+          {manifest.rules_count} {isRu ? 'антипаттернов' : 'anti-patterns'} · {manifest.providers_count}{' '}
+          {isRu ? 'провайдеров и движков' : 'providers & engines'}
+        </span>
       </div>
 
-      <!-- Compact Provenance Strip -->
-      <div class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-4 py-3">
-          <div class="font-mono text-xl font-bold text-[var(--text-primary)]">{manifest.rules_count}</div>
-          <div class="mt-0.5 text-xs text-[var(--text-secondary)]">{dict.provenance.rulesLabel}</div>
+      <div class="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
+        <div>
+          <h1 class="font-editorial text-4xl font-bold leading-[1.08] tracking-tight text-[var(--text-primary)] sm:text-5xl lg:text-[3.35rem]">
+            {dict.site.title}
+          </h1>
+          <p class="mt-4 text-lg leading-relaxed text-[var(--text-secondary)]">
+            {dict.site.subtitle}
+          </p>
+
+          <p class="mt-5 border-l-2 border-[var(--color-hit)] pl-4 font-editorial text-base italic leading-relaxed text-[var(--text-primary)]">
+            {dict.site.thesis}
+          </p>
+
+          <div class="mt-7 flex flex-wrap items-center gap-4">
+            <a
+              href="#part-0"
+              class="inline-flex items-center rounded-lg bg-[var(--text-primary)] px-4 py-2 text-sm font-semibold text-[var(--bg-page)] transition hover:opacity-90"
+            >
+              {dict.site.startReading} ↓
+            </a>
+            <div class="flex flex-wrap items-center gap-3 font-mono text-[11px] text-[var(--text-secondary)]">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="h-2 w-2 rounded-full bg-[var(--color-hit)]"></span>
+                {dict.semantics.hit}
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="h-2 w-2 rounded-full bg-[var(--color-write)]"></span>
+                {dict.semantics.write}
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="h-2 w-2 rounded-full bg-[var(--color-drift)]"></span>
+                {dict.semantics.drift}
+              </span>
+            </div>
+          </div>
         </div>
-        <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-4 py-3">
-          <div class="font-mono text-xl font-bold text-[var(--text-primary)]">{manifest.providers_count}</div>
-          <div class="mt-0.5 text-xs text-[var(--text-secondary)]">{dict.provenance.providersLabel}</div>
-        </div>
-        <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-4 py-3">
-          <div class="font-mono text-xl font-bold text-[var(--text-primary)]">6</div>
-          <div class="mt-0.5 text-xs text-[var(--text-secondary)]">{dict.provenance.benchmarksLabel}</div>
-        </div>
-        <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-4 py-3">
-          <div class="font-mono text-xl font-bold text-[var(--text-primary)]">{manifest.clinic_steps_count}</div>
-          <div class="mt-0.5 text-xs text-[var(--text-secondary)]">{dict.provenance.clinicLabel}</div>
-        </div>
+
+        <HeroKvArtwork locale={locale} />
       </div>
 
-      <!-- Interactive Role Reading Path Picker -->
-      <div class="mt-8">
+      <div class="mt-9">
         <ReadingPathPicker client:load locale={locale} />
       </div>
     </div>
@@ -127,14 +102,14 @@ const renderedChapters = await Promise.all(
   <!-- Mobile Sticky Jump Bar -->
   <div class="sticky top-14 z-20 border-b border-[var(--border-subtle)] bg-[var(--bg-page)]/95 px-4 py-2 backdrop-blur lg:hidden">
     <details class="text-xs">
-      <summary class="cursor-pointer font-semibold text-[var(--text-primary)]">
-        {dict.site.chaptersNav} (0–7) ▾
+      <summary class="cursor-pointer font-mono font-semibold text-[var(--text-primary)]">
+        {dict.site.chaptersNav} (00–07) ▾
       </summary>
       <nav class="mt-2 grid gap-1 pb-2">
         {renderedChapters.map(({ chapter }) => (
           <a
             href={`#part-${chapter.data.partNumber}`}
-            class="rounded-md px-2 py-1 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            class="rounded px-2 py-1 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
           >
             <span class="mr-1.5 font-mono text-[11px] text-[var(--text-muted)]">
               {String(chapter.data.partNumber).padStart(2, '0')}
@@ -147,45 +122,36 @@ const renderedChapters = await Promise.all(
   </div>
 
   <!-- 2-Column Continuous Editorial Canvas -->
-  <div class="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[270px_minmax(0,1fr)]">
+  <div class="mx-auto grid max-w-7xl grid-cols-1 gap-12 px-4 py-12 sm:px-6 lg:grid-cols-[250px_minmax(0,1fr)]">
     <!-- Left Sticky Scrollspy Sidebar -->
     <aside class="hidden lg:block">
       <div class="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-2">
-        <div class="mb-3 text-xs font-bold tracking-wider uppercase text-[var(--text-secondary)]">
+        <div class="mb-3 font-mono text-[10px] font-bold tracking-widest uppercase text-[var(--text-muted)]">
           {dict.site.tocHeading}
         </div>
         <nav class="space-y-3" aria-label={dict.site.tocHeading}>
           {renderedChapters.map(({ chapter, h2Headings }) => (
-            <div data-toc-group data-paths={chapter.data.readingPaths.join(',')}>
+            <div data-toc-group data-paths={chapter.data.readingPaths.join(',')} class="transition-opacity">
               <a
                 href={`#part-${chapter.data.partNumber}`}
                 data-toc-link
                 data-target={`part-${chapter.data.partNumber}`}
-                class="flex items-start gap-2 rounded-md border-l-2 border-transparent px-2 py-1 text-xs font-semibold leading-snug text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)]"
+                class="flex items-start gap-2 border-l-2 border-transparent py-0.5 pl-2.5 text-xs font-semibold leading-snug text-[var(--text-primary)] transition hover:text-[var(--color-hit)]"
               >
-                <span
-                  class={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${
-                    chapter.data.status === 'complete'
-                      ? 'bg-[var(--color-hit)]'
-                      : 'bg-[var(--text-muted)]/50'
-                  }`}
-                ></span>
-                <span>
-                  <span class="mr-1 font-mono text-[11px] text-[var(--text-muted)]">
-                    {String(chapter.data.partNumber).padStart(2, '0')}
-                  </span>
-                  {chapter.data.title}
+                <span class="font-mono text-[11px] text-[var(--text-muted)]">
+                  {String(chapter.data.partNumber).padStart(2, '0')}
                 </span>
+                <span>{chapter.data.title}</span>
               </a>
 
               {h2Headings.length > 0 && (
-                <div class="mt-1 ml-3 space-y-0.5 border-l border-[var(--border-subtle)] pl-2.5">
+                <div class="mt-1 ml-2.5 space-y-0.5 border-l border-[var(--border-subtle)] pl-3">
                   {h2Headings.map((h) => (
                     <a
                       href={`#${h.slug}`}
                       data-toc-link
                       data-target={h.slug}
-                      class="block rounded px-1.5 py-0.5 text-[11px] leading-snug text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+                      class="block border-l-2 border-transparent py-0.5 pl-1.5 text-[11px] leading-snug text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
                     >
                       {h.text}
                     </a>
@@ -205,48 +171,42 @@ const renderedChapters = await Promise.all(
           id={`part-${chapter.data.partNumber}`}
           data-chapter-section
           data-paths={chapter.data.readingPaths.join(',')}
-          class="scroll-mt-20 border-t border-[var(--border-subtle)] pt-14 pb-16 first:border-t-0 first:pt-2"
+          class="scroll-mt-20 border-t border-[var(--border-subtle)] pt-16 pb-16 first:border-t-0 first:pt-0"
         >
-          <header class="mb-8">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2 text-xs">
-                <span class="rounded-full bg-[var(--text-primary)] px-2.5 py-0.5 font-mono font-bold text-[var(--bg-page)]">
-                  {dict.ui.partPrefix} {String(chapter.data.partNumber).padStart(2, '0')}
+          <!-- Magazine Chapter Opener -->
+          <header class="mb-9">
+            <div class="flex items-baseline justify-between gap-4">
+              <div class="flex items-center gap-3 font-mono text-xs">
+                <span class="font-editorial text-4xl font-light leading-none text-[var(--text-muted)]/55">
+                  {String(chapter.data.partNumber).padStart(2, '0')}
                 </span>
+                <span class="tracking-widest uppercase text-[var(--text-muted)]">
+                  {dict.ui.partPrefix} {chapter.data.partNumber}
+                </span>
+                <span class="text-[var(--border-subtle)]">·</span>
                 <span
-                  class={`rounded-full px-2.5 py-0.5 font-medium ${
+                  class={
                     chapter.data.status === 'complete'
-                      ? 'bg-[var(--color-hit-soft)] text-[var(--color-hit)]'
-                      : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
-                  }`}
+                      ? 'font-semibold text-[var(--color-hit)]'
+                      : 'text-[var(--text-muted)]'
+                  }
                 >
                   {dict.status[chapter.data.status]}
                 </span>
-                {chapter.data.simulators.map((sim) => (
-                  <span class="rounded-full bg-[var(--color-hit-soft)] px-2.5 py-0.5 font-medium text-[var(--color-hit)]">
-                    ⚡ {sim}
-                  </span>
-                ))}
-                {chapter.data.experiments.map((exp) => (
-                  <span class="rounded-full bg-[var(--color-evict-soft)] px-2.5 py-0.5 font-medium text-[var(--color-evict)]">
-                    🧪 {exp}
-                  </span>
-                ))}
               </div>
 
               <a
                 href={chapterUrl(locale, chapter.data.chapterSlug)}
                 class="font-mono text-[11px] text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
-                title={isRu ? 'Отдельная ссылка на главу' : 'Standalone chapter permalink'}
               >
-                {isRu ? 'отдельная ссылка ↗' : 'permalink ↗'}
+                {isRu ? 'пермалинк ↗' : 'permalink ↗'}
               </a>
             </div>
 
-            <h2 class="font-editorial text-3xl font-bold tracking-tight text-[var(--text-primary)] sm:text-4xl">
+            <h2 class="mt-3 font-editorial text-3xl font-bold leading-tight tracking-tight text-[var(--text-primary)] sm:text-[2.35rem]">
               {chapter.data.title}
             </h2>
-            <p class="mt-3 text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
+            <p class="mt-3 max-w-2xl text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
               {chapter.data.subtitle}
             </p>
           </header>
@@ -290,7 +250,7 @@ const renderedChapters = await Promise.all(
             link.setAttribute('data-active', link.getAttribute('data-target') === topId ? 'true' : 'false');
           });
         },
-        { rootMargin: '-15% 0px -70% 0px', threshold: 0 },
+        { rootMargin: '-12% 0px -72% 0px', threshold: 0 },
       );
       observedEls.forEach((el) => observer.observe(el));
     }
@@ -298,8 +258,12 @@ const renderedChapters = await Promise.all(
     window.addEventListener('handbook:role-track', (ev) => {
       const role = ev.detail;
       document.querySelectorAll('[data-toc-group]').forEach((group) => {
+        if (role === 'all') {
+          group.style.opacity = '1';
+          return;
+        }
         const paths = (group.getAttribute('data-paths') || '').split(',');
-        group.style.opacity = paths.includes(role) ? '1' : '0.45';
+        group.style.opacity = paths.includes(role) ? '1' : '0.35';
       });
     });
   </script>

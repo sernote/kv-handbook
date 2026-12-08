@@ -1,46 +1,50 @@
 import { useState } from 'react';
 import { t, type Locale } from '@/i18n';
 
-export type RoleTrack = 'cto' | 'product' | 'infra';
+export type RoleTrack = 'all' | 'cto' | 'product' | 'infra';
 
 interface Props {
   locale: Locale;
 }
 
 const TRACK_PARTS: Record<RoleTrack, number[]> = {
+  all: [0, 1, 2, 3, 4, 5, 6, 7],
   cto: [0, 5, 7],
   product: [0, 5, 6, 7],
   infra: [0, 1, 2, 3, 4, 5, 6, 7],
 };
 
 export default function ReadingPathPicker({ locale }: Props) {
-  const [selected, setSelected] = useState<RoleTrack>('infra');
+  const [selected, setSelected] = useState<RoleTrack>('all');
   const dict = t(locale);
+  const isRu = locale === 'ru';
 
-  const tracks: { id: RoleTrack; title: string; desc: string; focus: string; accent: string }[] = [
+  const tracks: { id: RoleTrack; label: string; focus: string }[] = [
+    {
+      id: 'all',
+      label: isRu ? 'Вся книга (0–7)' : 'Full Book (0–7)',
+      focus: isRu
+        ? 'Сквозное чтение от карты 5 плоскостей и KV-движков до агентов и экономики'
+        : 'Complete vertical read from the 5 cache planes and GPU engines to agents and unit economics',
+    },
     {
       id: 'cto',
-      title: dict.paths.ctoTitle,
-      desc: dict.paths.ctoDesc,
+      label: 'CTO / CAIO',
       focus: dict.paths.ctoFocus,
-      accent: 'var(--color-write)',
     },
     {
       id: 'product',
-      title: dict.paths.productTitle,
-      desc: dict.paths.productDesc,
+      label: isRu ? 'AI Product и агенты' : 'AI Product & Agents',
       focus: dict.paths.productFocus,
-      accent: 'var(--color-hit)',
     },
     {
       id: 'infra',
-      title: dict.paths.infraTitle,
-      desc: dict.paths.infraDesc,
+      label: isRu ? 'ML и инфра' : 'ML & Infra',
       focus: dict.paths.infraFocus,
-      accent: 'var(--color-evict)',
     },
   ];
 
+  const current = tracks.find((tr) => tr.id === selected) ?? tracks[0];
   const activeParts = TRACK_PARTS[selected];
 
   function handleSelect(id: RoleTrack) {
@@ -51,57 +55,44 @@ export default function ReadingPathPicker({ locale }: Props) {
   }
 
   return (
-    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-xs">
-      <div className="mb-4">
-        <h2 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
-          {dict.paths.heading}
-        </h2>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">{dict.paths.subheading}</p>
-      </div>
-
-      <div className="grid gap-3 md:grid-cols-3">
+    <div className="flex flex-col gap-3 border-t border-[var(--border-subtle)] pt-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          {isRu ? 'Маршрут:' : 'Track:'}
+        </span>
         {tracks.map((track) => {
-          const isActive = selected === track.id;
+          const active = selected === track.id;
           return (
             <button
               key={track.id}
               type="button"
               onClick={() => handleSelect(track.id)}
-              className={`cursor-pointer rounded-xl border p-4 text-left transition ${
-                isActive
-                  ? 'border-[var(--text-primary)] bg-[var(--bg-subtle)] shadow-xs'
-                  : 'border-[var(--border-subtle)] bg-transparent hover:bg-[var(--bg-subtle)]/60'
+              className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition ${
+                active
+                  ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-page)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-bold text-[var(--text-primary)]">{track.title}</span>
-                <span
-                  className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: track.accent }}
-                />
-              </div>
-              <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-                {track.desc}
-              </p>
-              <p className="mt-3 text-xs font-medium text-[var(--text-primary)]">{track.focus}</p>
+              {track.label}
             </button>
           );
         })}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-4 text-xs text-[var(--text-secondary)]">
-        <span className="font-semibold text-[var(--text-primary)]">
-          {dict.paths.recommendedBadge}:
-        </span>
-        {activeParts.map((num) => (
-          <span
-            key={num}
-            className="rounded-full bg-[var(--color-hit-soft)] px-2.5 py-0.5 font-mono font-semibold text-[var(--color-hit)]"
-          >
-            {dict.ui.partPrefix} {num}
-          </span>
-        ))}
+      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+        <span className="hidden xl:inline">{current.focus}</span>
+        <div className="flex items-center gap-1">
+          {activeParts.map((num) => (
+            <a
+              key={num}
+              href={`#part-${num}`}
+              className="rounded border border-[var(--color-hit)]/30 bg-[var(--color-hit-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--color-hit)] transition hover:opacity-80"
+            >
+              {String(num).padStart(2, '0')}
+            </a>
+          ))}
+        </div>
       </div>
-    </section>
+    </div>
   );
 }

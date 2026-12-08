@@ -14,31 +14,36 @@ const dict = t(locale);
 ---
 
 <aside
-  class="my-8 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-xs"
+  class="my-8 border-l-2 border-[var(--color-hit)] bg-[var(--bg-subtle)]/55 px-5 py-4"
   aria-label={dict.editorial.decisionSummaryTitle}
 >
-  <div class="mb-3 flex items-center gap-2">
-    <span class="inline-block h-2.5 w-2.5 rounded-full bg-[var(--color-hit)]"></span>
-    <span class="text-xs font-semibold tracking-wider uppercase text-[var(--text-secondary)]">
-      {dict.editorial.decisionSummaryTitle}
-    </span>
+  <div class="mb-3 font-mono text-[11px] font-bold tracking-wider uppercase text-[var(--color-hit)]">
+    {dict.editorial.decisionSummaryTitle}
   </div>
-  <dl class="grid gap-3 text-sm sm:grid-cols-2">
-    <div class="rounded-lg bg-[var(--bg-subtle)] p-3">
-      <dt class="font-semibold text-[var(--text-primary)]">{dict.editorial.costLabel}</dt>
-      <dd class="mt-1 text-[var(--text-secondary)]">{cost}</dd>
+  <dl class="grid gap-x-6 gap-y-3.5 text-sm sm:grid-cols-2">
+    <div class="border-t border-[var(--border-subtle)] pt-2.5">
+      <dt class="font-mono text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+        {dict.editorial.costLabel}
+      </dt>
+      <dd class="mt-1 leading-relaxed text-[var(--text-primary)]">{cost}</dd>
     </div>
-    <div class="rounded-lg bg-[var(--bg-subtle)] p-3">
-      <dt class="font-semibold text-[var(--text-primary)]">{dict.editorial.latencyLabel}</dt>
-      <dd class="mt-1 text-[var(--text-secondary)]">{latency}</dd>
+    <div class="border-t border-[var(--border-subtle)] pt-2.5">
+      <dt class="font-mono text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+        {dict.editorial.latencyLabel}
+      </dt>
+      <dd class="mt-1 leading-relaxed text-[var(--text-primary)]">{latency}</dd>
     </div>
-    <div class="rounded-lg bg-[var(--bg-subtle)] p-3">
-      <dt class="font-semibold text-[var(--text-primary)]">{dict.editorial.riskLabel}</dt>
-      <dd class="mt-1 text-[var(--text-secondary)]">{risk}</dd>
+    <div class="border-t border-[var(--border-subtle)] pt-2.5">
+      <dt class="font-mono text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+        {dict.editorial.riskLabel}
+      </dt>
+      <dd class="mt-1 leading-relaxed text-[var(--text-primary)]">{risk}</dd>
     </div>
-    <div class="rounded-lg bg-[var(--bg-subtle)] p-3">
-      <dt class="font-semibold text-[var(--text-primary)]">{dict.editorial.takeawayLabel}</dt>
-      <dd class="mt-1 text-[var(--text-secondary)]">{takeaway}</dd>
+    <div class="border-t border-[var(--border-subtle)] pt-2.5">
+      <dt class="font-mono text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+        {dict.editorial.takeawayLabel}
+      </dt>
+      <dd class="mt-1 leading-relaxed text-[var(--text-primary)]">{takeaway}</dd>
     </div>
   </dl>
 </aside>

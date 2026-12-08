@@ -1,0 +1,107 @@
+---
+import type { Locale } from '@/i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const isRu = locale === 'ru';
+---
+
+<div class="figure-canvas relative overflow-hidden rounded-xl border border-[var(--border-subtle)] p-4 sm:p-5">
+  <div class="mb-2 flex items-center justify-between font-mono text-[10px] tracking-wider uppercase text-[var(--text-muted)]">
+    <span>{isRu ? 'Иерархия KV и префикс-кэша' : 'KV & Prefix Memory Hierarchy'}</span>
+    <span>HBM → DRAM → 4 KiB NVMe</span>
+  </div>
+
+  <svg viewBox="0 0 460 310" class="w-full h-auto" role="img" aria-label="KV & Prefix Caching Architecture">
+    <defs>
+      <marker id="hero-arrow-hit" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--color-hit)" />
+      </marker>
+      <marker id="hero-arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--text-muted)" />
+      </marker>
+      <marker id="hero-arrow-drift" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--color-drift)" />
+      </marker>
+    </defs>
+
+    <!-- Tier 1: Agent / Request Stream -->
+    <text x="12" y="20" fill="var(--text-muted)" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600">
+      01 · {isRu ? 'ПОТОК ЗАПРОСОВ И АГЕНТОВ' : 'REQUEST & AGENT STREAM'}
+    </text>
+    <rect x="12" y="28" width="96" height="30" rx="5" fill="var(--color-hit-soft)" stroke="var(--color-hit)" stroke-width="1.2" />
+    <text x="60" y="47" text-anchor="middle" fill="var(--color-hit)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="600">SYSTEM</text>
+
+    <rect x="114" y="28" width="104" height="30" rx="5" fill="var(--color-hit-soft)" stroke="var(--color-hit)" stroke-width="1.2" />
+    <text x="166" y="47" text-anchor="middle" fill="var(--color-hit)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="600">TOOLS / MCP</text>
+
+    <rect x="224" y="28" width="110" height="30" rx="5" fill="var(--color-hit-soft)" stroke="var(--color-hit)" stroke-width="1.2" />
+    <text x="279" y="47" text-anchor="middle" fill="var(--color-hit)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="600">HISTORY</text>
+
+    <rect x="340" y="28" width="108" height="30" rx="5" fill="var(--color-write-soft)" stroke="var(--color-write)" stroke-width="1.2" />
+    <text x="394" y="47" text-anchor="middle" fill="var(--color-write)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="600">TURN N (NEW)</text>
+
+    <!-- Down arrows to HBM -->
+    <line x1="60" y1="58" x2="60" y2="96" stroke="var(--color-hit)" stroke-width="1.4" marker-end="url(#hero-arrow-hit)" />
+    <line x1="166" y1="58" x2="166" y2="96" stroke="var(--color-hit)" stroke-width="1.4" marker-end="url(#hero-arrow-hit)" />
+    <line x1="279" y1="58" x2="279" y2="96" stroke="var(--color-hit)" stroke-width="1.4" marker-end="url(#hero-arrow-hit)" />
+    <line x1="394" y1="58" x2="394" y2="96" stroke="var(--text-muted)" stroke-width="1.3" stroke-dasharray="3 3" marker-end="url(#hero-arrow-muted)" />
+
+    <!-- Tier 2: GPU HBM Chained KV Blocks -->
+    <text x="12" y="92" fill="var(--text-muted)" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600">
+      02 · GPU HBM · PAGED KV HASH CHAIN
+    </text>
+    <rect x="12" y="102" width="90" height="44" rx="6" fill="var(--bg-surface)" stroke="var(--color-hit)" stroke-width="1.5" />
+    <text x="57" y="120" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">Block 0</text>
+    <text x="57" y="136" text-anchor="middle" fill="var(--color-hit)" font-size="9" font-family="JetBrains Mono, monospace">H₀ · HIT</text>
+
+    <line x1="102" y1="124" x2="122" y2="124" stroke="var(--color-hit)" stroke-width="1.5" marker-end="url(#hero-arrow-hit)" />
+
+    <rect x="124" y="102" width="90" height="44" rx="6" fill="var(--bg-surface)" stroke="var(--color-hit)" stroke-width="1.5" />
+    <text x="169" y="120" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">Block 1</text>
+    <text x="169" y="136" text-anchor="middle" fill="var(--color-hit)" font-size="9" font-family="JetBrains Mono, monospace">H₁ · HIT</text>
+
+    <line x1="214" y1="124" x2="234" y2="124" stroke="var(--color-hit)" stroke-width="1.5" marker-end="url(#hero-arrow-hit)" />
+
+    <rect x="236" y="102" width="90" height="44" rx="6" fill="var(--bg-surface)" stroke="var(--color-hit)" stroke-width="1.5" />
+    <text x="281" y="120" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">Block 2</text>
+    <text x="281" y="136" text-anchor="middle" fill="var(--color-hit)" font-size="9" font-family="JetBrains Mono, monospace">H₂ · HIT</text>
+
+    <line x1="326" y1="124" x2="346" y2="124" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#hero-arrow-muted)" />
+
+    <rect x="348" y="102" width="100" height="44" rx="6" fill="var(--color-write-soft)" stroke="var(--color-write)" stroke-width="1.5" />
+    <text x="398" y="120" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">Block 3</text>
+    <text x="398" y="136" text-anchor="middle" fill="var(--color-write)" font-size="9" font-family="JetBrains Mono, monospace">PREFILL</text>
+
+    <!-- Drift callout branch -->
+    <path d="M 169 146 L 169 178 L 222 178" fill="none" stroke="var(--color-drift)" stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#hero-arrow-drift)" />
+    <rect x="226" y="164" width="222" height="28" rx="5" fill="var(--color-drift-soft)" stroke="var(--color-drift)" stroke-width="1.1" />
+    <text x="337" y="182" text-anchor="middle" fill="var(--color-drift)" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600">
+      1-tok drift → 57.6× TTFT penalty (16K)
+    </text>
+
+    <!-- Tier 3: External KV & Cluster Fabric -->
+    <line x1="57" y1="146" x2="57" y2="220" stroke="var(--text-muted)" stroke-width="1.3" marker-end="url(#hero-arrow-muted)" />
+    <text x="12" y="216" fill="var(--text-muted)" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600">
+      03 · {isRu ? 'ВНЕШНИЙ KV И КЛАСТЕРНЫЙ ТРАНСПОРТ' : 'EXTERNAL KV & CLUSTER FABRIC'}
+    </text>
+
+    <rect x="12" y="226" width="138" height="68" rx="7" fill="var(--bg-surface)" stroke="var(--color-evict)" stroke-width="1.3" />
+    <text x="81" y="246" text-anchor="middle" fill="var(--color-evict)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">NVMe · MFlashKV</text>
+    <text x="81" y="263" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="Inter, sans-serif">4 KiB SSD pages</text>
+    <text x="81" y="278" text-anchor="middle" fill="var(--text-muted)" font-size="8.5" font-family="JetBrains Mono, monospace">16 tok INT8 = 4 KiB</text>
+
+    <rect x="160" y="226" width="140" height="68" rx="7" fill="var(--bg-surface)" stroke="var(--border-subtle)" stroke-width="1.3" />
+    <text x="230" y="246" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">DRAM · Mooncake</text>
+    <text x="230" y="263" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="Inter, sans-serif">LMCache / HiCache</text>
+    <text x="230" y="278" text-anchor="middle" fill="var(--text-muted)" font-size="8.5" font-family="JetBrains Mono, monospace">async DMA offload</text>
+
+    <rect x="310" y="226" width="138" height="68" rx="7" fill="var(--bg-surface)" stroke="var(--border-subtle)" stroke-width="1.3" />
+    <text x="379" y="246" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">RDMA · DualPath</text>
+    <text x="379" y="263" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-family="Inter, sans-serif">llm-d / Dynamo / NIXL</text>
+    <text x="379" y="278" text-anchor="middle" fill="var(--text-muted)" font-size="8.5" font-family="JetBrains Mono, monospace">PD disaggregation</text>
+  </svg>
+</div>
