@@ -69,9 +69,9 @@ export default function PrefixClinicWidget({ locale }: Props) {
         <div className="mt-3.5">
           <div className="mb-1.5 flex flex-wrap justify-between gap-2 font-mono text-xs tabular-nums">
             <span className="text-[var(--text-secondary)]">
-              {isRu ? 'Общий UTF-8 префикс: ' : 'Common UTF-8 prefix: '}
+              {isRu ? 'Канонизированный wire-JSON префикс (CI-прокси): ' : 'Canonicalized wire-JSON prefix (CI proxy): '}
               <strong style={{ color: isHealthy ? 'var(--color-hit)' : 'var(--color-drift)' }}>
-                {analysis.commonPrefixBytes.toLocaleString(numLocale)} / {analysis.totalBytesA.toLocaleString(numLocale)} B ({analysis.matchPct}%)
+                {analysis.commonPrefixBytes.toLocaleString(numLocale)} / {analysis.totalBytesA.toLocaleString(numLocale)} {isRu ? 'Б' : 'B'} ({analysis.matchPct}%)
               </strong>
             </span>
             <span className="text-[var(--text-muted)]">
@@ -163,8 +163,8 @@ export default function PrefixClinicWidget({ locale }: Props) {
 
       <figcaption className="mt-2.5 font-mono text-xs leading-relaxed text-[var(--text-muted)]">
         {isRu
-          ? 'Рисунок 7.2 — Упражнение по сериализации wire-payload для OpenAI Responses API в границах одного тенанта (org_acme_code_audit_v1). Показывает рост общего UTF-8 префикса по шагам; фактические чтения кэша в биллинге всегда подтверждаются счётчиками usage провайдера.'
-          : 'Figure 7.2 — OpenAI Responses API wire-payload serialization exercise scoped to one shared tenant (org_acme_code_audit_v1). Tracks exact common UTF-8 prefix bytes; confirm actual billed cache reads via provider usage counters.'}
+          ? 'Рисунок 7.2 — Упражнение по канонизации wire-JSON для OpenAI Responses API в границах одного тенанта (org_acme_code_audit_v1, статичный префикс > 1 024 токенов). Побайтовый дифф JSON.stringify(..., null, 2) служит CI-прокси регрессий: сервер OpenAI парсит JSON и рендерит сегменты (tools, instructions, text.format, input) в собственном порядке внутри бакета prompt_cache_key, а фактические чтения подтверждаются счётчиками usage.'
+          : 'Figure 7.2 — OpenAI Responses API wire-JSON canonicalization exercise scoped to one shared tenant (org_acme_code_audit_v1, static prefix > 1,024 tokens). The JSON.stringify(..., null, 2) byte diff acts as a deterministic CI regression proxy: OpenAI parses JSON and renders segments (tools, instructions, text.format, input) in server-defined token order inside the prompt_cache_key bucket; confirm billed reads via provider usage counters.'}
       </figcaption>
     </figure>
   );

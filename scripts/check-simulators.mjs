@@ -34,7 +34,11 @@ const ex3b = mod.calcRoofline('h100', 'deepseek-v3-mla', 'dram-pcie', 32768, 10)
 assert(ex3b.amortizedNetSavingsMs > ex3a.amortizedNetSavingsMs, 'Roofline Ex3: reuseCount slider must change amortizedNetSavingsMs');
 
 const l4Dram = mod.calcRoofline('l4', 'qwen3-8b-bf16', 'dram-pcie', 16384, 6);
-assert(l4Dram.effGBps === 24, `L4 PCIe Gen4 cap: expected 24 GB/s, got ${l4Dram.effGBps}`);
+assert(l4Dram.effGBps === 24, `L4 PCIe Gen4 cap (DRAM): expected 24 GB/s, got ${l4Dram.effGBps}`);
+const l4Rdma = mod.calcRoofline('l4', 'qwen3-8b-bf16', 'rdma-400g', 16384, 6);
+assert(l4Rdma.effGBps === 24, `L4 PCIe Gen4 cap (RDMA): expected 24 GB/s, got ${l4Rdma.effGBps}`);
+const qwen32b = mod.ROOFLINE_MODELS.find((m) => m.id === 'qwen3-32b-bf16');
+assert(qwen32b?.attnDim === 8192, `Qwen3-32B attnDim: expected 8192, got ${qwen32b?.attnDim}`);
 
 // 2. Routing Simulator checks
 for (const policy of ['round-robin', 'sticky-session', 'prefix-pure', 'prefix-queue']) {
@@ -123,6 +127,14 @@ for (let i = 0; i < 5; i++) {
   assert(!clinicResults[i].differsOnlyInInput, `Clinic Step ${i}: differsOnlyInInput must be false`);
 }
 assert(clinicResults[5].differsOnlyInInput && clinicResults[5].firstDiffKey === 'input', `Clinic Step 5: expected differsOnlyInInput=true & firstDiffKey='input'`);
+assert(clinicResults[5].commonPrefixBytes > 4500, `Clinic Step 5: expected >4500 UTF-8 bytes (>1,024 tokens), got ${clinicResults[5].commonPrefixBytes}`);
+
+// 4. Verify every RU rule category exists in AntiPatternCatalog.tsx RU_CATEGORIES
+const ruRules = JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'data', 'synced', 'rules.ru.json'), 'utf8'));
+const apCatalogSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'widgets', 'AntiPatternCatalog.tsx'), 'utf8');
+for (const r of ruRules.rules) {
+  assert(apCatalogSrc.includes(`'${r.category}':`), `AntiPatternCatalog RU_CATEGORIES missing slug "${r.category}" (from ${r.id})`);
+}
 
 if (errors.length > 0) {
   console.error('\nSimulator invariant check FAILED:');

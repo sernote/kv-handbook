@@ -109,7 +109,7 @@ export default function KvBlockHashSimulator({ locale }: Props) {
       setMutatedTokenIdx(29);
     } else if (id === 'salt') {
       setTenantB(true);
-      setMutatedTokenIdx(58);
+      setMutatedTokenIdx(null);
     }
   }
 
@@ -119,7 +119,7 @@ export default function KvBlockHashSimulator({ locale }: Props) {
       if (idx === mutatedTokenIdx) {
         if (preset === 'ap1') return '2026-12-08T16:45Z';
         if (preset === 'ap2') return 'git_diff*';
-        if (preset === 'ap3') return 'v1.4␣';
+        if (preset === 'ap3') return 'head)␣';
         return `${t.text}*`;
       }
       return t.text;
@@ -204,7 +204,7 @@ export default function KvBlockHashSimulator({ locale }: Props) {
     { id: 'ap1', label: isRu ? 'AP-1: Timestamp' : 'AP-1: Timestamp' },
     { id: 'ap2', label: isRu ? 'AP-2: Порядок tools' : 'AP-2: Tool Order' },
     { id: 'ap3', label: isRu ? 'AP-3: Пробел / BPE' : 'AP-3: Space / BPE' },
-    { id: 'salt', label: 'cache_salt (Tenant B)' },
+    { id: 'salt', label: isRu ? 'cache_salt (Тенант B)' : 'cache_salt (Tenant B)' },
   ];
 
   const pinPct = tenantB ? 0 : mutatedTokenIdx !== null ? (mutatedTokenIdx / 64) * 100 : 92;
@@ -460,19 +460,19 @@ export default function KvBlockHashSimulator({ locale }: Props) {
               <path d="M 354 73 C 396 73, 396 34, 440 34" fill="none" stroke="var(--color-hit)" strokeWidth="1.8" />
               <rect x="440" y="12" width="228" height="44" rx="7" fill="var(--bg-surface)" stroke="var(--color-hit)" strokeWidth="1.4" />
               <text x="554" y="31" textAnchor="middle" fill="var(--text-primary)" fontSize="10.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-                Request A (baseline)
+                {isRu ? 'Запрос A (базовый)' : 'Request A (baseline)'}
               </text>
               <text x="554" y="46" textAnchor="middle" fill="var(--text-secondary)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
-                tokens [{sim.radixMatchedTokens}..{sim.totalTokens - 1}]
+                {isRu ? 'токены' : 'tokens'} [{sim.radixMatchedTokens}..{sim.totalTokens - 1}]
               </text>
 
               <path d="M 354 93 C 396 93, 396 132, 440 132" fill="none" stroke="var(--color-drift)" strokeWidth="1.8" />
               <rect x="440" y="110" width="228" height="44" rx="7" fill="var(--color-drift-soft)" stroke="var(--color-drift)" strokeWidth="1.4" />
               <text x="554" y="129" textAnchor="middle" fill="var(--text-primary)" fontSize="10.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-                Request B ({isRu ? 'пересчёт' : 'recomputed'})
+                {isRu ? 'Запрос B (пересчёт)' : 'Request B (recomputed)'}
               </text>
               <text x="554" y="144" textAnchor="middle" fill="var(--color-drift)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
-                {sim.recomputed} tok cold prefill (vLLM: +{sim.unalignedTail} tail)
+                {sim.recomputed} {isRu ? `ток. холодный prefill (vLLM: +${sim.unalignedTail} хвост)` : `tok cold prefill (vLLM: +${sim.unalignedTail} tail)`}
               </text>
             </svg>
           </div>

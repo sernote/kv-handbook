@@ -20,7 +20,7 @@ import DualPathDiagram from '@/components/editorial/DualPathDiagram.astro';
 
 <DecisionSummary
   locale="en"
-  cost="Naive round-robin divides cache hit probability by replica count N, forcing every replica to pay cold prefill for the same shared prefixes."
+  cost="Naive round-robin can multiply cold misses by up to replica count N until every replica warms (and continuously whenever prefix churn outpaces KV capacity)."
   latency="Warm-replica pinning can worsen p99 TTFT if a hot worker builds a queue; prefix locality must always be balanced against live queue depth."
   risk="Router restarts, uninspected chat endpoints, streaming aborts counted as HTTP 200 successes, and mixed ingress paths silently corrupt routing metrics."
   takeaway="Apply the Routing Outcome Gate (p95/p99 client TTFT, capacity at SLO, queue skew, retries, recovery drills) — never optimize hit rate in isolation."

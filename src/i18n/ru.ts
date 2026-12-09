@@ -29,7 +29,7 @@ export const ru = {
     ctoDesc: 'Юнит-экономика, окупаемость платной записи, вендор-лок, ZDR и изоляция тенантов, build-vs-buy.',
     ctoFocus: 'Части 0 → 5 → 7 и короткие сводки для решений в каждой главе',
     productTitle: 'AI Product / Agent Engineer',
-    productDesc: 'API провайдеров, ловушки обёрток, 20-шаговые MCP-агенты, AP-15 и сохраняющая кэш compaction.',
+    productDesc: 'API провайдеров, ловушки обёрток, 15-шаговые MCP-агенты, AP-15 и сохраняющая кэш compaction.',
     productFocus: 'Части 0 → 5 → 6 → 7 и разбор AP-1–AP-15',
     infraTitle: 'ML / Inference / Platform Engineer',
     infraDesc: 'Внимание MLA/Mamba, vLLM/SGLang, MFlashKV 4 KiB NVMe, Dynamo, NIXL и DualPath.',

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Locale } from '@/i18n';
 import rulesEn from '@/data/synced/rules.en.json';
 import rulesRu from '@/data/synced/rules.ru.json';
@@ -10,17 +10,22 @@ interface Props {
 type SevFilter = 'all' | 'high' | 'medium';
 
 const RU_CATEGORIES: Record<string, string> = {
-  'prefix-instability': 'нестабильность префикса',
-  'serialization-drift': 'дрейф сериализации',
-  'tool-drift': 'дрейф инструментов',
+  'prefix-stability': 'стабильность префикса',
+  'tool-schema-stability': 'стабильность схем tools',
+  'rendering-stability': 'стабильность рендера',
+  'agent-tools': 'инструменты агента',
+  'history-stability': 'стабильность истории',
+  'framework-injection': 'вставки фреймворков',
   'routing-locality': 'роутинг и локальность',
-  'provider-semantics': 'семантика провайдера',
-  'usage-telemetry': 'телеметрия usage',
-  'cache-economics': 'экономика кэша',
-  'security-isolation': 'безопасность и изоляция',
+  'cold-prefix-fanout': 'распыление по репликам',
+  'cache-lifetime': 'срок жизни кэша (TTL)',
+  'cache-isolation': 'изоляция кэша',
+  'experiment-fragmentation': 'фрагментация A/B-тестов',
+  'explicit-cache-policy': 'политика явного кэша',
+  'continuity-state': 'состояние сессии',
+  'engine-config-compatibility': 'совместимость конфига движка',
   'cache-identity-compatibility': 'совместимость хэшей',
   'effort-continuity': 'стабильность effort',
-  'compaction-history': 'сжатие истории',
 };
 
 export default function AntiPatternCatalog({ locale }: Props) {
@@ -28,6 +33,18 @@ export default function AntiPatternCatalog({ locale }: Props) {
   const rules = isRu ? rulesRu.rules : rulesEn.rules;
   const [query, setQuery] = useState('');
   const [sev, setSev] = useState<SevFilter>('all');
+
+  useEffect(() => {
+    const syncHash = () => {
+      if (typeof window !== 'undefined' && /^#ap-/.test(window.location.hash)) {
+        setQuery('');
+        setSev('all');
+      }
+    };
+    syncHash();
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
 
   const sevLabel = (s: string) => {
     if (!isRu) return s;

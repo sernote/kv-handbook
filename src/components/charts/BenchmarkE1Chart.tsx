@@ -88,8 +88,8 @@ export default function BenchmarkE1Chart({ locale }: Props) {
             <div className="mt-0.5 font-editorial text-lg font-bold text-[var(--text-primary)]">
               {tab === 'sweep'
                 ? isRu
-                  ? 'Масштабирование TTFT: холодный prefill против тёплого APC (1K–16K)'
-                  : 'TTFT Scaling: Cold Prefill vs Warm APC (1K–16K Tokens)'
+                  ? 'Офлайн-латентность однотокенного вызова: холодный prefill против тёплого APC (1K–16K)'
+                  : 'Offline Single-Token Call Latency: Cold Prefill vs Warm APC (1K–16K Tokens)'
                 : isRu
                   ? 'Дрейф 1 токена в прогретом 4K-префиксе (block_size = 16)'
                   : '1-Token Mid-Prefix Drift Penalty at 4K Tokens (block_size = 16)'}

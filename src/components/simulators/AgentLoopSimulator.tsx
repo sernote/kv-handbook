@@ -60,7 +60,7 @@ export default function AgentLoopSimulator({ locale }: Props) {
             </div>
           </div>
           <span className="font-mono text-xs text-[var(--text-muted)]">
-            {isRu ? '12K база · +1,5K/шаг · $3/$0,30/$3,75/$15' : '12K base · +1.5K/turn · $3/$0.30/$3.75/$15'}
+            {isRu ? '12K база · +1,5K/шаг · профиль 0,1×/1,25× ($3/$0,30/$3,75/$15)' : '12K base · +1.5K/turn · generic 0.1×/1.25× ($3/$0.30/$3.75/$15)'}
           </span>
         </div>
 
@@ -121,7 +121,7 @@ export default function AgentLoopSimulator({ locale }: Props) {
             )}
           </span>
           <span>
-            <span className="text-[var(--text-muted)]">{isRu ? 'Доля чтений кэша: ' : 'Cached read share: '}</span>
+            <span className="text-[var(--text-muted)]">{isRu ? 'Доля чтений (15 шагов): ' : 'Cached read share (15 turns): '}</span>
             <strong style={{ color: sim.effectiveHitPct >= 75 ? 'var(--color-hit)' : 'var(--color-drift)' }}>
               {sim.effectiveHitPct}%
             </strong>

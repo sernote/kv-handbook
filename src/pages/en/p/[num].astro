@@ -1,0 +1,27 @@
+---
+import { getCollection } from 'astro:content';
+import PermalinkRedirect from '@/components/editorial/PermalinkRedirect.astro';
+
+export async function getStaticPaths() {
+  const chapters = await getCollection('chapters', (c) => c.data.locale === 'en');
+  return chapters.map((c) => ({
+    params: { num: String(c.data.partNumber) },
+    props: {
+      title: `Part ${c.data.partNumber}: ${c.data.title}`,
+      description: c.data.subtitle,
+      targetPath: `/en/chapters/${c.data.chapterSlug}/`,
+      ogImage: `/og/en/${c.data.chapterSlug}.png`,
+    },
+  }));
+}
+
+const { title, description, targetPath, ogImage } = Astro.props;
+---
+
+<PermalinkRedirect
+  locale="en"
+  title={title}
+  description={description}
+  targetPath={targetPath}
+  ogImage={ogImage}
+/>

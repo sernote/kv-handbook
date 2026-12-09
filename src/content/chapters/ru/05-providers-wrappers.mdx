@@ -2,7 +2,7 @@
 partNumber: 5
 chapterSlug: "05-providers-wrappers"
 locale: "ru"
-title: "Managed-провайдеры, гейтвеи и ловушки обёрток"
+title: "Managed-провайдеры, шлюзы и ловушки обёрток"
 subtitle: "Автоматическое и явное кэширование у 20 провайдеров и обёрток, Batch API и контракт учёта usage."
 summary: "Разбирает специфику провайдеров, платную запись, скрытые потери кэша в прокси/SDK и разницу счётчиков usage (включённых в input_tokens и раздельных)."
 status: "complete"
@@ -29,7 +29,7 @@ import ProviderMatrixWidget from '@/components/widgets/ProviderMatrixWidget';
 
 Управляемые API работают в двух режимах, причём многие флагманские провайдеры поддерживают **оба**, но с привязкой к конкретным моделям и эндпоинтам:
 - **Автоматическое (неявное, `implicit`) кэширование:** провайдер сам хэширует начало промпта без специальных маркеров (авторежим OpenAI, дисковый кэш DeepSeek, Gemini 4 и Interactions API, xAI; Mistral также документирует `prompt_cache_key` для routing affinity). Обычно без наценки за запись, но с коротким TTL по best effort и строгим порогом длины (например, **1 024 токена** на OpenAI GPT-5.6+).
-- **Явное (`explicit`) кэширование:** вы сами расставляете контрольные точки или создаёте объекты кэша (`cache_control` — включая верхнеуровневый `cache_control` для авторасстановки — у Anthropic; `prompt_cache_options` / `prompt_cache_breakpoint` в OpenAI Responses с тарифами 30m `1,25×`, 12h `2,5×` и retention до `24h` на поддерживаемых моделях; `cachePoint` в Bedrock Converse или `cache_control` в нативном Claude `InvokeModel`; объекты Context Caching с оплатой хранения в поддерживаемых моделях Gemini `generateContent`). Множитель чтения тоже зависит от модели (например, у Anthropic Opus/Sonnet 5.5 это `0,05×`, у Haiku 5.5 — `0,1×`, у Fable 5.2 — `0,025×`).
+- **Явное (`explicit`) кэширование:** вы сами расставляете контрольные точки или создаёте объекты кэша (`cache_control` — включая верхнеуровневый `cache_control` для авторасстановки — у Anthropic; `prompt_cache_options.ttl` (`30m` `1,25×`, `12h` `2,5×`) / `prompt_cache_breakpoint` в OpenAI GPT-5.6+ Responses — отдельно от legacy `prompt_cache_retention: "24h"` на моделях до 5.6; `cachePoint` в Bedrock Converse или `cache_control` в нативном Claude `InvokeModel`; объекты Context Caching с оплатой хранения в поддерживаемых моделях Gemini `generateContent`). Множитель чтения тоже зависит от модели (например, у Anthropic Opus/Sonnet 5.5 это `0,05×`, у Haiku 5.5 — `0,1×`, у Fable 5.2 — `0,025×`).
 
 <ProviderMatrixWidget client:visible locale="ru" />
 
@@ -55,7 +55,7 @@ import ProviderMatrixWidget from '@/components/widgets/ProviderMatrixWidget';
 
 Любой аудит рассыпается, если телеметрия не отличает **нулевые попадания** от **потерянных данных**. Закрепите четыре правила в нормализаторе `usage`:
 1. **Различайте знаменатель счётчиков:**
-   - **Включённые (`OpenAI`, `Gemini`):** `prompt_tokens_details.cached_tokens` (OpenAI Chat), `input_tokens_details.cached_tokens` (OpenAI Responses), `usageMetadata.cachedContentTokenCount` (Gemini `generateContent`) и `usage.total_cached_tokens` (Gemini Interactions) *уже входят* в общее число входных токенов. Если отдельно отдаётся платная запись, обычный вход = общий вход − чтения кэша − запись кэша.
+   - **Включённые (`OpenAI`, `Gemini`, `DeepSeek`):** `prompt_tokens_details.cached_tokens` (OpenAI Chat), `input_tokens_details.cached_tokens` (OpenAI Responses), `usageMetadata.cachedContentTokenCount` (Gemini `generateContent`), `usage.total_cached_tokens` (Gemini Interactions) и `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens` (DeepSeek, в сумме дающие полный вход) уже входят в общее число входных токенов. Если OpenAI отдельно отдаёт платную запись (`cache_write_tokens`), обычный вход = общий вход − чтения кэша − запись кэша.
    - **Раздельные (`Anthropic`):** `cache_read_input_tokens` и `cache_creation_input_tokens` идут *сверх* некэшированного `input_tokens`. Полный вход = `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`.
 2. **Не превращайте `null` и отсутствующие поля в `0`:** адаптер SDK, который отбросил `prompt_tokens_details` или `input_tokens_details`, даёт пробел в наблюдении, а не 0% hit rate.
 3. **Отделяйте счётчики провайдера от оценок токенизатора:** инструменты наблюдаемости (например, Langfuse) умеют оценивать токены по тексту запроса и ответа — это удобно для грубого учёта, но **не доказывает** чтение кэша.

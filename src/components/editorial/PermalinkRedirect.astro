@@ -13,7 +13,8 @@ const { locale, title, description, targetPath, ogImage } = Astro.props;
 const dict = t(locale);
 const fullTitle = `${title} — ${dict.site.title}`;
 const siteBase = Astro.site ?? new URL('https://kv-prefix-cache-handbook.pages.dev');
-const canonicalUrl = new URL(targetPath, siteBase).toString();
+const canonicalPath = targetPath.split('#')[0];
+const canonicalUrl = new URL(canonicalPath, siteBase).toString();
 const ogImageUrl = new URL(ogImage, siteBase).toString();
 ---
 
@@ -24,6 +25,7 @@ const ogImageUrl = new URL(ogImage, siteBase).toString();
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
+    <meta name="robots" content="noindex, follow" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href={canonicalUrl} />
     <meta property="og:type" content="article" />
@@ -31,9 +33,11 @@ const ogImageUrl = new URL(ogImage, siteBase).toString();
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:locale" content={locale === 'ru' ? 'ru_RU' : 'en_US'} />
     <meta property="og:image" content={ogImageUrl} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={fullTitle} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={fullTitle} />
     <meta name="twitter:description" content={description} />

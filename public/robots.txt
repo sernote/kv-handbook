@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://kv-prefix-cache-handbook.pages.dev/sitemap.xml

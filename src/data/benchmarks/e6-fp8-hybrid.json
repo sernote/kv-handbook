@@ -63,7 +63,8 @@
     "model": "Qwen/Qwen3.5-4B",
     "resolved_block_size": 576,
     "num_gpu_blocks": 417,
-    "kv_cache_tokens": 240192,
+    "kv_cache_tokens": null,
+    "kv_cache_tokens_note": "Group-aware kv_cache_size_tokens differs from num_gpu_blocks * block_size on hybrid architectures",
     "sweep": [
       {
         "label": "below_1_block",

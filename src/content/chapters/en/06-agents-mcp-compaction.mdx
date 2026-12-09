@@ -19,7 +19,7 @@ import AgentLoopSimulator from '@/components/simulators/AgentLoopSimulator';
 
 <DecisionSummary
   locale="en"
-  cost="In a 15-turn coding agent, 90% of input tokens are repeated prefix; breaking that prefix mid-loop raises trajectory cost by 1.7×–2.3× in the model below, and even more on longer sessions."
+  cost="In a 15-turn coding agent, 90% of input tokens are repeated prefix; breaking that prefix mid-loop raises trajectory cost by 1.5×–2.5× across the combinations modeled below, and even more on longer sessions."
   latency="Preserving the shared prefix avoids repeating full prefill on every turn as conversation history grows."
   risk="Naive rolling-window truncation, dynamic MCP tool injection, or top-level reasoning effort toggles silently invalidate cached prefixes."
   takeaway="Keep tools, schemas, and early anchors immutable; use allow-lists or deferred loading, native effort updates (AP-15), and billed checkpoint compaction."
@@ -31,7 +31,7 @@ In multi-turn agents, **“shorter prompt ≠ cheaper prompt”**. Dropping 500 
 
 Order every request strictly from **most static** to **most dynamic**:
 1. **Tool catalog & JSON schemas** (sorted canonically, `sort_keys=True`, no dynamic defaults).
-2. **Static system prompt** (role, policies, output rubric — zero timestamps, UUIDs, or `cwd`).
+2. **Static system prompt** (role, policies, output rubric — zero timestamps, UUIDs, or `cwd`; on OpenAI `GPT-6.2`, place stable system rules in the first `{"role": "developer"}` message of `input[]` rather than top-level `instructions`).
 3. **Static repository / project context** (repo map, architecture docs).
 4. **Semi-static memory** (updated only at explicit checkpoints, never rewritten every turn).
 5. **Append-only conversation & tool-call history**.
@@ -48,7 +48,7 @@ Three production patterns avoid `AP-4` without bloating tool selection:
 
 ## Mid-Conversation Reasoning & Effort Changes (AP-15)
 
-Teams often try to save cost by routing simple agent steps to `low` effort and hard steps to `high` effort. Toggling top-level `reasoning.effort` or `thinking.budget_tokens` mid-conversation rewrites the request configuration prefix and breaks the cache (`AP-15`). On Anthropic, also watch the **20-content-block lookback limit** in long tool loops: once a moving breakpoint sits 20+ blocks past the last write, it can miss an otherwise unchanged prefix.
+Teams often try to save cost by routing simple agent steps to `low` effort and hard steps to `high` effort. Toggling top-level `reasoning.effort` or `thinking.budget_tokens` mid-conversation rewrites the request configuration prefix and breaks the cache (`AP-15`; Simulator #5 models full-prefix invalidation as on OpenAI and Claude models that render thinking config ahead of tools/system, whereas models with independent system/tool breakpoints can still retain the static header). On Anthropic, also watch the **20-content-block lookback limit** in long tool loops: once a moving breakpoint sits 20+ blocks past the last write, it can miss an otherwise unchanged prefix.
 
 <Callout locale="en" type="warning" title="AP-15: Use native mid-conversation effort updates where supported">
 Hold top-level effort constant inside a cached conversation. On standard single-agent <code>gpt-6</code> / <code>gpt-6-astra</code> / <code>gpt-6-sol</code> / <code>gpt-6-luna</code> / <code>gpt-6.1-sol</code> routes, append a <code>configuration_update</code> input item (never in <code>pro mode</code>; during stateless compaction, preserve the returned compaction item and any following <code>configuration_update</code> in order). On supported Claude 5 / 5.1 / 5.2 / 5.5 models, append a <code>role: system</code> message with empty <code>content</code> and <code>output_config.effort</code> using the <code>mid-conversation-output-config-2026-07-01</code> beta header (on <code>claude-sonnet-5-5</code> and <code>claude-haiku-5-5</code>, vary effort only under <code>adaptive thinking</code> — never under <code>between_tools</code> or <code>disabled</code> thinking; note that compacting away that system message reverts later turns to the top-level or model default effort).
@@ -74,7 +74,7 @@ When a coding agent approaches the context limit, **how** you compact determines
 | **OpenAI Codex CLI** | Cache-sensitive prefix layout + native `configuration_update` + compaction | Verify wire payload stability across forks, compaction items, and effort updates |
 | **Manus** | Append-only context + logit/state-machine tool masking + filesystem pointers + tail recitation | Treat KV-cache hit rate as a primary production agent metric |
 | **Aider** | `--cache-prompts` + stable repository map placement | Keep repo map stable at the top; append file diffs at the tail |
-| **Other IDE/CLI agents** | Tool-list canonicalization + explicit cache breakpoints | Audit dynamic environment metadata (`cwd`, git branch, timestamps) for `AP-1`/`AP-6` |
+| **Cline / OpenCode / Warp** | Tool-list canonicalization + explicit cache breakpoints | Audit dynamic environment metadata (`cwd`, git branch, timestamps) for `AP-1`/`AP-6` |
 
 <MarginNote locale="en" label="Tail recitation trick (Manus)">
 Instead of updating a plan or checklist inside the system prompt (which breaks the prefix on every turn), append a short updated TODO summary at the <strong>very end</strong> of the conversation. The model still attends strongly to the tail while the static prefix stays cached across turns.

@@ -16,6 +16,7 @@ export interface ModelSpec {
   activeParamsB: number;
   layers: number;
   dModel: number;
+  attnDim?: number; // n_q * d_head when it differs from dModel
 }
 
 export interface TierSpec {
@@ -29,15 +30,15 @@ export interface TierSpec {
 
 export const ROOFLINE_GPUS: GpuSpec[] = [
   { id: 'l4', label: '1× NVIDIA L4 (PCIe Gen4)', effTflops: 65, pcieMaxGBps: 24 },
-  { id: 'h100', label: '1× NVIDIA H100 SXM (PCIe Gen5)', effTflops: 540, pcieMaxGBps: 48 },
-  { id: 'b200', label: '1× NVIDIA B200 (PCIe Gen5)', effTflops: 1240, pcieMaxGBps: 56 },
+  { id: 'h100', label: '1× NVIDIA H100 SXM (per-GPU / DP-attn rank)', effTflops: 540, pcieMaxGBps: 48 },
+  { id: 'b200', label: '1× NVIDIA B200 (per-GPU / DP-attn rank)', effTflops: 1240, pcieMaxGBps: 56 },
 ];
 
 export const ROOFLINE_MODELS: ModelSpec[] = [
   { id: 'qwen3-8b-bf16', label: 'Qwen3-8B · GQA BF16 (144 KiB/tok)', kvKiBPerTok: 144, activeParamsB: 8, layers: 36, dModel: 4096 },
   { id: 'qwen3-8b-fp8', label: 'Qwen3-8B · GQA FP8 (72 KiB/tok)', kvKiBPerTok: 72, activeParamsB: 8, layers: 36, dModel: 4096 },
-  { id: 'qwen3-32b-bf16', label: 'Qwen3-32B · GQA BF16 (256 KiB/tok)', kvKiBPerTok: 256, activeParamsB: 32, layers: 64, dModel: 5120 },
-  { id: 'deepseek-v3-mla', label: 'DeepSeek-V3 · MLA BF16 (68.6 KiB/tok)', kvKiBPerTok: 68.625, activeParamsB: 37, layers: 61, dModel: 7168 },
+  { id: 'qwen3-32b-bf16', label: 'Qwen3-32B · GQA BF16 (256 KiB/tok)', kvKiBPerTok: 256, activeParamsB: 32, layers: 64, dModel: 5120, attnDim: 8192 },
+  { id: 'deepseek-v3-mla', label: 'DeepSeek-V3 · MLA BF16 (68.6 KiB/tok · DP-attn rank)', kvKiBPerTok: 68.625, activeParamsB: 37, layers: 61, dModel: 7168 },
 ];
 
 export const ROOFLINE_TIERS: TierSpec[] = [
@@ -48,13 +49,15 @@ export const ROOFLINE_TIERS: TierSpec[] = [
 ];
 
 export function effectiveTierGBps(tier: TierSpec, gpu: GpuSpec): number {
-  return tier.usesHostPcie ? Math.min(tier.baseGBps, gpu.pcieMaxGBps) : tier.baseGBps;
+  // Any external KV transfer into a GPU is bounded by the GPU's host PCIe ceiling (e.g. 24 GB/s on L4 Gen4 x16)
+  return Math.min(tier.baseGBps, gpu.pcieMaxGBps);
 }
 
 export function calcRecomputeMs(tokens: number, model: ModelSpec, gpu: GpuSpec): number {
-  // Exact causal prefill FLOPs: 2 * N_active * S (GEMM) + 2 * L * d_model * S^2 (causal attention)
+  // First-order causal prefill FLOPs approximation: 2 * N_active * S (GEMM) + 2 * L * d_attn * S^2 (causal attention)
+  const attnDim = model.attnDim ?? model.dModel;
   const gemmFlops = 2 * model.activeParamsB * 1e9 * tokens;
-  const attnFlops = 2 * model.layers * model.dModel * tokens * tokens;
+  const attnFlops = 2 * model.layers * attnDim * tokens * tokens;
   const totalTflops = (gemmFlops + attnFlops) / 1e12;
   return (totalTflops / gpu.effTflops) * 1000.0;
 }
@@ -127,7 +130,7 @@ export function calcRoofline(
 }
 
 // ============================================================================
-// Simulator #3: Multi-Replica Routing & Eviction Cliff (True FIFO + Ready Time)
+// Simulator #3: Multi-Replica Routing & Eviction Cliff (Causal Event-Driven FIFO)
 // ============================================================================
 
 export type PolicyId = 'round-robin' | 'sticky-session' | 'prefix-pure' | 'prefix-queue';
@@ -180,10 +183,10 @@ export function runRoutingSim(
     }
   }
 
-  // Per-replica state: LRU entries only become readable after readyAtMs (prefill completion)
+  // Causal per-replica state: worker LRU mutations only execute at true FIFO startMs <= currentTime
   const lru: { prefix: string; readyAtMs: number }[][] = Array.from({ length: replicas }, () => []);
+  const queue: { reqIdx: number; arrivalMs: number; prefix: string }[][] = Array.from({ length: replicas }, () => []);
   const busyUntil: number[] = Array(replicas).fill(0);
-  const inFlightEnds: number[][] = Array.from({ length: replicas }, () => []);
   const stats: ReplicaStats[] = Array.from({ length: replicas }, (_, id) => ({
     id,
     hits: 0,
@@ -193,20 +196,64 @@ export function runRoutingSim(
     kvFillPct: 0,
   }));
 
-  const ttfts: number[] = [];
+  const ttfts: number[] = new Array(totalReqs).fill(0);
   let totalHits = 0;
+
+  function advanceReplica(r: number, upToMs: number) {
+    const q = queue[r];
+    const cache = lru[r];
+    while (q.length > 0) {
+      const next = q[0];
+      const startMs = Math.max(busyUntil[r], next.arrivalMs);
+      if (startMs > upToMs) break;
+      q.shift();
+
+      const hitIdx = cache.findIndex((e) => e.prefix === next.prefix && e.readyAtMs <= startMs);
+      const isHit = hitIdx !== -1;
+      const prefillMs = isHit ? 65 : 520;
+      const prefillEndMs = startMs + prefillMs;
+      const finishMs = prefillEndMs + 95;
+
+      if (isHit) {
+        totalHits += 1;
+        stats[r].hits += 1;
+        const [entry] = cache.splice(hitIdx, 1);
+        cache.push(entry); // preserve original readyAtMs
+      } else {
+        const existingIdx = cache.findIndex((e) => e.prefix === next.prefix);
+        if (existingIdx !== -1) {
+          cache[existingIdx].readyAtMs = Math.min(cache[existingIdx].readyAtMs, prefillEndMs);
+          const [entry] = cache.splice(existingIdx, 1);
+          cache.push(entry);
+        } else {
+          if (cache.length >= capSlots) {
+            cache.shift();
+            stats[r].evictions += 1;
+          }
+          cache.push({ prefix: next.prefix, readyAtMs: prefillEndMs });
+        }
+      }
+
+      ttfts[next.reqIdx] = prefillEndMs - next.arrivalMs;
+      busyUntil[r] = finishMs;
+    }
+  }
 
   for (let i = 0; i < requests.length; i++) {
     const req = requests[i];
+    const t = req.arrivalMs;
 
-    // Prune completed requests to get true FIFO active queue count
+    // Advance all replicas strictly up to arrival time t before router inspects state
     for (let r = 0; r < replicas; r++) {
-      inFlightEnds[r] = inFlightEnds[r].filter((endT) => endT > req.arrivalMs);
+      advanceReplica(r, t);
     }
 
-    const queueMsAtArrival = busyUntil.map((t) => Math.max(0, t - req.arrivalMs));
     const hasReadyPrefix = (r: number, pref: string) =>
-      lru[r].some((e) => e.prefix === pref && e.readyAtMs <= req.arrivalMs);
+      lru[r].some((e) => e.prefix === pref && e.readyAtMs <= t);
+
+    const estQueueWaitMs = (r: number) =>
+      Math.max(0, busyUntil[r] - t) +
+      queue[r].reduce((acc, job) => acc + (hasReadyPrefix(r, job.prefix) ? 160 : 615), 0);
 
     let chosen = 0;
     if (policy === 'round-robin') {
@@ -221,7 +268,7 @@ export function runRoutingSim(
       for (let r = 0; r < replicas; r++) {
         const isWarm = hasReadyPrefix(r, req.prefix);
         const estPrefill = isWarm ? 65 : 520;
-        const score = queueMsAtArrival[r] + estPrefill;
+        const score = estQueueWaitMs(r) + estPrefill;
         if (score < bestScore) {
           bestScore = score;
           chosen = r;
@@ -229,41 +276,17 @@ export function runRoutingSim(
       }
     }
 
-    const startMs = Math.max(busyUntil[chosen], req.arrivalMs);
-    const cache = lru[chosen];
-    const hitIdx = cache.findIndex((e) => e.prefix === req.prefix && e.readyAtMs <= startMs);
-    const isHit = hitIdx !== -1;
-    const prefillMs = isHit ? 65 : 520;
-    const prefillEndMs = startMs + prefillMs;
-    const finishMs = prefillEndMs + 95;
-
-    if (isHit) {
-      totalHits += 1;
-      stats[chosen].hits += 1;
-      const [entry] = cache.splice(hitIdx, 1);
-      cache.push(entry);
-    } else {
-      // Remove any stale pending entry for the same prefix, or evict LRU if full
-      const existingIdx = cache.findIndex((e) => e.prefix === req.prefix);
-      if (existingIdx !== -1) {
-        cache.splice(existingIdx, 1);
-      } else if (cache.length >= capSlots) {
-        cache.shift();
-        stats[chosen].evictions += 1;
-      }
-      cache.push({ prefix: req.prefix, readyAtMs: prefillEndMs });
-    }
-
-    const ttft = prefillEndMs - req.arrivalMs;
-    ttfts.push(ttft);
-
-    busyUntil[chosen] = finishMs;
-    inFlightEnds[chosen].push(finishMs);
+    queue[chosen].push({ reqIdx: i, arrivalMs: t, prefix: req.prefix });
     stats[chosen].total += 1;
-    stats[chosen].peakQueue = Math.max(stats[chosen].peakQueue, inFlightEnds[chosen].length);
+    advanceReplica(chosen, t);
+
+    const activeCount = (busyUntil[chosen] > t ? 1 : 0) + queue[chosen].length;
+    stats[chosen].peakQueue = Math.max(stats[chosen].peakQueue, activeCount);
   }
 
+  // Drain all remaining queued requests
   for (let r = 0; r < replicas; r++) {
+    advanceReplica(r, Infinity);
     stats[r].kvFillPct = Math.round((lru[r].length / capSlots) * 100);
   }
 

@@ -29,7 +29,7 @@ export const en = {
     ctoDesc: 'Unit economics, paid-write break-even, vendor lock-in, ZDR & tenant isolation, build-vs-buy.',
     ctoFocus: 'Parts 0 → 5 → 7 + 60-sec Decision Summaries in every deep chapter',
     productTitle: 'AI Product / Agent Engineer',
-    productDesc: 'Provider APIs, wrapper traps, 20-turn MCP agent loops, AP-15 effort continuity, compaction.',
+    productDesc: 'Provider APIs, wrapper traps, 15-turn MCP agent loops, AP-15 effort continuity, compaction.',
     productFocus: 'Parts 0 → 5 → 6 → 7 + AP-1–AP-15 Clinic',
     infraTitle: 'ML / Inference / Platform Engineer',
     infraDesc: 'MLA/Mamba attention, vLLM/SGLang, MFlashKV 4 KiB NVMe, Dynamo, NIXL, DualPath.',

@@ -22,12 +22,14 @@ export const GET: APIRoute = async ({ site }) => {
     <loc>${p.en}</loc>
     <xhtml:link rel="alternate" hreflang="en" href="${p.en}" />
     <xhtml:link rel="alternate" hreflang="ru" href="${p.ru}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${p.en}" />
     <priority>${p.priority}</priority>
   </url>`,
       `  <url>
     <loc>${p.ru}</loc>
     <xhtml:link rel="alternate" hreflang="en" href="${p.en}" />
     <xhtml:link rel="alternate" hreflang="ru" href="${p.ru}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${p.en}" />
     <priority>${p.priority}</priority>
   </url>`,
     ])

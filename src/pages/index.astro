@@ -1,17 +1,50 @@
 ---
 import { localeHome } from '@/lib/paths';
-const enUrl = localeHome('en');
-const ruUrl = localeHome('ru');
+
+const enPath = localeHome('en');
+const ruPath = localeHome('ru');
+const siteBase = Astro.site ?? new URL('https://kv-prefix-cache-handbook.pages.dev');
+const enUrl = new URL(enPath, siteBase).toString();
+const ruUrl = new URL(ruPath, siteBase).toString();
+const ogImageUrl = new URL('/og/en/home.png', siteBase).toString();
+const title = 'The Prefix & KV Caching Handbook';
+const description =
+  'Interactive bilingual (EN + RU) engineering reference: GPU KV-cache physics, vLLM/SGLang engines, memory offloading, multi-replica routing, 20 providers, agent harnesses, and honest ROI.';
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="refresh" content={`0;url=${enUrl}`} />
-    <title>The Prefix & KV Caching Handbook</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={enUrl} />
+    <link rel="alternate" hreflang="en" href={enUrl} />
+    <link rel="alternate" hreflang="ru" href={ruUrl} />
+    <link rel="alternate" hreflang="x-default" href={enUrl} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={title} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={enUrl} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="ru_RU" />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={title} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <meta http-equiv="refresh" content={`0;url=${enPath}`} />
+    <script is:inline define:vars={{ enPath }}>
+      window.location.replace(enPath);
+    </script>
   </head>
-  <body style="font-family: system-ui, sans-serif; padding: 2rem;">
-    <p>Redirecting to <a href={enUrl}>English</a> · <a href={ruUrl}>Русский</a></p>
+  <body style="font-family: system-ui, -apple-system, sans-serif; padding: 2rem; color: #18181b; background: #faf9f6;">
+    <p>Redirecting to <a href={enPath} style="color: #047857; font-weight: 600;">English</a> · <a href={ruPath} style="color: #047857; font-weight: 600;">Русский</a></p>
   </body>
 </html>

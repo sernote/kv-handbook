@@ -159,12 +159,14 @@ export default function HonestRoiCalculator({ locale }: Props) {
               <option value={1.0}>{isRu ? '1,0× (без наценки за запись)' : '1.0× (no write surcharge)'}</option>
               <option value={1.25}>{isRu ? '1,25× (OpenAI 30m / Anthropic 5m)' : '1.25× (OpenAI 30m / Anthropic 5m)'}</option>
               <option value={2.0}>{isRu ? '2,0× (Anthropic 1h TTL)' : '2.0× (Anthropic 1h TTL)'}</option>
+              <option value={2.5}>{isRu ? '2,5× (OpenAI 12h TTL)' : '2.5× (OpenAI 12h TTL)'}</option>
             </select>
           </label>
 
           <label className="block font-mono text-xs">
             <span className="mb-1 block text-[var(--text-muted)]">{isRu ? 'Множитель чтения (α_r)' : 'Read multiplier (α_r)'}</span>
             <select value={readMult} onChange={(e) => setReadMult(Number(e.target.value))} className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs text-[var(--text-primary)]">
+              <option value={0.025}>{isRu ? '0,025× (скидка 97,5%, Fable 5.2)' : '0.025× (97.5% off, Fable 5.2)'}</option>
               <option value={0.05}>{isRu ? '0,05× (скидка 95%, Opus/Sonnet 5.5)' : '0.05× (95% off, Opus/Sonnet 5.5)'}</option>
               <option value={0.1}>{isRu ? '0,1× (скидка 90%)' : '0.1× (90% off)'}</option>
               <option value={0.25}>{isRu ? '0,25× (скидка 75%)' : '0.25× (75% off)'}</option>
@@ -241,7 +243,7 @@ export default function HonestRoiCalculator({ locale }: Props) {
               {isRu ? 'за 1M (in/out)' : 'per 1M (in/out)'}
             </span>
             <span>
-              {isRu ? 'Наблюдаемая доля чтений: ' : 'Observed read rate: '}
+              {isRu ? 'Расчётная доля чтений: ' : 'Modeled read share: '}
               <strong className="text-[var(--text-primary)]">
                 {roi.observedReadSharePct.toLocaleString(numLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%
               </strong>

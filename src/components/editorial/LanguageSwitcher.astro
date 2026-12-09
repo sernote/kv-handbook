@@ -24,12 +24,16 @@ const dict = t(locale);
 <script is:inline>
   document.querySelectorAll('[data-lang-switcher]').forEach((el) => {
     el.addEventListener('click', (e) => {
+      const currentHash = window.location.hash || '';
+      const isDeepCitation = /^#(ap-|sim-|exp-)/.test(currentHash);
       const hasLiveAnchor = typeof window.__activeHandbookAnchor === 'string';
-      const anchor = hasLiveAnchor
-        ? window.__activeHandbookAnchor
-          ? '#' + window.__activeHandbookAnchor
-          : ''
-        : window.location.hash;
+      const anchor = isDeepCitation
+        ? currentHash
+        : hasLiveAnchor
+          ? window.__activeHandbookAnchor
+            ? '#' + window.__activeHandbookAnchor
+            : ''
+          : currentHash;
       if (anchor) {
         e.preventDefault();
         window.location.href = el.getAttribute('href') + anchor;

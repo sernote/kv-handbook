@@ -7,11 +7,11 @@
       "plane": "provider_prompt",
       "mode": "both",
       "source_ref": "references/openai.md",
-      "last_reviewed": "2026-09-30",
+      "last_reviewed": "2026-12-08",
       "source_sha256": "de60ddbe328911ed40371a298fb65ad03f1c5edc0d2481e4f3cf431505ead1b9",
       "official_doc_url": "https://developers.openai.com/api/docs/guides/prompt-caching",
-      "notes_en": "1,024-token floor on GPT-5.6+; Chat (prompt_tokens_details) vs Responses (input_tokens_details), Responses paid-write tiers (30m 1.25×, 12h 2.5×, up-to 24h retention on supported models), prompt_cache_key for routing affinity/accounting (not machine pinning), and configuration_update for AP-15.",
-      "notes_ru": "Порог 1 024 токена на GPT-5.6+; Chat (prompt_tokens_details) и Responses (input_tokens_details), платная запись в Responses (30m 1,25×, 12h 2,5×, retention до 24h на поддерживаемых моделях), prompt_cache_key для routing affinity и учёта (без жёсткого пина к узлу), configuration_update против AP-15."
+      "notes_en": "1,024-token floor on GPT-5.6+; Chat (prompt_tokens_details) vs Responses (input_tokens_details), GPT-5.6+ prompt_cache_options.ttl (30m 1.25×, 12h 2.5×) vs legacy pre-5.6 prompt_cache_retention (24h), prompt_cache_key for routing affinity/accounting (not machine pinning), and configuration_update for AP-15.",
+      "notes_ru": "Порог 1 024 токена на GPT-5.6+; Chat (prompt_tokens_details) и Responses (input_tokens_details), на GPT-5.6+ prompt_cache_options.ttl (30m 1,25×, 12h 2,5×) против legacy prompt_cache_retention (24h до 5.6), prompt_cache_key для routing affinity и учёта (без жёсткого пина к узлу), configuration_update против AP-15."
     },
     {
       "id": "anthropic",
@@ -19,7 +19,7 @@
       "plane": "provider_prompt",
       "mode": "both",
       "source_ref": "references/anthropic.md",
-      "last_reviewed": "2026-09-22",
+      "last_reviewed": "2026-12-08",
       "source_sha256": "05fc41833f84079d53d7b49b9ea49fd74a4c5dc78d37edb52ad5956584e3cd9d",
       "official_doc_url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
       "notes_en": "Explicit cache_control breakpoints and top-level cache_control automatic mode, 5m (1.25×) / 1h (2×) writes, model-specific read rates (Opus/Sonnet 5.5 0.05×, Haiku 5.5 0.1×, Fable 5.2 0.025×), additive usage counters, 20-block lookback boundary, and per-message output_config.effort (mid-conversation-output-config-2026-07-01).",
@@ -119,7 +119,7 @@
       "source_sha256": "6924a2e72d2ed4cc9d0c017028d870479e3dcb6e62e6711169ef28dcc6e6b157",
       "official_doc_url": "https://platform.minimax.io/docs",
       "notes_en": "OpenAI/Anthropic-compatible endpoints with prefix caching; research also pioneered MFlashKV 4 KiB NVMe page-aligned KV offloading.",
-      "notes_ru": "OpenAI/Anthropic-совместимые эндпоинты с префикс-кэшем; команда также разработала открытый движок MFlashKV с выравниванием KV под 4 KiB страницы NVMe."
+      "notes_ru": "OpenAI/Anthropic-совместимые эндпоинты с префикс-кэшем; команда также опубликовала исследовательскую архитектуру MFlashKV с выравниванием KV под 4 КиБ страницы NVMe."
     },
     {
       "id": "mistral",

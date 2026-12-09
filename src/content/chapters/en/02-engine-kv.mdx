@@ -20,8 +20,8 @@ import BenchmarkE1Chart from '@/components/charts/BenchmarkE1Chart';
 
 <DecisionSummary
   locale="en"
-  cost="One changed token at index 0 of a 16K prompt invalidates every downstream block hash, turning a ~97 ms warm hit into a ~5,790 ms cold prefill (59.8× slower)."
-  latency="Warm vLLM APC (CUDA Graphs, 32-token suffix) holds TTFT nearly flat (~73–97 ms) from 1K to 16K tokens, while cold prefill scales linearly through 4K and bends upward by 16K."
+  cost="On an NVIDIA L4 (vLLM 0.35.0, Qwen3-8B), 16K offline single-token call latency drops from 5,790.5 ms cold to 96.9 ms warm p50 (59.8×); a 1-token mutation at index 0 (inferred from our 4K drift probe) forces full cold recompute."
+  latency="Warm vLLM APC (CUDA Graphs, 32-token suffix) holds offline single-token call latency nearly flat (~73–97 ms, including a ~73 ms host/IPC floor) from 1K to 16K tokens."
   risk="Hidden BPE boundary shifts, JSON key ordering, or mismatched PYTHONHASHSEED silently drop hits with zero error logs."
   takeaway="Lock down canonical rendering, match block granularity to your workload, and verify block-level hit telemetry before scaling GPU replicas."
 />
@@ -71,8 +71,8 @@ We ran **Experiment E1** (`notebooks/e1_vllm_apc_block_sweep.py`) on a single **
 <BenchmarkE1Chart client:visible locale="en" />
 
 Three concrete observations from the measured curves:
-1. **Warm TTFT stays nearly flat while cold prefill climbs steeply:** at 16K tokens (`block_size = 16`), cold prefill takes **5,790.5 ms**, while warm APC responds in **96.9 ms** `p50` (`97.5 ms` `p95`, **59.8× speedup**). From 1K to 4K, cold prefill scales nearly linearly (GEMM-bound at ~0.29 ms/tok); quadratic attention visibly bends the curve between 8K and 16K (~0.35 ms/tok).
-2. **`block_size = 16` vs `32` trades tiny read overhead for unaligned tail waste:** on aligned 16K prefixes, `block_size = 32` is ~1.7 ms faster on warm reads (`95.1 ms` vs `96.9 ms`). On the unaligned `4,127`-token probe (`4,096 + 31`), `block_size = 16` recomputes 15 tail tokens (`78.4 ms`) while `block_size = 32` recomputes 31 tail tokens (`78.7 ms`) — negligible on a single 4K request, but real wasted KV capacity on short prompts at high concurrency.
+1. **Offline single-token call latency stays nearly flat on warm hits while cold prefill climbs steeply:** E1 times synchronous `LLM.generate(max_tokens=1)` end-to-end (including a ~73 ms host/IPC floor, not streaming server TTFT). At 16K tokens (`block_size = 16`), cold latency is **5,790.5 ms** vs warm **96.9 ms** `p50` (`97.5 ms` `p95`, **59.8× speedup**). From 1K to 4K, cold prefill scales nearly linearly (GEMM-bound at ~0.29 ms/tok); quadratic attention visibly bends the curve between 8K and 16K (~0.35 ms/tok).
+2. **`block_size = 16` vs `32`:** on aligned 16K prefixes, `block_size = 32` is ~1.8 ms faster on warm reads (`95.1 ms` vs `96.9 ms`), while the sequential second pass (`bs = 32`) ran 7–11% slower on cold prefill (`6,185 ms` vs `5,790 ms`) due to 72W L4 thermal throttling — do not read `65.0×` as a `bs = 32` win. On the unaligned `4,127`-token probe (`4,096 + 31`), `block_size = 16` recomputes 15 tail tokens (`78.4 ms`) while `block_size = 32` recomputes 31 tail tokens (`78.7 ms`); keep `block_size = 16` as the default.
 3. **Mid-prefix drift scales linearly with position:** changing **one single token** at 0% of a warmed 4K prefix (`78.2 ms` warm) immediately jumps TTFT back to **1,239.3 ms** (full cold baseline `1,231.5 ms`). Moving that single change to 50% cuts it to **712.0 ms**; moving it to 95% brings it down to **124.2 ms**. Every dynamic token pushed *later* directly buys back prefill latency.
 
 ## Tokenization, Chat Templates & Serialization Drift (AP-2 / AP-3)

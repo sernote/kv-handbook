@@ -35,7 +35,7 @@ Most teams run into the same two surprises on their first caching rollout:
 Take a simple worked example. A route sends **4,000 input tokens** (3,600 cached at 90% hit rate, 400 uncached) and generates **1,000 output tokens** on a model priced at \$2 / \$0.20 / \$10 per 1M tokens (ordinary input / cache read / output).
 
 - **Without caching:** `4,000 × $2 + 1,000 × $10 = $0.0080 + $0.0100 = $0.0180` per request.
-- **With 90% input hit rate (assuming free `1.0×` cache writes):** `(3,600 × $0.20 + 400 × $2) + 1,000 × $10 = $0.00152 + $0.0100 = $0.01152` per request.
+- **With 90% input hit rate (assuming no-surcharge `1.0×` cache writes):** `(3,600 × $0.20 + 400 × $2) + 1,000 × $10 = $0.00152 + $0.0100 = $0.01152` per request.
 
 A 90% cache hit rate produced a **36% total cost reduction**. If output grows to 2,500 tokens (common for reasoning models), the same 90% hit rate yields only **~19% total savings**. That is why this handbook treats **effective cost** and **end-to-end latency**, not raw hit rate, as the ground truth.
 

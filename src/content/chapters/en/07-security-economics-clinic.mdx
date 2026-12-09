@@ -50,9 +50,9 @@ $$N_{\min} = \left\lceil \frac{\alpha_w - 1}{1 - \alpha_r} \right\rceil$$
 <HonestRoiCalculator client:visible locale="en" />
 
 Test three scenarios in Calculator #6 above:
-1. Click **Short-Churn Trap (2.0×, R=1)**: with a `90%` cacheable prefix read once before expiry, the observed read rate is **`45.0%`** and total bill savings turn **negative (`−2.8%`, `$0.0390 → $0.0401`)** — caching loses money.
-2. Click **Reasoning Agent (1.25× write)**: starts at `1,500` output tokens (**`37.0%`** savings, `81.8%` observed read rate). Drag **Output tokens** to `3,500`: total savings drop to **`22.5%`** (original-bill ceiling **`31.4%`**, post-cache output share **`88.5%`**).
-3. Click **Support Bot (1.0× standard write)** with short outputs (`300` tokens, `1M` reqs/mo): observed read rate is **`81.7%`** and input dominates spend, cutting the total bill by **`61.3%`** (`$0.0144 → $0.0056`, saving **`$8,827/mo`**).
+1. Click **Short-Churn Trap (2.0×, R=1)**: with a `90%` cacheable prefix read once before expiry, the modeled read share is **`45.0%`** and total bill savings turn **negative (`−2.8%`, `$0.0390 → $0.0401`)** — caching loses money.
+2. Click **Reasoning Agent (1.25× write)**: starts at `1,500` output tokens (**`37.0%`** savings, `81.8%` modeled read share). Drag **Output tokens** to `3,500`: total savings drop to **`22.5%`** (original-bill ceiling **`31.4%`**, post-cache output share **`88.5%`**).
+3. Click **Support Bot (1.0× standard write)** with short outputs (`300` tokens, `1M` reqs/mo): modeled read share is **`81.7%`** and input dominates spend, cutting the total bill by **`61.3%`** (`$0.0144 → $0.0056`, saving **`$8,827/mo`**).
 
 ## The Complete AP-1–AP-15 Anti-Pattern Catalog
 
@@ -71,7 +71,7 @@ Never collapse a caching audit into an arbitrary single letter grade (“B+”).
 6. **Security & Isolation:** are `cache_salt`, ZDR, and data residency enforced without leaking seeds?
 7. **Usage Evidence & CI Gate:** are provider counters normalized (inclusive vs additive) and guarded in CI?
 
-Walk through all 6 **OpenAI Responses API** wire-payload serialization steps (`00-broken` → `05-stable-prefix`, scoped to one shared tenant `org_acme_code_audit_v1`) in Clinic #7 below — watching the common UTF-8 prefix grow monotonically from **`74 B (2%)`** to **`2,922 B (98%)`** until only `input` differs:
+Walk through all 6 **OpenAI Responses API** wire-JSON canonicalization steps (`00-broken` → `05-stable-prefix`, scoped to one shared tenant `org_acme_code_audit_v1` with > 1,024 static tokens) in Clinic #7 below — watching the canonicalized wire-JSON CI proxy grow monotonically from **`74 B (1%)`** to **`5,891 B (99%)`** until only `input` differs:
 
 <PrefixClinicWidget client:visible locale="en" />
 

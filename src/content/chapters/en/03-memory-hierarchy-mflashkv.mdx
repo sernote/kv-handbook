@@ -35,14 +35,14 @@ Some of that work can overlap asynchronously with other requests. What governs u
 
 Three practical consequences follow immediately:
 1. **Faster GPUs raise the bar for offloading.** Moving from an L4 to an H100 or B200 shrinks cold prefill time dramatically, pushing the crossover prefix length higher unless your storage interconnect scales alongside GPU FLOPS.
-2. **Smaller KV per token makes offloading easier.** Models with MLA (`DeepSeek-V3`, ~70 KiB/tok) or FP8 KV (`Qwen3-8B`, 72 KiB/tok) move 2×–5× fewer bytes per token than dense BF16 GQA models (`Llama-3.3-70B`, 320 KiB/tok).
+2. **What decides offload vs recompute is KV bytes per prefill FLOP, not bytes per token.** Because restore races against recompute ($\approx M_{\text{KV}} / (2 \cdot N_{\text{active}})$), a heavier model with expensive prefill like `Llama-3.3-70B` (`~2.3 KB/GFLOP`) is roughly 4× *more* offload-friendly than `Qwen3-8B BF16` (`~9.2 KB/GFLOP`). At fixed compute, FP8 KV (`~4.6 KB/GFLOP`) and MLA (`DeepSeek-V3`, `~0.95 KB/GFLOP`) shift the crossover even further in favor of offloading.
 3. **Never ignore the write path.** If you only look at successful cache loads, you miss the CPU, DRAM, PCIe, and network bandwidth spent saving blocks that nobody reads again.
 
 <OffloadRooflineSimulator client:visible locale="en" />
 
 Try three quick experiments in Simulator #2 above:
 1. Keep **1× NVIDIA H100 SXM** + **Qwen3-8B · GQA BF16** + **Object Store / S3 (2.5 GB/s)** at **16K tokens**: recompute (`~632 ms`) beats S3 restore (`~991 ms`).
-2. Switch the model to **DeepSeek-V3 · MLA BF16 (68.6 KiB/tok)** and the tier to **Host CPU DRAM (PCIe Gen4/Gen5)** at **32K tokens**: offload wins cleanly across the curve.
+2. Switch the model to **DeepSeek-V3 · MLA BF16 (68.6 KiB/tok · DP-attn rank)** (modeled per DP-attention H100 rank on an 8× H100 node, since 671B total weights require multi-GPU sharding; or test **Qwen3-32B** on a single 80 GB H100) and the tier to **Host CPU DRAM (PCIe Gen4/Gen5)** at **32K tokens**: offload wins cleanly across the curve.
 3. Drag **Reads per write (R)** down to `1×` or `2×`: watch the net balance (`R × (T_recompute − T_read) − T_write`) drop as write-once churn eats back the read savings.
 
 ## Case Study: MiniMax MFlashKV (Storage–Model Co-Design)
@@ -73,7 +73,7 @@ It is easy to put every open-source KV project into one list and ask “which on
 | **SGLang HiCache** | Hierarchical GPU → CPU DRAM → storage | Radix-tree-aligned async prefetch & write-back | SGLang fleets with branching agent prefix trees |
 | **CXL Shared Memory** | Host-attached pooled DRAM fabric | Load/store / DMA memory semantics | Emerging high-capacity DRAM pools without NIC hops |
 
-### How to evaluate offloading before rolling it out
+<h3 id="evaluate-offloading-checklist">How to evaluate offloading before rolling it out</h3>
 
 Start with **one worker and one engine/connector pair**. Hold the model, KV budget, and request trace constant; compare offload **off vs on** with identical warmup. Next, add memory pressure and concurrent transfer contention. Change multi-worker routing only as a separate step.
 

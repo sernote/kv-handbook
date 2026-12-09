@@ -201,7 +201,7 @@ for (const locale of ['en', 'ru']) {
       badge: locale === 'ru' ? `ЧАСТЬ ${fm.partNumber} · 2026` : `PART ${fm.partNumber} · 2026`,
       title: fm.title,
       subtitle: fm.subtitle,
-      footerPath: `/${locale}/p/${fm.partNumber}/`,
+      footerPath: locale === 'en' ? `/p/${fm.partNumber}/` : `/ru/p/${fm.partNumber}/`,
     });
   }
 }
