@@ -147,6 +147,41 @@ export interface ReplicaStats {
   kvFillPct: number;
 }
 
+export interface RoutingOutcome {
+  reqIdx: number;
+  prefix: string;
+  isHot: boolean;
+  arrivalMs: number;
+  chosenReplica: number;
+  queueDepthAtArrival: number;
+  startMs: number;
+  prefillMs: number;
+  ttftMs: number;
+  isHit: boolean;
+  evictedPrefix: string | null;
+}
+
+export interface RoutingReplicaFrame {
+  id: number;
+  inFlightPrefix: string | null;
+  queuePrefixes: string[];
+  lruPrefixes: string[];
+  evictedHere: string[];
+}
+
+export interface RoutingFrame {
+  reqIdx: number;
+  arrivalMs: number;
+  reqPrefix: string;
+  isHot: boolean;
+  chosenReplica: number;
+  isHitAtArrival: boolean;
+  replicas: RoutingReplicaFrame[];
+  runningHitRatePct: number;
+  runningP99Ms: number;
+  runningEvictions: number;
+}
+
 export const ROUTING_SLO_MS = 1200;
 
 function hashStr(s: string): number {
@@ -188,6 +223,8 @@ export function runRoutingSim(
   const lru: { prefix: string; readyAtMs: number }[][] = Array.from({ length: replicas }, () => []);
   const queue: { reqIdx: number; arrivalMs: number; prefix: string }[][] = Array.from({ length: replicas }, () => []);
   const busyUntil: number[] = Array(replicas).fill(0);
+  const inFlightPrefix: (string | null)[] = Array(replicas).fill(null);
+  const stepEvictions: string[][] = Array.from({ length: replicas }, () => []);
   const stats: ReplicaStats[] = Array.from({ length: replicas }, (_, id) => ({
     id,
     hits: 0,
@@ -198,11 +235,18 @@ export function runRoutingSim(
   }));
 
   const ttfts: number[] = new Array(totalReqs).fill(0);
+  const outcomes: RoutingOutcome[] = new Array(totalReqs);
+  const frames: RoutingFrame[] = [];
   let totalHits = 0;
+  let completedCount = 0;
+  let maxCompletedTtft = 0;
 
   function advanceReplica(r: number, upToMs: number) {
     const q = queue[r];
     const cache = lru[r];
+    if (busyUntil[r] <= upToMs) {
+      inFlightPrefix[r] = null;
+    }
     while (q.length > 0) {
       const next = q[0];
       const startMs = Math.max(busyUntil[r], next.arrivalMs);
@@ -214,6 +258,7 @@ export function runRoutingSim(
       const prefillMs = isHit ? 65 : 520;
       const prefillEndMs = startMs + prefillMs;
       const finishMs = prefillEndMs + 95;
+      let evictedPrefix: string | null = null;
 
       if (isHit) {
         totalHits += 1;
@@ -228,24 +273,44 @@ export function runRoutingSim(
           cache.push(entry);
         } else {
           if (cache.length >= capSlots) {
-            cache.shift();
+            const evicted = cache.shift();
             stats[r].evictions += 1;
+            if (evicted) {
+              evictedPrefix = evicted.prefix;
+              stepEvictions[r].push(evicted.prefix);
+            }
           }
           cache.push({ prefix: next.prefix, readyAtMs: prefillEndMs });
         }
       }
 
-      ttfts[next.reqIdx] = prefillEndMs - next.arrivalMs;
+      const ttft = prefillEndMs - next.arrivalMs;
+      ttfts[next.reqIdx] = ttft;
+      completedCount += 1;
+      if (ttft > maxCompletedTtft) maxCompletedTtft = ttft;
+      outcomes[next.reqIdx] = {
+        reqIdx: next.reqIdx,
+        prefix: next.prefix,
+        isHot: next.prefix === 'hot-agent-prefix' || next.prefix === 'sys-coding',
+        arrivalMs: next.arrivalMs,
+        chosenReplica: r,
+        queueDepthAtArrival: outcomes[next.reqIdx]?.queueDepthAtArrival ?? 0,
+        startMs,
+        prefillMs,
+        ttftMs: ttft,
+        isHit,
+        evictedPrefix,
+      };
       busyUntil[r] = finishMs;
+      inFlightPrefix[r] = finishMs > upToMs ? next.prefix : null;
     }
   }
 
   for (let i = 0; i < requests.length; i++) {
     const req = requests[i];
     const t = req.arrivalMs;
-
-    // Advance all replicas strictly up to arrival time t before router inspects state
     for (let r = 0; r < replicas; r++) {
+      stepEvictions[r] = [];
       advanceReplica(r, t);
     }
 
@@ -277,12 +342,48 @@ export function runRoutingSim(
       }
     }
 
+    const isHitAtArrival = hasReadyPrefix(chosen, req.prefix);
+    const queueDepthAtArrival = (busyUntil[chosen] > t ? 1 : 0) + queue[chosen].length;
+    outcomes[i] = {
+      reqIdx: i,
+      prefix: req.prefix,
+      isHot: req.prefix === 'hot-agent-prefix' || req.prefix === 'sys-coding',
+      arrivalMs: t,
+      chosenReplica: chosen,
+      queueDepthAtArrival,
+      startMs: t,
+      prefillMs: isHitAtArrival ? 65 : 520,
+      ttftMs: 0,
+      isHit: isHitAtArrival,
+      evictedPrefix: null,
+    };
+
     queue[chosen].push({ reqIdx: i, arrivalMs: t, prefix: req.prefix });
     stats[chosen].total += 1;
     advanceReplica(chosen, t);
 
     const activeCount = (busyUntil[chosen] > t ? 1 : 0) + queue[chosen].length;
     stats[chosen].peakQueue = Math.max(stats[chosen].peakQueue, activeCount);
+
+    const runningEvictions = stats.reduce((acc, s) => acc + s.evictions, 0);
+    frames.push({
+      reqIdx: i,
+      arrivalMs: t,
+      reqPrefix: req.prefix,
+      isHot: req.prefix === 'hot-agent-prefix' || req.prefix === 'sys-coding',
+      chosenReplica: chosen,
+      isHitAtArrival,
+      replicas: Array.from({ length: replicas }, (_, r) => ({
+        id: r,
+        inFlightPrefix: busyUntil[r] > t ? inFlightPrefix[r] : null,
+        queuePrefixes: queue[r].map((qItem) => qItem.prefix),
+        lruPrefixes: lru[r].map((e) => e.prefix),
+        evictedHere: [...stepEvictions[r]],
+      })),
+      runningHitRatePct: completedCount > 0 ? Math.round((totalHits / completedCount) * 100) : 0,
+      runningP99Ms: Math.round(maxCompletedTtft),
+      runningEvictions,
+    });
   }
 
   // Drain all remaining queued requests
@@ -298,5 +399,28 @@ export function runRoutingSim(
   const totalEvictions = stats.reduce((acc, s) => acc + s.evictions, 0);
   const maxPeakQueue = Math.max(...stats.map((s) => s.peakQueue));
 
-  return { stats, p50, p99, hitRatePct, totalEvictions, maxPeakQueue, totalReqs };
+  let worstReqIdx = 0;
+  for (let i = 1; i < ttfts.length; i++) {
+    if (ttfts[i] > ttfts[worstReqIdx]) worstReqIdx = i;
+  }
+  const firstQueueReqIdx =
+    frames.find((f) => f.replicas.some((r) => r.queuePrefixes.length >= 2))?.reqIdx ?? null;
+  const firstEvictionReqIdx =
+    frames.find((f) => f.replicas.some((r) => r.evictedHere.length > 0))?.reqIdx ?? null;
+
+  return {
+    stats,
+    p50,
+    p99,
+    hitRatePct,
+    totalEvictions,
+    maxPeakQueue,
+    totalReqs,
+    capSlots,
+    frames,
+    outcomes,
+    worstReqIdx,
+    firstQueueReqIdx,
+    firstEvictionReqIdx,
+  };
 }

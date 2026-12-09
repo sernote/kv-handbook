@@ -56,6 +56,9 @@ const hotPure = mod.runRoutingSim('prefix-pure', 4, 'hot-tenant', 'balanced');
 const hotQueue = mod.runRoutingSim('prefix-queue', 4, 'hot-tenant', 'balanced');
 assert(hotPure.p99 > mod.ROUTING_SLO_MS, `Hot-Tenant Pure Prefix should breach SLO (${mod.ROUTING_SLO_MS}ms), got ${hotPure.p99}ms`);
 assert(hotQueue.p99 <= mod.ROUTING_SLO_MS, `Hot-Tenant Prefix+Queue should meet SLO (${mod.ROUTING_SLO_MS}ms), got ${hotQueue.p99}ms`);
+assert(hotPure.frames.length === 64 && hotPure.outcomes.length === 64, `Hot-Tenant Pure frames/outcomes length should be 64`);
+assert(Math.round(hotPure.outcomes[hotPure.worstReqIdx].ttftMs) === hotPure.p99, `worstReqIdx outcome ttftMs must equal p99`);
+assert(hotQueue.frames.length === 64 && hotQueue.outcomes.length === 64, `Hot-Tenant Queue frames/outcomes length should be 64`);
 
 const sharedSticky = mod.runRoutingSim('sticky-session', 8, 'shared-system', 'balanced');
 const sharedPrefix = mod.runRoutingSim('prefix-queue', 8, 'shared-system', 'balanced');
