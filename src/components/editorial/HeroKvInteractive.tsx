@@ -9,11 +9,14 @@ interface Props {
   locale: Locale;
 }
 
-type StepId = 0 | 1 | 2 | 3;
+type PhaseId = 0 | 1 | 2 | 3;
 
 // 32 cells -> 4 physical KV blocks of 8 cells, intentionally misaligned with semantic brackets!
 const TOTAL = 32;
 const BS = 8;
+const LOOP_MS = 14000; // smooth 14-second full continuous loop at 60fps
+const PHASE_KEYFRAMES: [number, number, number, number] = [20, 42, 70, 92];
+
 const SEM_SEGMENTS = [
   { label: 'SYS', start: 0, end: 9 },
   { label: 'TOOLS / MCP', start: 10, end: 21 },
@@ -21,33 +24,59 @@ const SEM_SEGMENTS = [
   { label: 'NEW', start: 29, end: 31 },
 ];
 
+function phaseFromProgress(p: number): PhaseId {
+  if (p < 28) return 0;
+  if (p < 54) return 1;
+  if (p < 80) return 2;
+  return 3;
+}
+
 export default function HeroKvInteractive({ locale }: Props) {
   const isRu = locale === 'ru';
-  const [step, setStep] = useState<StepId>(0);
+  const [progress, setProgress] = useState<number>(20); // 0..100 continuous
   const [isPlaying, setIsPlaying] = useState(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const lastTsRef = useRef<number | null>(null);
 
   const { markUserInteracted } = useAutoPlayOnView(stageRef, {
     onAutoState: (shouldPlay) => setIsPlaying(shouldPlay),
   });
 
+  // Silky 60fps requestAnimationFrame continuous scrubber loop
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying) {
+      lastTsRef.current = null;
+      return;
+    }
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setIsPlaying(false);
       return;
     }
-    const timer = window.setInterval(() => {
-      setStep((prev) => (((prev + 1) % 4) as StepId));
-    }, 2400);
-    return () => window.clearInterval(timer);
+
+    let rafId = 0;
+    const tick = (ts: number) => {
+      if (lastTsRef.current === null) {
+        lastTsRef.current = ts;
+      }
+      const dt = Math.min(64, ts - lastTsRef.current);
+      lastTsRef.current = ts;
+      setProgress((prev) => (prev + (dt / LOOP_MS) * 100) % 100);
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      lastTsRef.current = null;
+    };
   }, [isPlaying]);
+
+  const phase = phaseFromProgress(progress);
 
   const speedup16k =
     e1Data.block_sweep.find((r) => r.block_size === 16 && r.prefix_tokens === 16384)?.speedup ?? 59.8;
   const speedupLabel = speedup16k.toLocaleString(isRu ? 'ru-RU' : 'en-US', { maximumFractionDigits: 1 });
 
-  const steps: { id: StepId; label: string; caption: string }[] = [
+  const phases: { id: PhaseId; label: string; caption: string }[] = [
     {
       id: 0,
       label: isRu ? '1. Тёплый hit' : '1. Warm Hit',
@@ -66,20 +95,25 @@ export default function HeroKvInteractive({ locale }: Props) {
       id: 2,
       label: isRu ? '3. Сдвиг 1 ток.' : '3. 1-Tok Drift',
       caption: isRu
-        ? `1 изменённый токен в TOOLS ломает H₁ и обнуляет B1–B3 — штраф ${speedupLabel}× по TTFT на 16K.`
-        : `1 mutated token in TOOLS breaks H₁ and invalidates B1–B3 — ${speedupLabel}× TTFT penalty at 16K.`,
+        ? `1 изменённый токен в TOOLS ломает H₁ и каскадно обнуляет B1–B3 — штраф ${speedupLabel}× по TTFT.`
+        : `1 mutated token in TOOLS breaks H₁ and cascades across B1–B3 — ${speedupLabel}× TTFT penalty.`,
     },
     {
       id: 3,
       label: isRu ? '4. Выгрузка' : '4. Offload Tier',
       caption: isRu
-        ? 'Когда HBM полон, блоки уходят на более дальние полки: DRAM (Mooncake), NVMe 4 KiB (MFlashKV) или RDMA.'
+        ? 'Когда HBM полон, блоки уходят на дальние полки: DRAM (Mooncake), NVMe 4 KiB (MFlashKV) или RDMA.'
         : 'When HBM fills, blocks spill to slower shelves: DRAM (Mooncake), 4 KiB NVMe (MFlashKV), or RDMA.',
     },
   ];
 
-  const isDrift = step === 2;
-  const isOffload = step === 3;
+  // Continuous wave cursors derived from progress (0..100)
+  const warmWaveCount = phase === 0 ? Math.min(32, Math.floor((progress / 24) * 32)) : 32;
+  const driftWaveEnd = phase === 2 ? Math.min(32, 11 + Math.floor(((progress - 54) / 18) * 22)) : 11;
+  const isDrift = phase === 2;
+  const isOffload = phase === 3;
+  const offloadOpacity = isOffload ? Math.min(1, 0.25 + ((progress - 80) / 10) * 0.75) : isDrift ? 0.14 : 0.24;
+  const driftBannerOpacity = isDrift ? Math.min(1, (progress - 56) / 6) : 0;
 
   const statesA: CellState[] = Array.from({ length: TOTAL }, () => 'baseline');
   const statesB: CellState[] = Array.from({ length: TOTAL }, (_, idx) => {
@@ -87,24 +121,26 @@ export default function HeroKvInteractive({ locale }: Props) {
       if (idx < 8) return 'hit';
       if (idx < 11) return 'tail';
       if (idx === 11) return 'mutation';
-      return 'ghost';
+      if (idx <= driftWaveEnd) return 'ghost';
+      return idx < 24 ? 'hit' : idx < 29 ? 'tail' : 'write';
     }
+    if (idx > warmWaveCount) return 'ghost';
     if (idx < 24) return 'hit';
     if (idx < 29) return 'tail';
     return 'write';
   });
 
   const W = 460;
-  const H = 228;
+  const H = 236;
   const xStart = 48;
   const xEnd = 450;
 
   return (
     <div ref={stageRef} className="border-y border-[var(--border-subtle)] py-4">
-      {/* Minimal Underline Tabs */}
+      {/* Minimal Underline Chapter Tabs */}
       <div className="flex items-center gap-x-3.5 overflow-x-auto border-b border-[var(--border-subtle)] text-xs whitespace-nowrap">
-        {steps.map((s) => {
-          const active = step === s.id;
+        {phases.map((s) => {
+          const active = phase === s.id;
           return (
             <button
               key={s.id}
@@ -112,7 +148,7 @@ export default function HeroKvInteractive({ locale }: Props) {
               onClick={() => {
                 markUserInteracted();
                 setIsPlaying(false);
-                setStep(s.id);
+                setProgress(PHASE_KEYFRAMES[s.id]);
               }}
               className={`cursor-pointer border-b-2 pb-2 font-sans text-xs font-medium transition ${
                 active
@@ -128,7 +164,7 @@ export default function HeroKvInteractive({ locale }: Props) {
         })}
       </div>
 
-      {/* Compact Proportional Token Ribbon SVG */}
+      {/* Smooth Continuous Proportional Token Ribbon SVG (zero layout jump) */}
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="mt-3 w-full h-auto select-none"
@@ -146,14 +182,14 @@ export default function HeroKvInteractive({ locale }: Props) {
               <path
                 d={`M ${x1} 26 L ${x1} 22 L ${x2} 22 L ${x2} 26`}
                 fill="none"
-                stroke="var(--border-strong)"
-                strokeWidth="1"
+                stroke={phase === 1 ? 'var(--text-secondary)' : 'var(--border-strong)'}
+                strokeWidth={phase === 1 ? '1.3' : '1'}
               />
               <text
                 x={(x1 + x2) / 2}
                 y={16}
                 textAnchor="middle"
-                fill="var(--text-muted)"
+                fill={phase === 1 ? 'var(--text-primary)' : 'var(--text-muted)'}
                 fontSize="9"
                 fontFamily="JetBrains Mono, monospace"
                 fontWeight="600"
@@ -168,8 +204,8 @@ export default function HeroKvInteractive({ locale }: Props) {
         <TokenRibbon totalTokens={TOTAL} blockSize={BS} xStart={xStart} xEnd={xEnd} y={32} height={14} states={statesA} rowLabel="Req A" />
         <TokenRibbon totalTokens={TOTAL} blockSize={BS} xStart={xStart} xEnd={xEnd} y={52} height={16} states={statesB} rowLabel="Req B" />
 
-        {/* 3. Physical KV Block Brackets (y=80..122) */}
-        <text x={xStart - 8} y={104} textAnchor="end" fill="var(--text-muted)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="600">
+        {/* 3. Physical KV Block Brackets (y=80..118) */}
+        <text x={xStart - 8} y={103} textAnchor="end" fill="var(--text-muted)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="600">
           HBM
         </text>
         {[0, 1, 2, 3].map((b) => {
@@ -179,9 +215,12 @@ export default function HeroKvInteractive({ locale }: Props) {
           const x2 = g2.x + g2.w;
           const mid = (x1 + x2) / 2;
 
-          const isHit = isDrift ? b === 0 : b < 3;
+          const blockReached = warmWaveCount >= (b + 1) * BS - 1;
+          const driftReached = isDrift && driftWaveEnd >= b * BS;
+
+          const isHit = isDrift ? b === 0 || !driftReached : b < 3 && blockReached;
           const isBreak = isDrift && b === 1;
-          const isWrite = !isDrift && b === 3;
+          const isWrite = !isDrift && b === 3 && blockReached;
           const stroke = isHit
             ? 'var(--color-hit)'
             : isBreak
@@ -200,8 +239,9 @@ export default function HeroKvInteractive({ locale }: Props) {
                 rx={5}
                 fill={isHit ? 'var(--color-hit-soft)' : 'transparent'}
                 stroke={stroke}
-                strokeWidth={step === 1 || isBreak ? '1.8' : '1.2'}
+                strokeWidth={phase === 1 || isBreak ? '1.8' : '1.2'}
                 strokeDasharray={!isHit && !isBreak && !isWrite ? '4 3' : undefined}
+                style={{ transition: 'stroke 240ms ease, fill 240ms ease' }}
               />
               <text
                 x={mid}
@@ -228,64 +268,88 @@ export default function HeroKvInteractive({ locale }: Props) {
           );
         })}
 
-        {/* Drift callout or Offload Shelves (y=136..218) */}
-        {isDrift ? (
-          <g>
-            <line x1={182} y1={116} x2={182} y2={146} stroke="var(--color-drift)" strokeWidth="1.4" strokeDasharray="3 2" />
-            <rect x={xStart} y={148} width={xEnd - xStart} height={32} rx={6} fill="var(--color-drift-soft)" stroke="var(--color-drift)" strokeWidth="1.2" />
-            <text x={(xStart + xEnd) / 2} y={168} textAnchor="middle" fill="var(--color-drift)" fontSize="10.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-              {isRu ? `сдвиг 1 ток. → ${speedupLabel}× штраф TTFT на 16K` : `1-tok drift → ${speedupLabel}× TTFT penalty at 16K`}
-            </text>
-          </g>
-        ) : (
-          <g style={{ opacity: isOffload ? 1 : 0.28, transition: 'opacity 280ms ease' }}>
-            {/* Dashed offload connectors */}
-            <line x1={114} y1={116} x2={114} y2={148} stroke="var(--color-evict)" strokeWidth="1.4" strokeDasharray="4 3" />
-            <line x1={249} y1={116} x2={249} y2={148} stroke="var(--color-evict)" strokeWidth="1.4" strokeDasharray="4 3" />
-            <line x1={384} y1={116} x2={384} y2={148} stroke="var(--color-evict)" strokeWidth="1.4" strokeDasharray="4 3" />
+        {/* 4. Dedicated Inline Status Lane (y=124..148) — smooth opacity fade, NEVER shifts layout */}
+        <g style={{ opacity: driftBannerOpacity, transition: 'opacity 240ms ease' }}>
+          <rect x={xStart} y={124} width={xEnd - xStart} height={22} rx={5} fill="var(--color-drift-soft)" stroke="var(--color-drift)" strokeWidth="1" />
+          <text x={(xStart + xEnd) / 2} y={138.5} textAnchor="middle" fill="var(--color-drift)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+            {isRu ? `сдвиг 1 ток. → ${speedupLabel}× штраф TTFT на 16K` : `1-tok drift → ${speedupLabel}× TTFT penalty at 16K`}
+          </text>
+        </g>
 
-            <rect x={xStart} y={150} width={128} height={60} rx={6} fill="var(--bg-surface)" stroke="var(--color-evict)" strokeWidth="1.2" />
-            <text x={xStart + 64} y={172} textAnchor="middle" fill="var(--color-evict)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-              NVMe · MFlashKV
-            </text>
-            <text x={xStart + 64} y={192} textAnchor="middle" fill="var(--text-muted)" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
-              4 KiB SSD pages
-            </text>
+        {/* 5. External Offload Shelves (always mounted at y=158..226, smooth opacity glide) */}
+        <g style={{ opacity: offloadOpacity }}>
+          <line
+            x1={114}
+            y1={116}
+            x2={114}
+            y2={156}
+            stroke="var(--color-evict)"
+            strokeWidth="1.4"
+            strokeDasharray="4 3"
+            className={isOffload ? 'kv-flow-animated' : undefined}
+          />
+          <line
+            x1={249}
+            y1={116}
+            x2={249}
+            y2={156}
+            stroke="var(--color-evict)"
+            strokeWidth="1.4"
+            strokeDasharray="4 3"
+            className={isOffload ? 'kv-flow-animated' : undefined}
+          />
+          <line
+            x1={384}
+            y1={116}
+            x2={384}
+            y2={156}
+            stroke="var(--color-evict)"
+            strokeWidth="1.4"
+            strokeDasharray="4 3"
+            className={isOffload ? 'kv-flow-animated' : undefined}
+          />
 
-            <rect x={xStart + 137} y={150} width={128} height={60} rx={6} fill="var(--bg-surface)" stroke="var(--border-strong)" strokeWidth="1.2" />
-            <text x={xStart + 201} y={172} textAnchor="middle" fill="var(--text-primary)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-              DRAM · Mooncake
-            </text>
-            <text x={xStart + 201} y={192} textAnchor="middle" fill="var(--text-muted)" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
-              async DMA
-            </text>
+          <rect x={xStart} y={158} width={128} height={60} rx={6} fill="var(--bg-surface)" stroke="var(--color-evict)" strokeWidth="1.2" />
+          <text x={xStart + 64} y={180} textAnchor="middle" fill="var(--color-evict)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+            NVMe · MFlashKV
+          </text>
+          <text x={xStart + 64} y={200} textAnchor="middle" fill="var(--text-muted)" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+            4 KiB SSD pages
+          </text>
 
-            <rect x={xStart + 274} y={150} width={128} height={60} rx={6} fill="var(--bg-surface)" stroke="var(--border-strong)" strokeWidth="1.2" />
-            <text x={xStart + 338} y={172} textAnchor="middle" fill="var(--text-primary)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-              RDMA · DualPath
-            </text>
-            <text x={xStart + 338} y={192} textAnchor="middle" fill="var(--text-muted)" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
-              PD cluster
-            </text>
-          </g>
-        )}
+          <rect x={xStart + 137} y={158} width={128} height={60} rx={6} fill="var(--bg-surface)" stroke="var(--border-strong)" strokeWidth="1.2" />
+          <text x={xStart + 201} y={180} textAnchor="middle" fill="var(--text-primary)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+            DRAM · Mooncake
+          </text>
+          <text x={xStart + 201} y={200} textAnchor="middle" fill="var(--text-muted)" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+            async DMA
+          </text>
+
+          <rect x={xStart + 274} y={158} width={128} height={60} rx={6} fill="var(--bg-surface)" stroke="var(--border-strong)" strokeWidth="1.2" />
+          <text x={xStart + 338} y={180} textAnchor="middle" fill="var(--text-primary)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+            RDMA · DualPath
+          </text>
+          <text x={xStart + 338} y={200} textAnchor="middle" fill="var(--text-muted)" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+            PD cluster
+          </text>
+        </g>
       </svg>
 
       {/* Single Synced Narrative Sentence */}
       <p className="!mb-0 mt-2 text-center text-[13.5px] leading-snug text-[var(--text-primary)]">
-        {steps[step].caption}
+        {phases[phase].caption}
       </p>
 
-      {/* Compact Scrub Controls */}
+      {/* Continuous 0..100 Scrubber */}
       <div className="mt-3">
         <ScrubControls
-          value={step}
+          value={Math.round(progress)}
           min={0}
-          max={3}
+          max={100}
           onChange={(v) => {
             markUserInteracted();
             setIsPlaying(false);
-            setStep(v as StepId);
+            setProgress(v);
           }}
           isPlaying={isPlaying}
           onTogglePlay={() => {
@@ -295,14 +359,14 @@ export default function HeroKvInteractive({ locale }: Props) {
           onStepPrev={() => {
             markUserInteracted();
             setIsPlaying(false);
-            setStep(Math.max(0, step - 1) as StepId);
+            setProgress(PHASE_KEYFRAMES[Math.max(0, phase - 1)]);
           }}
           onStepNext={() => {
             markUserInteracted();
             setIsPlaying(false);
-            setStep(Math.min(3, step + 1) as StepId);
+            setProgress(PHASE_KEYFRAMES[Math.min(3, phase + 1)]);
           }}
-          unitLabel={`${step + 1} / 4`}
+          unitLabel={`${phase + 1} / 4`}
           locale={locale}
         />
       </div>
