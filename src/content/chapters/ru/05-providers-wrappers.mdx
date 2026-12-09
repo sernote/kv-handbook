@@ -15,6 +15,7 @@ sectionIds: ["implicit-vs-explicit", "wrappers-gateways", "batch-and-cache", "us
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
+import Cite from '@/components/editorial/Cite.astro';
 import ProviderMatrixWidget from '@/components/widgets/ProviderMatrixWidget';
 import UsageJsonAuditor from '@/components/widgets/UsageJsonAuditor';
 
@@ -56,8 +57,8 @@ import UsageJsonAuditor from '@/components/widgets/UsageJsonAuditor';
 
 Любой аудит рассыпается, если телеметрия не отличает **нулевые попадания** от **потерянных данных**. Закрепите четыре правила в нормализаторе `usage`:
 1. **Различайте знаменатель счётчиков:**
-   - **Включённые (`OpenAI`, `Gemini`, `DeepSeek`):** `prompt_tokens_details.cached_tokens` (OpenAI Chat), `input_tokens_details.cached_tokens` (OpenAI Responses), `usageMetadata.cachedContentTokenCount` (Gemini `generateContent`), `usage.total_cached_tokens` (Gemini Interactions) и `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens` (DeepSeek, в сумме дающие полный вход) уже входят в общее число входных токенов. Если OpenAI отдельно отдаёт платную запись (`cache_write_tokens`), обычный вход = общий вход − чтения кэша − запись кэша.
-   - **Раздельные (`Anthropic`):** `cache_read_input_tokens` и `cache_creation_input_tokens` идут *сверх* некэшированного `input_tokens`. Полный вход = `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`.
+   - **Включённые (`OpenAI` <Cite id="openai-cache" locale="ru" />, `Gemini` <Cite id="gemini-cache" locale="ru" />, `DeepSeek`):** `prompt_tokens_details.cached_tokens` (OpenAI Chat), `input_tokens_details.cached_tokens` (OpenAI Responses), `usageMetadata.cachedContentTokenCount` (Gemini `generateContent`), `usage.total_cached_tokens` (Gemini Interactions) и `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens` (DeepSeek, в сумме дающие полный вход) уже входят в общее число входных токенов. Если OpenAI отдельно отдаёт платную запись (`cache_write_tokens`), обычный вход = общий вход − чтения кэша − запись кэша.
+   - **Раздельные (`Anthropic` <Cite id="anthropic-cache" locale="ru" />):** `cache_read_input_tokens` и `cache_creation_input_tokens` идут *сверх* некэшированного `input_tokens`. Полный вход = `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`.
 2. **Не превращайте `null` и отсутствующие поля в `0`:** адаптер SDK, который отбросил `prompt_tokens_details` или `input_tokens_details`, даёт пробел в наблюдении, а не 0% hit rate.
 3. **Отделяйте счётчики провайдера от оценок токенизатора:** инструменты наблюдаемости (например, Langfuse) умеют оценивать токены по тексту запроса и ответа — это удобно для грубого учёта, но **не доказывает** чтение кэша.
 4. **Сохраняйте wire-эндпоинт и вендора в каждой записи usage**, чтобы OpenAI-совместимые обёртки (Moonshot, Qwen, DeepSeek, OpenRouter) считались по правильному знаменателю.

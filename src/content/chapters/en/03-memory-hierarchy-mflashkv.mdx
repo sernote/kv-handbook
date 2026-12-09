@@ -15,6 +15,7 @@ sectionIds: ["recompute-vs-transfer", "mflashkv-case-study", "external-kv-ecosys
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
+import Cite from '@/components/editorial/Cite.astro';
 import OffloadRooflineSimulator from '@/components/simulators/OffloadRooflineSimulator';
 
 <DecisionSummary
@@ -47,7 +48,7 @@ Try three quick experiments in Simulator #2 above:
 
 ## Case Study: MiniMax MFlashKV (Storage–Model Co-Design)
 
-Standard KV offloading treats the model and the SSD as two unrelated layers, which leads to tiny unaligned random reads, Linux VFS overhead, and GPU stalls. **MiniMax MFlashKV** solves million-token contexts by co-designing quantized KV layout, sparse attention, and direct NVMe I/O:
+Standard KV offloading treats the model and the SSD as two unrelated layers, which leads to tiny unaligned random reads, Linux VFS overhead, and GPU stalls. **MiniMax MFlashKV** <Cite id="mflashkv" locale="en" /> solves million-token contexts by co-designing quantized KV layout, sparse attention, and direct NVMe I/O:
 
 - **4 KiB NVMe page alignment (§5.3):** instead of storing separate full K and V heads, all 128 query heads share **one 256-dimensional FP8 vector per token** (64 dimensions for RoPE and 192 dimensions for value without separate K/V storage). Sixteen tokens therefore pack into `16 × 256 × 1 B (FP8) = 4,096 B` — one native 4 KiB SSD page per layer, eliminating read amplification.
 - **Tiered residency:** GPU HBM keeps the index, initial attention-sink blocks, the recent sliding window, and hot prefill prefixes; cold long-context history lives on local NVMe and is fetched selectively during sparse decode.
@@ -61,7 +62,7 @@ Dividing 4 KiB by 16 tokens gives 256 bytes per token per layer — achieved spe
 ## vLLM OffloadingConnector, Mooncake, LMCache, HiCache & CXL
 
 It is easy to put every open-source KV project into one list and ask “which one is fastest?”. It is far more useful to separate **three distinct responsibilities**:
-1. **Storage & KV manager:** decides what to persist, evict, and index outside HBM (`vLLM OffloadingConnector`, `LMCache`, `Mooncake Store`, `SGLang HiCache`).
+1. **Storage & KV manager:** decides what to persist, evict, and index outside HBM (`vLLM OffloadingConnector`, `LMCache`, `Mooncake Store` <Cite id="mooncake" locale="en" />, `SGLang HiCache`).
 2. **Transport:** moves KV bytes between HBM, DRAM, NVMe, and remote nodes (`cudaMemcpyAsync`, GPUDirect RDMA, `Mooncake Transfer Engine`, `NIXL`).
 3. **Router awareness:** knows whether a cold worker has a fast external copy — and remembers that *knowing a block exists on CPU does not automatically tell the router how long restore will take* (tracked explicitly in NVIDIA Dynamo's offloading support matrix).
 

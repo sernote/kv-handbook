@@ -15,6 +15,7 @@ sectionIds: ["implicit-vs-explicit", "wrappers-gateways", "batch-and-cache", "us
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
+import Cite from '@/components/editorial/Cite.astro';
 import ProviderMatrixWidget from '@/components/widgets/ProviderMatrixWidget';
 import UsageJsonAuditor from '@/components/widgets/UsageJsonAuditor';
 
@@ -56,8 +57,8 @@ Compare finished task cost on the same model and dataset: standard API with meas
 
 Every audit fails if telemetry cannot distinguish **zero cache hits** from **missing data**. Enforce four rules in your usage normalizer:
 1. **Separate inclusive from additive denominators:**
-   - **Inclusive (`OpenAI`, `Gemini`, `DeepSeek`):** `prompt_tokens_details.cached_tokens` (OpenAI Chat), `input_tokens_details.cached_tokens` (OpenAI Responses), `usageMetadata.cachedContentTokenCount` (Gemini `generateContent`), `usage.total_cached_tokens` (Gemini Interactions), and `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens` (DeepSeek, summing to total prompt tokens) all partition total input tokens. When OpenAI reports paid writes (`cache_write_tokens` where exposed), ordinary input = total input − cached reads − cache writes.
-   - **Additive (`Anthropic`):** `cache_read_input_tokens` and `cache_creation_input_tokens` are reported *on top of* uncached `input_tokens`. Total input = `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`.
+   - **Inclusive (`OpenAI` <Cite id="openai-cache" locale="en" />, `Gemini` <Cite id="gemini-cache" locale="en" />, `DeepSeek`):** `prompt_tokens_details.cached_tokens` (OpenAI Chat), `input_tokens_details.cached_tokens` (OpenAI Responses), `usageMetadata.cachedContentTokenCount` (Gemini `generateContent`), `usage.total_cached_tokens` (Gemini Interactions), and `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens` (DeepSeek, summing to total prompt tokens) all partition total input tokens. When OpenAI reports paid writes (`cache_write_tokens` where exposed), ordinary input = total input − cached reads − cache writes.
+   - **Additive (`Anthropic` <Cite id="anthropic-cache" locale="en" />):** `cache_read_input_tokens` and `cache_creation_input_tokens` are reported *on top of* uncached `input_tokens`. Total input = `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`.
 2. **Never coerce `null` or absent fields to `0`:** an SDK adapter that strips `prompt_tokens_details` or `input_tokens_details` produces missing telemetry, not a 0% hit rate.
 3. **Distinguish provider-reported counters from tokenizer estimates:** observability tools (such as Langfuse) can estimate token counts from prompt/response text when provider usage is absent — useful for rough cost tracking, **useless** for proving cache reads.
 4. **Record the wire endpoint and vendor explicitly** alongside every usage row so OpenAI-compatible wrappers (Moonshot, Qwen, DeepSeek, OpenRouter) resolve under the right denominator contract.

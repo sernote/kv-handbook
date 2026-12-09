@@ -2,6 +2,7 @@
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import HeroKvInteractive from '@/components/editorial/HeroKvInteractive';
+import ReferencesSection from '@/components/editorial/ReferencesSection.astro';
 import { t, type Locale } from '@/i18n';
 import { chapterUrl } from '@/lib/paths';
 import manifest from '@/data/synced/manifest.json';
@@ -52,43 +53,44 @@ const renderedChapters = await Promise.all(
         </span>
       </div>
 
-      <div class="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
-        <div>
-          <h1 class="font-editorial text-4xl font-bold leading-[1.15] tracking-tight text-[var(--text-primary)] sm:text-5xl lg:text-[3.25rem]">
-            {dict.site.title}
-          </h1>
-          <p class="mt-4 text-lg leading-relaxed text-[var(--text-secondary)]">
-            {dict.site.subtitle}
-          </p>
+      <div class="max-w-4xl">
+        <h1 class="font-editorial text-4xl font-bold leading-[1.12] tracking-tight text-[var(--text-primary)] sm:text-5xl lg:text-[3.5rem]">
+          {dict.site.title}
+        </h1>
+        <p class="mt-4 text-lg leading-relaxed text-[var(--text-secondary)] sm:text-xl">
+          {dict.site.subtitle}
+        </p>
 
-          <p class="mt-5 border-l-2 border-[var(--color-hit)] pl-4 font-editorial text-base italic leading-relaxed text-[var(--text-primary)]">
-            {dict.site.thesis}
-          </p>
+        <p class="mt-5 max-w-3xl border-l-2 border-[var(--color-hit)] pl-4 font-editorial text-base italic leading-relaxed text-[var(--text-primary)]">
+          {dict.site.thesis}
+        </p>
 
-          <div class="mt-7 flex flex-wrap items-center gap-4">
-            <a
-              href="#part-0"
-              class="inline-flex items-center rounded-lg bg-[var(--text-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--bg-page)] transition hover:opacity-90"
-            >
-              {dict.site.startReading} ↓
-            </a>
-            <div class="flex flex-wrap items-center gap-3 font-mono text-xs text-[var(--text-secondary)]">
-              <span class="inline-flex items-center gap-1.5">
-                <span class="h-2 w-2 rounded-full bg-[var(--color-hit)]"></span>
-                {dict.semantics.hit}
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span class="h-2 w-2 rounded-full bg-[var(--color-write)]"></span>
-                {dict.semantics.write}
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span class="h-2 w-2 rounded-full bg-[var(--color-drift)]"></span>
-                {dict.semantics.drift}
-              </span>
-            </div>
+        <div class="mt-7 flex flex-wrap items-center gap-4">
+          <a
+            href="#part-0"
+            class="inline-flex items-center rounded-lg bg-[var(--text-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--bg-page)] transition hover:opacity-90"
+          >
+            {dict.site.startReading} ↓
+          </a>
+          <div class="flex flex-wrap items-center gap-3 font-mono text-xs text-[var(--text-secondary)]">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-2 w-2 rounded-full bg-[var(--color-hit)]"></span>
+              {dict.semantics.hit}
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-2 w-2 rounded-full bg-[var(--color-write)]"></span>
+              {dict.semantics.write}
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-2 w-2 rounded-full bg-[var(--color-drift)]"></span>
+              {dict.semantics.drift}
+            </span>
           </div>
         </div>
+      </div>
 
+      <!-- Full-Bleed 5-Beat Scrollytelling Cover Centerpiece -->
+      <div class="mt-10 border-t border-[var(--border-subtle)] pt-8">
         <HeroKvInteractive client:load locale={locale} />
       </div>
     </div>
@@ -156,6 +158,12 @@ const renderedChapters = await Promise.all(
               )}
             </div>
           ))}
+          <a
+            href="#references"
+            class="mt-2 block border-t border-[var(--border-subtle)] pt-3 pl-2.5 font-mono text-xs text-[var(--text-muted)] transition hover:text-[var(--color-hit)]"
+          >
+            {isRu ? 'Источники (15) ↓' : 'References (15) ↓'}
+          </a>
         </nav>
       </div>
     </aside>
@@ -206,6 +214,8 @@ const renderedChapters = await Promise.all(
           </div>
         </section>
       ))}
+
+      <ReferencesSection locale={locale} />
     </div>
   </div>
 

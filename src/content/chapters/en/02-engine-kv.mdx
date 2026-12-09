@@ -15,6 +15,7 @@ sectionIds: ["vllm-apc", "interactive-hash-lab", "sglang-trtllm", "benchmark-e1"
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
+import Cite from '@/components/editorial/Cite.astro';
 import KvBlockHashSimulator from '@/components/simulators/KvBlockHashSimulator';
 import BenchmarkE1Chart from '@/components/charts/BenchmarkE1Chart';
 import DrylayEmbed from '@/components/editorial/DrylayEmbed';
@@ -69,7 +70,7 @@ Use Simulator #1 below to compare block hash chains against radix trees. Try thr
 
 ## SGLang RadixAttention & NVIDIA TensorRT-LLM
 
-Single-node prefix caching is no longer a one-engine story. Three production engines make distinct trade-offs:
+Single-node prefix caching is no longer a one-engine story <Cite id="vllm-apc" locale="en" />. Three production engines make distinct trade-offs (including `RadixAttention` <Cite id="sglang-radix" locale="en" />):
 
 | Dimension | vLLM (V1 APC) | SGLang (RadixAttention) | NVIDIA TensorRT-LLM (`kv_cache_reuse`) |
 |---|---|---|---|

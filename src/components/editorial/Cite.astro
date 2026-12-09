@@ -1,0 +1,43 @@
+---
+import { CITATIONS_BY_ID } from '@/data/citations';
+import type { Locale } from '@/i18n';
+
+interface Props {
+  id: string;
+  locale: Locale;
+}
+
+const { id, locale } = Astro.props;
+const cite = CITATIONS_BY_ID[id];
+const isRu = locale === 'ru';
+---
+
+{cite && (
+  <span class="group/cite relative inline-block align-baseline">
+    <a
+      href={`#ref-${cite.id}`}
+      class="ml-0.5 inline-flex items-center rounded px-1 font-mono text-[10px] font-semibold leading-none text-[var(--color-hit)] no-underline transition hover:bg-[var(--color-hit-soft)] focus-visible:outline-1 focus-visible:outline-[var(--color-hit)]"
+      aria-label={`${cite.authors} (${cite.year}): ${cite.title}`}
+    >
+      [{cite.num}]
+    </a>
+    <span
+      role="tooltip"
+      class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 w-72 -translate-x-1/2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3 text-left text-xs leading-snug font-normal text-[var(--text-secondary)] opacity-0 shadow-lg transition-opacity duration-150 group-hover/cite:pointer-events-auto group-hover/cite:opacity-100 group-focus-within/cite:pointer-events-auto group-focus-within/cite:opacity-100"
+    >
+      <span class="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+        [{cite.num}] {cite.authors} · {cite.year}
+      </span>
+      <span class="mt-1 block font-semibold text-[var(--text-primary)]">{cite.title}</span>
+      <span class="mt-1 block text-[11px] leading-relaxed">{isRu ? cite.noteRu : cite.noteEn}</span>
+      <a
+        href={cite.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="mt-1.5 inline-block font-mono text-[10px] font-semibold text-[var(--color-hit)] underline underline-offset-2"
+      >
+        {isRu ? 'первоисточник ↗' : 'primary source ↗'}
+      </a>
+    </span>
+  </span>
+)}

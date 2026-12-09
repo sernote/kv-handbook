@@ -15,6 +15,7 @@ sectionIds: ["kv-memory-math", "attention-evolution", "hybrid-mamba-swa", "quant
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
+import Cite from '@/components/editorial/Cite.astro';
 import BenchmarkE6Chart from '@/components/charts/BenchmarkE6Chart';
 
 <DecisionSummary
@@ -42,11 +43,11 @@ The practical impact shows up immediately when you compare real 2026 architectur
 | `Qwen/Qwen3-235B-A22B` *(GQA baseline)* | GQA (94L, 4 KV heads, $d=128$) | BF16 (2 B) | `188 KiB/tok` | **5.875 GiB** |
 | `Qwen/Qwen3-8B` *(E1/E6 L4 ref)* | GQA (36L, 8 KV heads, $d=128$) | BF16 (2 B) | `144 KiB/tok` | **4.50 GiB** |
 | `Qwen/Qwen3-8B` *(E6 L4 ref)* | GQA (36L, 8 KV heads, $d=128$) | FP8 (1 B) | `72 KiB/tok` | **2.25 GiB** |
-| `zai-org/GLM-5.3` | **MLA + DSA** (78L, latent $512$ + RoPE $64$) | BF16 (2 B) | `87.75 KiB/tok` | **2.742 GiB** |
-| `moonshotai/Kimi-K3.1-Pro` | **Hybrid 3:1 KDA + Gated DSA** (24 MLA L, $512+64$ + 69 KDA L) | BF16 (2 B) | `27 KiB/tok`\* | **0.844 GiB**\* |
-| `Qwen/Qwen4-35B-A3B` | **Hybrid 3:1 DeltaNet + Sparse GQA** (10 full L, 2 KV heads, $d=256$ + 30 DeltaNet L) | BF16 (2 B) | `20 KiB/tok`\* | **0.625 GiB**\* |
-| `zai-org/GLM-5.3-Flash` | **Hybrid 3:1 KDA + NoPE DSA** (11 MLA L, latent $512$, NoPE + 34 KDA L) | BF16 (2 B) | `11 KiB/tok`\* | **0.344 GiB**\* |
-| `deepseek-ai/DeepSeek-V4.1-Flash` | **CED + CSA2** (40L, 4 shared KV source L `[2,8,14,20]` + SWA-128) | **FP4** (E2M1) | `0.87 KiB/tok` (`890 B`) | **0.027 GiB** (`28 MiB`) |
+| `zai-org/GLM-5.3` <Cite id="glm53" locale="en" /> | **MLA + DSA** (78L, latent $512$ + RoPE $64$) | BF16 (2 B) | `87.75 KiB/tok` | **2.742 GiB** |
+| `moonshotai/Kimi-K3.1-Pro` <Cite id="kimi-k31" locale="en" /> | **Hybrid 3:1 KDA + Gated DSA** (24 MLA L, $512+64$ + 69 KDA L) | BF16 (2 B) | `27 KiB/tok`\* | **0.844 GiB**\* |
+| `Qwen/Qwen4-35B-A3B` <Cite id="qwen4-35b" locale="en" /> | **Hybrid 3:1 DeltaNet + Sparse GQA** (10 full L, 2 KV heads, $d=256$ + 30 DeltaNet L) | BF16 (2 B) | `20 KiB/tok`\* | **0.625 GiB**\* |
+| `zai-org/GLM-5.3-Flash` <Cite id="glm53-flash" locale="en" /> | **Hybrid 3:1 KDA + NoPE DSA** (11 MLA L, latent $512$, NoPE + 34 KDA L) | BF16 (2 B) | `11 KiB/tok`\* | **0.344 GiB**\* |
+| `deepseek-ai/DeepSeek-V4.1-Flash` <Cite id="deepseek-v41" locale="en" /> | **CED + CSA2** (40L, 4 shared KV source L `[2,8,14,20]` + SWA-128) | **FP4** (E2M1) | `0.87 KiB/tok` (`890 B`) | **0.027 GiB** (`28 MiB`) |
 
 *\*For 3:1 hybrids (`Kimi-K3.1-Pro`, `Qwen4-35B-A3B`, `GLM-5.3-Flash`), the figure reflects the main growing KV path across ~1/4 full/sparse-attention layers (sparse indexer keys add ~0.7–6 KiB/tok depending on compression); the remaining ~3/4 linear layers (KDA / Gated DeltaNet) keep a constant $O(1)$ recurrent state per request. On `DeepSeek-V4.1-Flash`, the global KV footprint (`890 B/tok`, official technical report) combines 4 shared `kv_source_layer_ids`, the Causal Encoder-Decoder (CED) layout, and native FP4 (E2M1) KV quantization — over 200× smaller than classic GQA.*
 
@@ -61,7 +62,7 @@ Attention design over the past three years has largely been a campaign against t
 
 Hybrid architectures — combining linear/recurrent layers (Mamba or Gated DeltaNet) with periodic full-attention layers, or mixing Sliding Window Attention (SWA) with global attention — slash long-context memory, but introduce a major prefix-caching trap.
 
-Unlike pure attention KV blocks, **recurrent SSM/DeltaNet states cannot be sliced arbitrarily at every 16 tokens**. In vLLM V1, the Hybrid KV Cache Manager groups layers into separate `KVCacheGroups` and aligns `scheduler_block_size` to a much larger common unit so recurrent checkpoints stay consistent across groups (unless sub-block shared-prefix checkpoints such as `--enable-mamba-shared-prefix-checkpoint` are enabled).
+Unlike pure attention KV blocks, **recurrent SSM/DeltaNet states cannot be sliced arbitrarily at every 16 tokens**. In vLLM V1, the Hybrid KV Cache Manager <Cite id="vllm-apc" locale="en" /> groups layers into separate `KVCacheGroups` and aligns `scheduler_block_size` to a much larger common unit so recurrent checkpoints stay consistent across groups (unless sub-block shared-prefix checkpoints such as `--enable-mamba-shared-prefix-checkpoint` are enabled).
 
 We measured this exact behavior live in **Experiment E6** (`notebooks/e6_fp8_hybrid_kv.py`) on a single **NVIDIA L4 (24 GB)** with **vLLM `0.35.0`** (`enforce_eager=False`, CUDA Graphs, measuring single-token offline `LLM.generate(max_tokens=1)` call latency):
 - On **`Qwen/Qwen3.5-4B`** (hybrid Gated DeltaNet + Attention), vLLM V1 resolved **`cache_config.block_size = 576` tokens** (not 16).

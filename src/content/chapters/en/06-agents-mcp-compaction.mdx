@@ -15,6 +15,7 @@ sectionIds: ["prompt-anatomy", "dynamic-tools-mcp", "effort-continuity-ap15", "c
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
+import Cite from '@/components/editorial/Cite.astro';
 import AgentLoopSimulator from '@/components/simulators/AgentLoopSimulator';
 import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
@@ -43,7 +44,7 @@ Order every request strictly from **most static** to **most dynamic**:
 Modern agents connect to dozens of MCP servers and dynamically filter `activeTools` per step (`get_active_tools`, `prepareStep`). Because tools sit at the very start of the wire payload, adding, removing, or reordering **one single tool** invalidates the entire conversation prefix (`AP-4`).
 
 Three production patterns avoid `AP-4` without bloating tool selection:
-- **Stable full catalog + verified allow-list / logit masking:** keep the tool definitions byte-identical across turns and restrict callable tools via `allowed_tools` (when supported without rewriting the prefix) or state-machine logit masking (the pattern documented by Manus).
+- **Stable full catalog + verified allow-list / logit masking:** keep the tool definitions byte-identical across turns and restrict callable tools via `allowed_tools` (when supported without rewriting the prefix) or state-machine logit masking (the pattern documented by Manus <Cite id="manus-context" locale="en" />).
 - **Tool search / deferred loading:** expose one compact `search_tools` meta-tool in the static prefix and load full definitions lazily into append-only history.
 - **Stable role-based toolsets:** if you must split tools, partition into a small fixed set of immutable toolsets rather than per-turn dynamic subsets.
 
@@ -57,7 +58,7 @@ Three production patterns avoid `AP-4` without bloating tool selection:
 
 ## Mid-Conversation Reasoning & Effort Changes (AP-15)
 
-Teams often try to save cost by routing simple agent steps to `low` effort and hard steps to `high` effort. Toggling top-level `reasoning.effort` or `thinking.budget_tokens` mid-conversation rewrites the request configuration prefix and breaks the cache (`AP-15`; Simulator #5 models full-prefix invalidation as on OpenAI and Claude models that render thinking config ahead of tools/system, whereas models with independent system/tool breakpoints can still retain the static header). On Anthropic, also watch the **20-content-block lookback limit** in long tool loops: once a moving breakpoint sits 20+ blocks past the last write, it can miss an otherwise unchanged prefix.
+Teams often try to save cost by routing simple agent steps to `low` effort and hard steps to `high` effort. Toggling top-level `reasoning.effort` or `thinking.budget_tokens` mid-conversation rewrites the request configuration prefix and breaks the cache (`AP-15`; Simulator #5 models full-prefix invalidation as on OpenAI and Claude models that render thinking config ahead of tools/system, whereas models with independent system/tool breakpoints can still retain the static header). On Anthropic <Cite id="anthropic-cache" locale="en" />, also watch the **20-content-block lookback limit** in long tool loops: once a moving breakpoint sits 20+ blocks past the last write, it can miss an otherwise unchanged prefix.
 
 <Callout locale="en" type="warning" title="AP-15: Use native mid-conversation effort updates where supported">
 Hold top-level effort constant inside a cached conversation. On standard single-agent <code>gpt-6</code> / <code>gpt-6-astra</code> / <code>gpt-6-sol</code> / <code>gpt-6-luna</code> / <code>gpt-6.1-sol</code> routes, append a <code>configuration_update</code> input item (never in <code>pro mode</code>; during stateless compaction, preserve the returned compaction item and any following <code>configuration_update</code> in order). On supported Claude 5 / 5.1 / 5.2 / 5.5 models, append a <code>role: system</code> message with empty <code>content</code> and <code>output_config.effort</code> using the <code>mid-conversation-output-config-2026-07-01</code> beta header (on <code>claude-sonnet-5-5</code> and <code>claude-haiku-5-5</code>, vary effort only under <code>adaptive thinking</code> — never under <code>between_tools</code> or <code>disabled</code> thinking; note that compacting away that system message reverts later turns to the top-level or model default effort).

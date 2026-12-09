@@ -15,6 +15,7 @@ sectionIds: ["prompt-anatomy", "dynamic-tools-mcp", "effort-continuity-ap15", "c
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
+import Cite from '@/components/editorial/Cite.astro';
 import AgentLoopSimulator from '@/components/simulators/AgentLoopSimulator';
 import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
@@ -43,7 +44,7 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 Агенты часто подключают десятки MCP-серверов и фильтруют `activeTools` на каждом шаге (`get_active_tools`, `prepareStep`). Поскольку блок `tools` стоит в самом начале wire-payload, добавление, удаление или перестановка **одного инструмента** обнуляет кэш всего диалога (`AP-4`).
 
 Три рабочих способа обойти `AP-4` без раздувания выбора инструментов:
-- **Стабильный полный каталог + проверенный allow-list / маскирование логитов:** определения инструментов остаются побайтово неизменными, а доступные на шаге вызовы ограничиваются через `allowed_tools` (если провайдер не ломает префикс) или маскирование логитов по state machine (подход Manus).
+- **Стабильный полный каталог + проверенный allow-list / маскирование логитов:** определения инструментов остаются побайтово неизменными, а доступные на шаге вызовы ограничиваются через `allowed_tools` (если провайдер не ломает префикс) или маскирование логитов по state machine (подход Manus <Cite id="manus-context" locale="ru" />).
 - **Поиск инструментов / отложенная загрузка:** в статичном префиксе лежит один компактный мета-инструмент `search_tools`, а нужные схемы подгружаются в append-only историю.
 - **Фиксированные наборы по ролям:** если каталог приходится делить, используйте небольшое число стабильных неизменных наборов вместо генерации подмножеств на каждом шаге.
 
@@ -57,7 +58,7 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 ## Смена reasoning и effort посреди диалога (AP-15)
 
-Команды часто пытаются экономить, переключая простые шаги агента на `low` effort, а сложные — на `high`. Смена верхнеуровневого `reasoning.effort` или `thinking.budget_tokens` посреди диалога меняет конфигурационный префикс и сбрасывает кэш (`AP-15`; Симулятор № 5 моделирует полный сброс префикса, как на OpenAI и моделях Claude с префиксным рендером thinking-конфига, тогда как на моделях с независимыми брейкпоинтами tools/system статичная шапка может выживать). У Anthropic в длинных цепочках вызовов инструментов также учитывайте **порог 20 content blocks lookback**: если скользящая контрольная точка уходит дальше 20 блоков от последней записи, провайдер может не найти совпадение даже при неизменном префиксе.
+Команды часто пытаются экономить, переключая простые шаги агента на `low` effort, а сложные — на `high`. Смена верхнеуровневого `reasoning.effort` или `thinking.budget_tokens` посреди диалога меняет конфигурационный префикс и сбрасывает кэш (`AP-15`; Симулятор № 5 моделирует полный сброс префикса, как на OpenAI и моделях Claude с префиксным рендером thinking-конфига, тогда как на моделях с независимыми брейкпоинтами tools/system статичная шапка может выживать). У Anthropic <Cite id="anthropic-cache" locale="ru" /> в длинных цепочках вызовов инструментов также учитывайте **порог 20 content blocks lookback**: если скользящая контрольная точка уходит дальше 20 блоков от последней записи, провайдер может не найти совпадение даже при неизменном префиксе.
 
 <Callout locale="ru" type="warning" title="AP-15: используйте нативные механизмы смены effort там, где они поддерживаются">
 Держите верхнеуровневый effort постоянным внутри кэшируемого диалога. В стандартном single-agent режиме <code>gpt-6</code> / <code>gpt-6-astra</code> / <code>gpt-6-sol</code> / <code>gpt-6-luna</code> / <code>gpt-6.1-sol</code> добавляйте элемент <code>configuration_update</code> (запрещено в <code>pro mode</code>; при stateless-компакции сохраняйте возвращённый элемент compaction и следующий за ним <code>configuration_update</code> в том же порядке). В поддерживаемых моделях Claude 5 / 5.1 / 5.2 / 5.5 добавляйте сообщение <code>role: system</code> с пустым <code>content</code> и <code>output_config.effort</code>, передавая beta-заголовок <code>mid-conversation-output-config-2026-07-01</code> (на <code>claude-sonnet-5-5</code> и <code>claude-haiku-5-5</code> меняйте effort только при <code>adaptive thinking</code> — не в <code>between_tools</code> или <code>disabled</code>; помните, что сжатие истории с удалением этого system-сообщения возвращает следующие шаги к верхнеуровневому или дефолтному effort).

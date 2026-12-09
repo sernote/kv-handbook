@@ -15,6 +15,7 @@ sectionIds: ["replica-fragmentation", "router-state-dynamo", "production-routing
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
+import Cite from '@/components/editorial/Cite.astro';
 import RoutingEvictionSimulator from '@/components/simulators/RoutingEvictionSimulator';
 import DualPathInteractive from '@/components/editorial/DualPathInteractive';
 import DrylayEmbed from '@/components/editorial/DrylayEmbed';
@@ -99,11 +100,11 @@ Three operational rules prevent false conclusions in production:
 
 ## PD Disaggregation, NIXL & DeepSeek DualPath
 
-Even with perfect routing, running compute-bound **prefill** and bandwidth-bound **decode** on the same GPU creates head-of-line interference: a long 32K prefill stalls decode token latency for every concurrent user on that replica. **Prefill–Decode (PD) disaggregation** splits the cluster into dedicated Prefill pools and Decode pools, transferring KV blocks over GPUDirect RDMA via **NVIDIA NIXL** (whose vLLM connector handles dual descriptor views for hybrid SSM/attention groups) or **Mooncake Transfer Engine**.
+Even with perfect routing, running compute-bound **prefill** and bandwidth-bound **decode** on the same GPU creates head-of-line interference: a long 32K prefill stalls decode token latency for every concurrent user on that replica. **Prefill–Decode (PD) disaggregation** splits the cluster into dedicated Prefill pools and Decode pools, transferring KV blocks over GPUDirect RDMA via **NVIDIA NIXL** (whose vLLM connector handles dual descriptor views for hybrid SSM/attention groups) or **Mooncake Transfer Engine** <Cite id="mooncake" locale="en" />.
 
 In long-context agentic workloads with high external KV hit rates, however, classic PD disaggregation hits a new hardware wall: **Prefill Storage-NIC saturation**. Prefill nodes pull massive KV blocks from external NVMe/DRAM/3FS storage while Decode nodes' storage NICs sit almost completely idle.
 
-**DeepSeek `DualPath`** (§6.1) breaks that asymmetry by giving the scheduler **two ingest paths to choose from per request** after selecting a PE/DE pair:
+**DeepSeek `DualPath`** <Cite id="dualpath" locale="en" /> (§6.1) breaks that asymmetry by giving the scheduler **two ingest paths to choose from per request** after selecting a PE/DE pair:
 - **Path A:** load the request's KV blocks directly from external storage through the **Prefill Storage NIC**.
 - **Path B:** load the request's KV blocks through an idle **Decode Storage NIC**, then forward them to the Prefill GPU over the high-bandwidth **RDMA compute fabric** (InfiniBand / RoCE). Across a stream of requests, choosing Path A or Path B based on live queue load balances aggregate storage-NIC utilization.
 

@@ -15,6 +15,7 @@ sectionIds: ["security-side-channels", "honest-economics-tco", "anti-pattern-cat
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
+import Cite from '@/components/editorial/Cite.astro';
 import HonestRoiCalculator from '@/components/simulators/HonestRoiCalculator';
 import AntiPatternCatalog from '@/components/widgets/AntiPatternCatalog';
 import PrefixClinicWidget from '@/components/simulators/PrefixClinicWidget';
@@ -31,7 +32,7 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 ## Timing Side-Channels & Multi-Tenant Isolation
 
-Sharing physical KV blocks across tenants turns an observable prefill speedup into a **timing side-channel**. Research such as **PROMPTPEEK** (NDSS 2025), **EarlyBird**, **InputSnatch**, and **CacheSolidarity** (`arXiv:2603.10726`, formerly PrefixWall) demonstrates that an attacker sharing a cache pool can probe candidate prompt prefixes and detect whether another tenant recently sent that text simply by measuring TTFT.
+Sharing physical KV blocks across tenants turns an observable prefill speedup into a **timing side-channel**. Research such as **PROMPTPEEK** (NDSS 2025) <Cite id="promptpeek" locale="en" />, **EarlyBird**, **InputSnatch**, and **CacheSolidarity** (`arXiv:2603.10726`, formerly PrefixWall) demonstrates that an attacker sharing a cache pool can probe candidate prompt prefixes and detect whether another tenant recently sent that text simply by measuring TTFT.
 
 Keep three separately verifiable security assurances distinct:
 - **Who can reuse an entry (`cache_salt`, `KVGov`, `AP-9b`):** vLLM mixes a per-principal `cache_salt` into the root block hash `H_0`, while **KVGov** (`arXiv:2608.09225`) also evaluates placing the separation boundary where principal-specific content begins. Choose the largest *safe* trust boundary (e.g., organization/workspace rather than a per-request UUID) and verify that every external KV store or connector enforces the same boundary.

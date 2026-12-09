@@ -15,6 +15,7 @@ sectionIds: ["kv-memory-math", "attention-evolution", "hybrid-mamba-swa", "quant
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
+import Cite from '@/components/editorial/Cite.astro';
 import BenchmarkE6Chart from '@/components/charts/BenchmarkE6Chart';
 
 <DecisionSummary
@@ -42,11 +43,11 @@ $$M_{\text{KV}} = 2 \cdot L \cdot n_{\text{kv}} \cdot d_{\text{head}} \cdot b_{\
 | `Qwen/Qwen3-235B-A22B` *(база GQA)* | GQA (94L, 4 KV-головы, $d=128$) | BF16 (2 Б) | `188 КиБ/ток` | **5,875 ГиБ** |
 | `Qwen/Qwen3-8B` *(стенд E1/E6 L4)* | GQA (36L, 8 KV-голов, $d=128$) | BF16 (2 Б) | `144 КиБ/ток` | **4,50 ГиБ** |
 | `Qwen/Qwen3-8B` *(стенд E6 L4)* | GQA (36L, 8 KV-голов, $d=128$) | FP8 (1 Б) | `72 КиБ/ток` | **2,25 ГиБ** |
-| `zai-org/GLM-5.3` | **MLA + DSA** (78L, латент $512$ + RoPE $64$) | BF16 (2 Б) | `87,75 КиБ/ток` | **2,742 ГиБ** |
-| `moonshotai/Kimi-K3.1-Pro` | **Hybrid 3:1 KDA + Gated DSA** (24 MLA L, $512+64$ + 69 KDA L) | BF16 (2 Б) | `27 КиБ/ток`\* | **0,844 ГиБ**\* |
-| `Qwen/Qwen4-35B-A3B` | **Hybrid 3:1 DeltaNet + Sparse GQA** (10 полных L, 2 KV-головы, $d=256$ + 30 DeltaNet L) | BF16 (2 Б) | `20 КиБ/ток`\* | **0,625 ГиБ**\* |
-| `zai-org/GLM-5.3-Flash` | **Hybrid 3:1 KDA + NoPE DSA** (11 MLA L, латент $512$, NoPE + 34 KDA L) | BF16 (2 Б) | `11 КиБ/ток`\* | **0,344 ГиБ**\* |
-| `deepseek-ai/DeepSeek-V4.1-Flash` | **CED + CSA2** (40L, 4 общих KV-слоя `[2,8,14,20]` + SWA-128) | **FP4** (E2M1) | `0,87 КиБ/ток` (`890 Б`) | **0,027 ГиБ** (`28 МиБ`) |
+| `zai-org/GLM-5.3` <Cite id="glm53" locale="ru" /> | **MLA + DSA** (78L, латент $512$ + RoPE $64$) | BF16 (2 Б) | `87,75 КиБ/ток` | **2,742 ГиБ** |
+| `moonshotai/Kimi-K3.1-Pro` <Cite id="kimi-k31" locale="ru" /> | **Hybrid 3:1 KDA + Gated DSA** (24 MLA L, $512+64$ + 69 KDA L) | BF16 (2 Б) | `27 КиБ/ток`\* | **0,844 ГиБ**\* |
+| `Qwen/Qwen4-35B-A3B` <Cite id="qwen4-35b" locale="ru" /> | **Hybrid 3:1 DeltaNet + Sparse GQA** (10 полных L, 2 KV-головы, $d=256$ + 30 DeltaNet L) | BF16 (2 Б) | `20 КиБ/ток`\* | **0,625 ГиБ**\* |
+| `zai-org/GLM-5.3-Flash` <Cite id="glm53-flash" locale="ru" /> | **Hybrid 3:1 KDA + NoPE DSA** (11 MLA L, латент $512$, NoPE + 34 KDA L) | BF16 (2 Б) | `11 КиБ/ток`\* | **0,344 ГиБ**\* |
+| `deepseek-ai/DeepSeek-V4.1-Flash` <Cite id="deepseek-v41" locale="ru" /> | **CED + CSA2** (40L, 4 общих KV-слоя `[2,8,14,20]` + SWA-128) | **FP4** (E2M1) | `0,87 КиБ/ток` (`890 Б`) | **0,027 ГиБ** (`28 МиБ`) |
 
 *\*В гибридах 3:1 (`Kimi-K3.1-Pro`, `Qwen4-35B-A3B`, `GLM-5.3-Flash`) указан основной растущий KV-путь по ~1/4 слоёв полного/разреженного внимания (ключи разреженного индексера добавляют ~0,7–6 КиБ/ток в зависимости от сжатия); остальные ~3/4 линейных слоёв (KDA / Gated DeltaNet) хранят фиксированное состояние $O(1)$ на запрос. В `DeepSeek-V4.1-Flash` глобальный KV-кэш (`890 Б/ток` по техрепорту) объединяет 4 общих `kv_source_layer_ids`, архитектуру CED и квантизацию FP4 (E2M1) — более чем в 200 раз меньше классического GQA.*
 
@@ -61,7 +62,7 @@ $$M_{\text{KV}} = 2 \cdot L \cdot n_{\text{kv}} \cdot d_{\text{head}} \cdot b_{\
 
 Гибридные архитектуры — сочетание рекуррентных слоёв (Mamba или Gated DeltaNet) с периодическими слоями полного внимания либо Sliding Window Attention (SWA) — экономят память на длинных контекстах, но создают неожиданный порог для префикс-кэша.
 
-В отличие от обычных KV-блоков, **рекуррентное состояние SSM/DeltaNet нельзя произвольно разрезать каждые 16 токенов**. В vLLM V1 менеджер гибридного KV-кэша объединяет слои в отдельные `KVCacheGroups` и выравнивает `scheduler_block_size` по значительно более крупной сетке, чтобы чекпоинты состояний совпадали между группами (если не включены подблочные чекпоинты вроде `--enable-mamba-shared-prefix-checkpoint`).
+В отличие от обычных KV-блоков, **рекуррентное состояние SSM/DeltaNet нельзя произвольно разрезать каждые 16 токенов**. В vLLM V1 менеджер гибридного KV-кэша <Cite id="vllm-apc" locale="ru" /> объединяет слои в отдельные `KVCacheGroups` и выравнивает `scheduler_block_size` по значительно более крупной сетке, чтобы чекпоинты состояний совпадали между группами (если не включены подблочные чекпоинты вроде `--enable-mamba-shared-prefix-checkpoint`).
 
 Мы проверили это поведение вживую в **эксперименте E6** (`notebooks/e6_fp8_hybrid_kv.py`) на **NVIDIA L4 (24 ГБ)** с **vLLM `0.35.0`** (`enforce_eager=False`, CUDA Graphs, замер времени вызова `LLM.generate(max_tokens=1)`):
 - На **`Qwen/Qwen3.5-4B`** (гибрид Gated DeltaNet + Attention) vLLM V1 выставил **`cache_config.block_size = 576` токенов** (вместо 16).

@@ -15,6 +15,7 @@ sectionIds: ["recompute-vs-transfer", "mflashkv-case-study", "external-kv-ecosys
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
+import Cite from '@/components/editorial/Cite.astro';
 import OffloadRooflineSimulator from '@/components/simulators/OffloadRooflineSimulator';
 
 <DecisionSummary
@@ -47,7 +48,7 @@ import OffloadRooflineSimulator from '@/components/simulators/OffloadRooflineSim
 
 ## Разбор кейса: MiniMax MFlashKV (связка модели и NVMe)
 
-Обычная выгрузка KV рассматривает модель и SSD как два несвязанных слоя. В результате возникают мелкие невыровненные чтения, накладные расходы Linux VFS и простои GPU. **MiniMax MFlashKV** решает задачу миллионных контекстов через совместную проработку формата KV, разреженного внимания и прямого NVMe I/O:
+Обычная выгрузка KV рассматривает модель и SSD как два несвязанных слоя. В результате возникают мелкие невыровненные чтения, накладные расходы Linux VFS и простои GPU. **MiniMax MFlashKV** <Cite id="mflashkv" locale="ru" /> решает задачу миллионных контекстов через совместную проработку формата KV, разреженного внимания и прямого NVMe I/O:
 
 - **Выравнивание под 4 KiB страницы NVMe (§5.3 статьи):** вместо раздельного хранения полных K и V все 128 query-голов используют **один общий 256-мерный вектор FP8 на токен** (64 измерения под RoPE и 192 под value без отдельного K/V). Поэтому 16 токенов занимают `16 × 256 × 1 Б (FP8) = 4 096 Б` — ровно одну нативную страницу SSD 4 KiB на слой, без лишнего чтения (read amplification).
 - **Многоуровневое хранение:** HBM держит индекс, начальные sink-блоки, недавнее окно и горячие префиксы для prefill; холодная история хранится на локальном NVMe и подгружается выборочно на этапе sparse decode.
@@ -61,7 +62,7 @@ import OffloadRooflineSimulator from '@/components/simulators/OffloadRooflineSim
 ## vLLM OffloadingConnector, Mooncake, LMCache, HiCache и CXL
 
 Названия проектов легко поставить в один список и начать выбирать «что быстрее». Полезнее сначала разложить **три разные роли**:
-1. **Хранилище и менеджер KV:** решает, что сохранять, вытеснять и индексировать вне HBM (`vLLM OffloadingConnector`, `LMCache`, `Mooncake Store`, `SGLang HiCache`).
+1. **Хранилище и менеджер KV:** решает, что сохранять, вытеснять и индексировать вне HBM (`vLLM OffloadingConnector`, `LMCache`, `Mooncake Store` <Cite id="mooncake" locale="ru" />, `SGLang HiCache`).
 2. **Транспорт:** переносит байты между HBM, DRAM, NVMe и соседними узлами (`cudaMemcpyAsync`, GPUDirect RDMA, `Mooncake Transfer Engine`, `NIXL`).
 3. **Что знает роутер:** видит ли роутер копию на внешнем уровне — причём *сам факт наличия блока на CPU ещё не сообщает ему время загрузки* (у NVIDIA Dynamo для этого ведётся отдельная матрица поддержки offloading).
 

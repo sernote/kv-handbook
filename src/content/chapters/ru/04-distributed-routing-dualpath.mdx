@@ -15,6 +15,7 @@ sectionIds: ["replica-fragmentation", "router-state-dynamo", "production-routing
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
+import Cite from '@/components/editorial/Cite.astro';
 import RoutingEvictionSimulator from '@/components/simulators/RoutingEvictionSimulator';
 import DualPathInteractive from '@/components/editorial/DualPathInteractive';
 import DrylayEmbed from '@/components/editorial/DrylayEmbed';
@@ -99,9 +100,9 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 ## PD-дизагрегация, NIXL и DeepSeek DualPath
 
-Даже при идеальном роутинге совмещение вычислительно тяжёлого **prefill** и упирающегося в память **decode** на одной GPU создаёт взаимные помехи: длинный 32K prefill тормозит выдачу токенов (ITL) всем параллельным диалогам на этой реплике. **Prefill–Decode (PD) дизагрегация** разделяет кластер на пулы Prefill и Decode и пересылает готовые KV-блоки по GPUDirect RDMA через **NVIDIA NIXL** (в коннекторе vLLM NIXL реализованы двойные дескрипторы для гибридных групп SSM/attention) или **Mooncake Transfer Engine**.
+Даже при идеальном роутинге совмещение вычислительно тяжёлого **prefill** и упирающегося в память **decode** на одной GPU создаёт взаимные помехи: длинный 32K prefill тормозит выдачу токенов (ITL) всем параллельным диалогам на этой реплике. **Prefill–Decode (PD) дизагрегация** разделяет кластер на пулы Prefill и Decode и пересылает готовые KV-блоки по GPUDirect RDMA через **NVIDIA NIXL** (в коннекторе vLLM NIXL реализованы двойные дескрипторы для гибридных групп SSM/attention) или **Mooncake Transfer Engine** <Cite id="mooncake" locale="ru" />.
 
-Но в длинноконтекстных агентских нагрузках с высоким hit rate из внешнего хранилища классическая PD-дизагрегация упирается в новое узкое место: **перегрузку Storage NIC на prefill-узлах**. Prefill-узлы непрерывно тянут гигабайты KV из NVMe/DRAM/3FS, в то время как сетевые карты хранилища (Storage NIC) на decode-узлах простаивают.
+Но в длинноконтекстных агентских нагрузках с высоким hit rate из внешнего хранилища классическая PD-дизагрегация упирается в новое узкое место: **перегрузку Storage NIC на prefill-узлах** — именно эту проблему решает **DeepSeek DualPath** <Cite id="dualpath" locale="ru" />. Prefill-узлы непрерывно тянут гигабайты KV из NVMe/DRAM/3FS, в то время как сетевые карты хранилища (Storage NIC) на decode-узлах простаивают.
 
 **DeepSeek `DualPath`** (§6.1) устраняет этот перекос, давая планировщику **два пути чтения на выбор для каждого конкретного запроса** после выбора пары PE/DE:
 - **Путь A:** загрузить KV-блоки запроса напрямую из хранилища через **Storage NIC prefill-узла**.

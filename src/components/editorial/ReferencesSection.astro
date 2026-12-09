@@ -1,0 +1,47 @@
+---
+import { CITATIONS } from '@/data/citations';
+import type { Locale } from '@/i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const isRu = locale === 'ru';
+---
+
+<section
+  id="references"
+  class="scroll-mt-24 border-t border-[var(--border-subtle)] pt-14 pb-8"
+  aria-label={isRu ? 'Источники и первоисточники' : 'References & Primary Sources'}
+>
+  <div class="mb-2 font-mono text-xs font-semibold tracking-widest uppercase text-[var(--text-muted)]">
+    {isRu ? 'Библиография · 15 проверенных источников' : 'Bibliography · 15 verified primary sources'}
+  </div>
+  <h2 class="font-editorial text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+    {isRu ? 'Источники и первоисточники' : 'References & Primary Sources'}
+  </h2>
+  <ol class="mt-6 space-y-2.5 text-sm">
+    {CITATIONS.map((c) => (
+      <li
+        id={`ref-${c.id}`}
+        class="flex items-baseline gap-3 rounded-md px-2.5 py-1.5 scroll-mt-24 transition target:bg-[var(--color-hit-soft)]"
+      >
+        <span class="shrink-0 font-mono text-xs font-semibold text-[var(--color-hit)]">[{c.num}]</span>
+        <div class="min-w-0 leading-relaxed text-[var(--text-secondary)]">
+          <span class="font-medium text-[var(--text-primary)]">{c.authors}</span>
+          <span class="mx-1 text-[var(--text-muted)]">({c.year}).</span>
+          <a
+            href={c.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-2 transition hover:text-[var(--color-hit)]"
+          >
+            {c.title} ↗
+          </a>
+          <span class="mt-0.5 block text-xs text-[var(--text-muted)]">{isRu ? c.noteRu : c.noteEn}</span>
+        </div>
+      </li>
+    ))}
+  </ol>
+</section>
