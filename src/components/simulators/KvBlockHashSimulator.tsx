@@ -1,13 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Locale } from '@/i18n';
+import FigureStage from '@/components/figures/FigureStage';
+import ScrubControls, { type ScrubBookmark } from '@/components/figures/ScrubControls';
+import TokenRibbon, { getTokenCellGeom, type CellState } from '@/components/figures/TokenRibbon';
 
 interface Props {
   locale: Locale;
 }
 
-type EngineMode = 'vllm' | 'sglang';
 type BlockSize = 8 | 16 | 32;
-type PresetId = 'clean' | 'ap1' | 'ap2' | 'ap3' | 'salt' | 'custom';
+type SglangPageSize = 1 | 16;
+type PresetId = 'cliff' | 'ap1' | 'ap2' | 'ap3' | 'clean' | 'salt' | 'custom';
 type SegmentId = 'system' | 'tools' | 'context' | 'user';
 
 const BASE_TOKENS: { text: string; segment: SegmentId }[] = [
@@ -77,11 +80,11 @@ const BASE_TOKENS: { text: string; segment: SegmentId }[] = [
   { text: 'now.', segment: 'user' },
 ];
 
-const SEGMENTS: { id: SegmentId; label: string; start: number; end: number; widthPct: number }[] = [
-  { id: 'system', label: 'SYSTEM (0–15)', start: 0, end: 15, widthPct: 25 },
-  { id: 'tools', label: 'TOOLS (16–39)', start: 16, end: 39, widthPct: 37.5 },
-  { id: 'context', label: 'CONTEXT (40–55)', start: 40, end: 55, widthPct: 25 },
-  { id: 'user', label: 'USER', start: 56, end: 63, widthPct: 12.5 },
+const SEGMENTS: { id: SegmentId; label: string; start: number; end: number }[] = [
+  { id: 'system', label: 'SYSTEM 0–15', start: 0, end: 15 },
+  { id: 'tools', label: 'TOOLS 16–39', start: 16, end: 39 },
+  { id: 'context', label: 'CONTEXT 40–55', start: 40, end: 55 },
+  { id: 'user', label: 'USER', start: 56, end: 63 },
 ];
 
 function fnv1aHex(input: string): string {
@@ -95,39 +98,80 @@ function fnv1aHex(input: string): string {
 
 export default function KvBlockHashSimulator({ locale }: Props) {
   const isRu = locale === 'ru';
-  const [engine, setEngine] = useState<EngineMode>('vllm');
   const [blockSize, setBlockSize] = useState<BlockSize>(16);
-  const [preset, setPreset] = useState<PresetId>('clean');
+  const [sglangPageSize, setSglangPageSize] = useState<SglangPageSize>(1);
+  const [preset, setPreset] = useState<PresetId>('cliff');
   const [tenantB, setTenantB] = useState(false);
-  const [mutatedTokenIdx, setMutatedTokenIdx] = useState<number | null>(58);
+  const [mutatedTokenIdx, setMutatedTokenIdx] = useState<number>(15);
+  const [selectedBlockIdx, setSelectedBlockIdx] = useState<number>(0);
+  const [showGridSettings, setShowGridSettings] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const totalTokens = BASE_TOKENS.length; // 64
 
   function applyPreset(id: PresetId) {
+    setIsPlaying(false);
     setPreset(id);
-    if (id === 'clean') {
+    if (id === 'cliff') {
       setTenantB(false);
-      setMutatedTokenIdx(58);
+      setMutatedTokenIdx(15);
+      setSelectedBlockIdx(0);
     } else if (id === 'ap1') {
       setTenantB(false);
       setMutatedTokenIdx(3);
+      setSelectedBlockIdx(0);
     } else if (id === 'ap2') {
       setTenantB(false);
       setMutatedTokenIdx(21);
+      setSelectedBlockIdx(Math.floor(21 / blockSize));
     } else if (id === 'ap3') {
       setTenantB(false);
       setMutatedTokenIdx(29);
+      setSelectedBlockIdx(Math.floor(29 / blockSize));
+    } else if (id === 'clean') {
+      setTenantB(false);
+      setMutatedTokenIdx(58);
+      setSelectedBlockIdx(Math.floor(58 / blockSize));
     } else if (id === 'salt') {
       setTenantB(true);
-      setMutatedTokenIdx(null);
+      setSelectedBlockIdx(0);
     }
   }
+
+  function scrubTo(idx: number) {
+    const clamped = Math.max(0, Math.min(totalTokens - 1, idx));
+    setTenantB(false);
+    setPreset(clamped === 15 ? 'cliff' : clamped === 3 ? 'ap1' : clamped === 21 ? 'ap2' : clamped === 29 ? 'ap3' : clamped === 58 ? 'clean' : 'custom');
+    setMutatedTokenIdx(clamped);
+    setSelectedBlockIdx(Math.floor(clamped / blockSize));
+  }
+
+  // Play loop (respects prefers-reduced-motion)
+  useEffect(() => {
+    if (!isPlaying) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setIsPlaying(false);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setTenantB(false);
+      setPreset('custom');
+      setMutatedTokenIdx((prev) => {
+        const next = prev >= totalTokens - 1 ? 0 : prev + 1;
+        setSelectedBlockIdx(Math.floor(next / blockSize));
+        return next;
+      });
+    }, 420);
+    return () => window.clearInterval(timer);
+  }, [isPlaying, blockSize, totalTokens]);
 
   const sim = useMemo(() => {
     const reqA = BASE_TOKENS.map((t) => t.text);
     const reqB = BASE_TOKENS.map((t, idx) => {
-      if (idx === mutatedTokenIdx) {
-        if (preset === 'ap1') return '2026-12-08T16:45Z';
-        if (preset === 'ap2') return 'git_diff*';
-        if (preset === 'ap3') return 'head)␣';
+      if (!tenantB && idx === mutatedTokenIdx) {
+        if (preset === 'ap1' || idx === 3) return '2026-12-08T16:45Z';
+        if (preset === 'ap2' || idx === 21) return 'git_diff*';
+        if (preset === 'ap3' || idx === 29) return 'head)␣';
         return `${t.text}*`;
       }
       return t.text;
@@ -136,26 +180,26 @@ export default function KvBlockHashSimulator({ locale }: Props) {
     const saltA = 'tenant_a';
     const saltB = tenantB ? 'tenant_b' : 'tenant_a';
 
-    let radixMatchedTokens = 0;
+    let exactMatchedTokens = 0;
     if (saltA === saltB) {
-      while (radixMatchedTokens < reqA.length && reqA[radixMatchedTokens] === reqB[radixMatchedTokens]) {
-        radixMatchedTokens++;
+      while (exactMatchedTokens < reqA.length && reqA[exactMatchedTokens] === reqB[exactMatchedTokens]) {
+        exactMatchedTokens++;
       }
     }
+
+    const sglangCachedTokens =
+      sglangPageSize === 1
+        ? exactMatchedTokens
+        : Math.floor(exactMatchedTokens / sglangPageSize) * sglangPageSize;
 
     const numBlocks = Math.ceil(reqA.length / blockSize);
     const blocks: {
       index: number;
       start: number;
       end: number;
-      segment: SegmentId;
       hashA: string;
       hashB: string;
-      status: 'hit' | 'drift' | 'write';
-      isFirstBreak: boolean;
-      hasMutation: boolean;
-      tokensA: string[];
-      tokensB: string[];
+      status: 'hit' | 'break' | 'cascade' | 'tail';
     }[] = [];
 
     let prevA = `root:${saltA}`;
@@ -167,477 +211,572 @@ export default function KvBlockHashSimulator({ locale }: Props) {
       const start = b * blockSize;
       const end = Math.min(start + blockSize, reqA.length);
       const isFull = end - start === blockSize;
-      const tokensA = reqA.slice(start, end);
-      const tokensB = reqB.slice(start, end);
-
-      const hashA = fnv1aHex(`${prevA}::${tokensA.join('|')}`);
-      const hashB = fnv1aHex(`${prevB}::${tokensB.join('|')}`);
+      const hashA = fnv1aHex(`${prevA}::${reqA.slice(start, end).join('|')}`);
+      const hashB = fnv1aHex(`${prevB}::${reqB.slice(start, end).join('|')}`);
       prevA = hashA;
       prevB = hashB;
 
-      let status: 'hit' | 'drift' | 'write' = 'hit';
-      let isFirstBreak = false;
-
+      let status: 'hit' | 'break' | 'cascade' | 'tail' = 'hit';
       if (!broken && isFull && hashA === hashB) {
         status = 'hit';
         vllmCachedTokens += blockSize;
+      } else if (!broken) {
+        broken = true;
+        status = !tenantB && mutatedTokenIdx >= 56 ? 'tail' : 'break';
       } else {
-        if (!broken) {
-          broken = true;
-          isFirstBreak = true;
-        }
-        status = !tenantB && mutatedTokenIdx !== null && mutatedTokenIdx >= 56 ? 'write' : 'drift';
+        status = 'cascade';
       }
 
-      const hasMutation = mutatedTokenIdx !== null && mutatedTokenIdx >= start && mutatedTokenIdx < end;
-      const segment = BASE_TOKENS[start]?.segment ?? 'user';
-
-      blocks.push({
-        index: b,
-        start,
-        end,
-        segment,
-        hashA,
-        hashB,
-        status,
-        isFirstBreak,
-        hasMutation,
-        tokensA,
-        tokensB,
-      });
+      blocks.push({ index: b, start, end, hashA, hashB, status });
     }
 
-    const totalTokens = reqA.length;
-    const activeCached = engine === 'vllm' ? vllmCachedTokens : radixMatchedTokens;
-    const recomputed = totalTokens - activeCached;
-    const hitRatePct = Math.round((activeCached / totalTokens) * 100);
-    const unalignedTail = Math.max(0, radixMatchedTokens - vllmCachedTokens);
+    const isCleanTail = !tenantB && mutatedTokenIdx >= 56;
+    const statesA: CellState[] = reqA.map(() => 'baseline');
+    const statesB: CellState[] = reqB.map((_, idx) => {
+      if (tenantB) return 'ghost';
+      if (idx < vllmCachedTokens) return 'hit';
+      if (idx === mutatedTokenIdx) return isCleanTail ? 'write' : 'mutation';
+      if (idx < exactMatchedTokens) return 'tail';
+      if (isCleanTail && idx > mutatedTokenIdx) return 'write';
+      return 'ghost';
+    });
 
-    const mutatedOld = mutatedTokenIdx !== null ? reqA[mutatedTokenIdx] : null;
-    const mutatedNew = mutatedTokenIdx !== null ? reqB[mutatedTokenIdx] : null;
-    const mutatedBlockIdx = mutatedTokenIdx !== null ? Math.floor(mutatedTokenIdx / blockSize) : null;
-    const mutatedSegment = mutatedTokenIdx !== null ? BASE_TOKENS[mutatedTokenIdx]?.segment : null;
+    const vllmHitPct = Math.round((vllmCachedTokens / totalTokens) * 100);
+    const sglangHitPct = Math.round((sglangCachedTokens / totalTokens) * 100);
+    const tailDelta = Math.max(0, sglangCachedTokens - vllmCachedTokens);
+
+    const mutatedOld = reqA[mutatedTokenIdx];
+    const mutatedNew = reqB[mutatedTokenIdx];
+    const activeBlock = blocks[Math.min(selectedBlockIdx, blocks.length - 1)] ?? blocks[0];
 
     return {
-      totalTokens,
       blocks,
+      statesA,
+      statesB,
       vllmCachedTokens,
-      radixMatchedTokens,
-      activeCached,
-      recomputed,
-      hitRatePct,
-      unalignedTail,
+      sglangCachedTokens,
+      exactMatchedTokens,
+      vllmHitPct,
+      sglangHitPct,
+      tailDelta,
       saltB,
+      isCleanTail,
       mutatedOld,
       mutatedNew,
-      mutatedBlockIdx,
-      mutatedSegment,
+      activeBlock,
     };
-  }, [blockSize, engine, mutatedTokenIdx, preset, tenantB]);
+  }, [blockSize, sglangPageSize, mutatedTokenIdx, preset, tenantB, selectedBlockIdx, totalTokens]);
 
-  const presets: { id: PresetId; label: string }[] = [
-    { id: 'clean', label: isRu ? 'Чистый append-only' : 'Clean Append-Only' },
-    { id: 'ap1', label: 'AP-1: Timestamp' },
-    { id: 'ap2', label: isRu ? 'AP-2: Порядок tools' : 'AP-2: Tool Order' },
-    { id: 'ap3', label: isRu ? 'AP-3: Пробел / BPE' : 'AP-3: Space / BPE' },
-    { id: 'salt', label: isRu ? 'cache_salt (Тенант B)' : 'cache_salt (Tenant B)' },
+  // SVG Layout Constants (strict unified X axis across all tracks)
+  const W = 760;
+  const H = 284;
+  const xStart = 92;
+  const xEnd = 748;
+
+  const mutGeom = getTokenCellGeom(mutatedTokenIdx, totalTokens, blockSize, xStart, xEnd);
+  const magLabel = tenantB
+    ? `salt: tenant_a ≠ tenant_b`
+    : `#${mutatedTokenIdx}: ${sim.mutatedOld} → ${sim.mutatedNew}`;
+  const magWidth = Math.min(248, Math.max(126, magLabel.length * 6.8 + 20));
+  const magX = tenantB
+    ? xStart
+    : Math.max(xStart, Math.min(xEnd - magWidth, mutGeom.cx - magWidth / 2));
+
+  const tabs: { id: PresetId; label: string }[] = [
+    { id: 'cliff', label: isRu ? 'Граница #15→#16' : 'Boundary #15→#16' },
+    { id: 'ap1', label: 'AP-1: Timestamp (#3)' },
+    { id: 'ap2', label: isRu ? 'AP-2: Tools (#21)' : 'AP-2: Tools (#21)' },
+    { id: 'ap3', label: isRu ? 'AP-3: BPE (#29)' : 'AP-3: BPE (#29)' },
+    { id: 'clean', label: isRu ? 'Чистый хвост (#58)' : 'Clean Tail (#58)' },
+    { id: 'salt', label: 'cache_salt' },
   ];
 
-  const isCleanTail = !tenantB && mutatedTokenIdx !== null && mutatedTokenIdx >= 56;
-  const segLabelShort = (s: SegmentId) => (s === 'system' ? 'SYS' : s === 'tools' ? 'TOOLS' : s === 'context' ? 'CTX' : 'USER');
+  const bookmarks: ScrubBookmark[] = [
+    { value: 3, label: 'AP-1', tone: 'drift' },
+    { value: 16, label: '#16', tone: 'hit' },
+    { value: 32, label: '#32', tone: 'hit' },
+    { value: 48, label: '#48', tone: 'hit' },
+    { value: 58, label: isRu ? 'хвост' : 'tail', tone: 'hit' },
+  ];
+
+  // Dynamic single-sentence narrative
+  const narrative = (() => {
+    if (tenantB) {
+      return isRu
+        ? 'Все 64 токена совпадают байт в байт, но смена cache_salt (tenant_a → tenant_b) ломает корневой хэш H₀ — 0% общего кэша между тенантами.'
+        : 'All 64 tokens match byte-for-byte, yet changing cache_salt (tenant_a → tenant_b) breaks root hash H₀ — 0% cross-tenant cache sharing.';
+    }
+    if (mutatedTokenIdx === 15 && blockSize === 16) {
+      return isRu
+        ? 'Правка на токене #15 ломает Блок 0: vLLM кэширует 0/64 токенов (SGLang ps=1 спасает 15). Нажмите › (+1 до #16), чтобы разблокировать Блок 0.'
+        : 'Edit at token #15 breaks Block 0: vLLM caches 0/64 tokens (SGLang ps=1 saves 15). Step › (+1 to #16) to watch Block 0 flip green.';
+    }
+    if (mutatedTokenIdx === 16 && blockSize === 16) {
+      return isRu
+        ? 'Переход 15 → 16 пройден: один шаг вправо вернул весь Блок 0 (16/64 токенов, 25%) в кэш vLLM.'
+        : 'Crossed 15 → 16! Moving the edit by one token immediately unlocks all of Block 0 (16/64 tokens, 25% cached in vLLM).';
+    }
+    if (sim.isCleanTail) {
+      return isRu
+        ? `Правка попала в новый пользовательский хвост (#${mutatedTokenIdx}): vLLM переиспользует ${sim.vllmCachedTokens}/64 токенов (${sim.vllmHitPct}%), пересчитывается только хвост.`
+        : `Edit stays inside the new user tail (#${mutatedTokenIdx}): vLLM reuses ${sim.vllmCachedTokens}/64 tokens (${sim.vllmHitPct}%), computing only the suffix.`;
+    }
+    return isRu
+      ? `Правка на токене #${mutatedTokenIdx} ломает блок B${Math.floor(mutatedTokenIdx / blockSize)} и каскадно обнуляет всё правее: vLLM берёт ${sim.vllmCachedTokens}/64 ток. (${sim.vllmHitPct}%), SGLang (ps=${sglangPageSize}) — ${sim.sglangCachedTokens}/64.`
+      : `Edit at token #${mutatedTokenIdx} breaks block B${Math.floor(mutatedTokenIdx / blockSize)} and invalidates everything to its right: vLLM caches ${sim.vllmCachedTokens}/64 tok (${sim.vllmHitPct}%), SGLang (ps=${sglangPageSize}) caches ${sim.sglangCachedTokens}/64.`;
+  })();
+
+  const sglangRightX =
+    sim.sglangCachedTokens > 0
+      ? (() => {
+          const g = getTokenCellGeom(sim.sglangCachedTokens - 1, totalTokens, blockSize, xStart, xEnd);
+          return g.x + g.w;
+        })()
+      : xStart;
 
   return (
-    <figure id="sim-hash" className="wide-breakout my-10">
-      <div className="figure-canvas overflow-hidden rounded-xl border border-[var(--border-subtle)] p-4 sm:p-5">
-        {/* Top Bar: Title + Engine Toggle */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
-          <div>
-            <div className="font-mono text-[11px] font-bold tracking-widest uppercase text-[var(--color-hit)]">
-              {isRu ? 'Интерактивная лаборатория · Рисунок 2.1' : 'Interactive Lab · Figure 2.1'}
-            </div>
-            <div className="mt-0.5 font-editorial text-lg font-bold text-[var(--text-primary)]">
-              {isRu
-                ? 'Цепочка хэшей KV-блоков (vLLM APC) против Radix-дерева (SGLang)'
-                : 'KV-Block Hash Chain (vLLM APC) vs Radix Tree (SGLang)'}
-            </div>
-          </div>
-
-          <div className="inline-flex rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-0.5 font-mono text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => setEngine('vllm')}
-              className={`cursor-pointer rounded-md px-3 py-1 transition ${
-                engine === 'vllm'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              vLLM APC
-            </button>
-            <button
-              type="button"
-              onClick={() => setEngine('sglang')}
-              className={`cursor-pointer rounded-md px-3 py-1 transition ${
-                engine === 'sglang'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              SGLang Radix
-            </button>
-          </div>
-        </div>
-
-        {/* Presets & Block Size */}
-        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label={isRu ? 'Сценарии дрейфа' : 'Drift scenarios'}>
-            {presets.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                aria-pressed={preset === p.id}
-                onClick={() => applyPreset(p.id)}
-                className={`cursor-pointer rounded-full border px-3 py-1 font-mono text-xs font-medium transition ${
-                  preset === p.id
-                    ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-page)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1.5 font-mono text-xs">
-            <span className="text-[var(--text-muted)]">
-              {engine === 'vllm' ? 'block_size:' : 'page_size:'}
-            </span>
-            {([8, 16, 32] as BlockSize[]).map((bs) => (
-              <button
-                key={bs}
-                type="button"
-                disabled={engine === 'sglang'}
-                onClick={() => setBlockSize(bs)}
-                className={`rounded border px-2 py-0.5 font-semibold transition ${
-                  engine === 'sglang'
-                    ? 'cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-muted)] opacity-50'
-                    : blockSize === bs
-                      ? 'cursor-pointer border-[var(--color-hit)] bg-[var(--color-hit-soft)] text-[var(--color-hit)]'
-                      : 'cursor-pointer border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {bs}
-              </button>
-            ))}
-            {engine === 'sglang' && (
-              <span className="ml-1 text-[11px] text-[var(--text-muted)]">(--page-size 1)</span>
-            )}
-          </div>
-        </div>
-
-        {/* Plain-Language "What Changed (Request A -> Request B)" Diff Banner */}
-        <div
-          className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 font-mono text-xs"
-          style={{
-            borderColor: isCleanTail ? 'var(--color-hit)' : 'var(--color-drift)',
-            backgroundColor: isCleanTail ? 'var(--color-hit-soft)' : 'var(--color-drift-soft)',
-          }}
-        >
-          <div className="flex flex-wrap items-center gap-2 text-[var(--text-primary)]">
-            <span
-              className="rounded px-1.5 py-0.5 text-[11px] font-bold uppercase"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                color: isCleanTail ? 'var(--color-hit)' : 'var(--color-drift)',
-              }}
-            >
-              {tenantB
-                ? 'SALT ≠'
-                : isCleanTail
-                  ? isRu
-                    ? '✓ ТОЛЬКО ХВОСТ'
-                    : '✓ TAIL ONLY'
-                  : isRu
-                    ? `✕ ДРЕЙФ @ ТОК #${mutatedTokenIdx}`
-                    : `✕ DRIFT @ TOK #${mutatedTokenIdx}`}
-            </span>
-            {tenantB ? (
-              <span>
-                {isRu
-                  ? 'Токены 0–63 идентичны, но cache_salt сменился (tenant_a → tenant_b) → корневой хэш H₀ расходится.'
-                  : 'Tokens 0–63 are identical, but cache_salt changed (tenant_a → tenant_b) → root hash H₀ diverges.'}
-              </span>
-            ) : (
-              <span>
-                {isRu ? 'Запрос A → B: ' : 'Req A → B: '}
-                <code className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[var(--text-secondary)]">
-                  {sim.mutatedOld}
-                </code>
-                <span className="mx-1 font-bold text-[var(--text-muted)]">→</span>
-                <code
-                  className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 font-bold"
-                  style={{ color: isCleanTail ? 'var(--color-write)' : 'var(--color-drift)' }}
-                >
-                  {sim.mutatedNew}
-                </code>
-                <span className="ml-2 text-[var(--text-secondary)]">
-                  ({sim.mutatedSegment?.toUpperCase()} · B{sim.mutatedBlockIdx})
-                </span>
-              </span>
-            )}
-          </div>
-          <span
-            className="font-bold tabular-nums"
-            style={{ color: sim.hitRatePct >= 70 ? 'var(--color-hit)' : 'var(--color-drift)' }}
-          >
-            {sim.hitRatePct}% {isRu ? 'из кэша' : 'cached'} ({sim.activeCached}/{sim.totalTokens} tok)
-          </span>
-        </div>
-
-        {/* Live-Colored 4-Segment Prompt Map */}
-        <div className="mt-3 flex w-full overflow-hidden rounded-lg border border-[var(--border-subtle)] font-mono text-[11px] font-semibold">
-          {SEGMENTS.map((seg) => {
-            const hasMut = !tenantB && mutatedTokenIdx !== null && mutatedTokenIdx >= seg.start && mutatedTokenIdx <= seg.end;
-            const isCachedSeg = !tenantB && seg.end < sim.activeCached;
-            const isUserTail = seg.id === 'user' && isCleanTail;
-            const bg = isCachedSeg
-              ? 'var(--color-hit-soft)'
-              : isUserTail
-                ? 'var(--color-write-soft)'
-                : 'var(--color-drift-soft)';
-            const fg = isCachedSeg
-              ? 'var(--color-hit)'
-              : isUserTail
-                ? 'var(--color-write)'
-                : 'var(--color-drift)';
-
+    <FigureStage
+      id="sim-hash"
+      title={
+        isRu
+          ? 'До какого токена сохраняется попадание при правке 1 токена?'
+          : 'How far does a 1-token edit stay cached?'
+      }
+      tabs={
+        <>
+          {tabs.map((t) => {
+            const active = preset === t.id;
             return (
-              <div
-                key={seg.id}
-                style={{ width: `${seg.widthPct}%`, backgroundColor: bg, color: fg }}
-                className="flex items-center justify-center gap-1 border-r border-[var(--border-subtle)] px-1.5 py-1.5 last:border-r-0"
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => applyPreset(t.id)}
+                className={`cursor-pointer border-b-2 pb-2 font-sans text-xs font-medium transition ${
+                  active
+                    ? 'border-[var(--color-hit)] font-semibold text-[var(--text-primary)]'
+                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
               >
-                <span className="truncate">{seg.label}</span>
-                {hasMut && (
-                  <span className="rounded bg-[var(--bg-surface)] px-1 text-[10px] font-bold">
-                    #{mutatedTokenIdx}
-                  </span>
-                )}
-              </div>
+                {t.label}
+              </button>
             );
           })}
-        </div>
-
-        {/* Main Engine View */}
-        {engine === 'vllm' ? (
-          <div className="mt-4">
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
-              <span>
-                {isRu
-                  ? 'Кликните по любому блоку, чтобы сдвинуть изменение 1 токена и увидеть каскад Hᵢ → Hᵢ₊₁:'
-                  : 'Click any block to move the 1-token edit and watch the Hᵢ → Hᵢ₊₁ hash chain snap:'}
-              </span>
-              <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                salt={sim.saltB} · {isRu ? `потеря на хвосте: ${sim.unalignedTail} ток` : `tail loss: ${sim.unalignedTail} tok`}
-              </span>
+        </>
+      }
+      settingsToggle={
+        <button
+          type="button"
+          onClick={() => setShowGridSettings((s) => !s)}
+          className="cursor-pointer rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+        >
+          ⚙ vLLM bs={blockSize} · SGLang ps={sglangPageSize} {showGridSettings ? '▴' : '▾'}
+        </button>
+      }
+      settingsDrawer={
+        showGridSettings ? (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2 font-mono text-xs">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[var(--text-muted)]">vLLM block_size:</span>
+              {([8, 16, 32] as BlockSize[]).map((bs) => (
+                <button
+                  key={bs}
+                  type="button"
+                  onClick={() => {
+                    setBlockSize(bs);
+                    setSelectedBlockIdx(Math.floor(mutatedTokenIdx / bs));
+                  }}
+                  className={`cursor-pointer rounded px-2 py-0.5 font-semibold transition ${
+                    blockSize === bs
+                      ? 'bg-[var(--text-primary)] text-[var(--bg-page)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {bs}
+                </button>
+              ))}
             </div>
-
-            <div
-              className={`grid gap-3 ${
-                sim.blocks.length === 2
-                  ? 'grid-cols-1 sm:grid-cols-2'
-                  : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
-              }`}
-            >
-              {sim.blocks.map((blk) => {
-                const isHit = blk.status === 'hit';
-                const isWrite = blk.status === 'write';
-                const accentColor = isHit
-                  ? 'var(--color-hit)'
-                  : isWrite
-                    ? 'var(--color-write)'
-                    : 'var(--color-drift)';
-                const badgeBg = isHit
-                  ? 'var(--color-hit-soft)'
-                  : isWrite
-                    ? 'var(--color-write-soft)'
-                    : 'var(--color-drift-soft)';
-                const statusLabel = isHit
-                  ? '✓ HIT'
-                  : isWrite
-                    ? isRu
-                      ? '✎ ХВОСТ'
-                      : '✎ TAIL'
-                    : blk.isFirstBreak
-                      ? isRu
-                        ? '✕ СДВИГ!'
-                        : '✕ DRIFT!'
-                      : isRu
-                        ? '✕ КАСКАД'
-                        : '✕ CASCADE';
-
-                const localMutIdx = blk.hasMutation && mutatedTokenIdx !== null ? mutatedTokenIdx - blk.start : -1;
-                const previewStart = localMutIdx >= 0 ? Math.max(0, localMutIdx - 1) : 0;
-                const previewEnd = Math.min(blk.tokensA.length, previewStart + 5);
-
-                return (
-                  <button
-                    key={blk.index}
-                    type="button"
-                    onClick={() => {
-                      setTenantB(false);
-                      setPreset('custom');
-                      setMutatedTokenIdx(blk.start + 1);
-                    }}
-                    className="group relative flex w-full cursor-pointer flex-col justify-between rounded-lg border bg-[var(--bg-surface)] p-3 text-left transition hover:brightness-105"
-                    style={{
-                      borderColor: blk.isFirstBreak ? accentColor : 'var(--border-strong)',
-                      borderLeftWidth: '4px',
-                      borderLeftColor: accentColor,
-                    }}
-                  >
-                    {/* Card Header */}
-                    <div>
-                      <div className="flex items-center justify-between gap-1.5 font-mono text-xs">
-                        <span className="font-bold text-[var(--text-primary)]">
-                          B{blk.index}{' '}
-                          <span className="font-normal text-[var(--text-muted)]">
-                            [{blk.start}–{blk.end - 1}]
-                          </span>
-                        </span>
-                        <span
-                          className="rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide"
-                          style={{ backgroundColor: badgeBg, color: accentColor }}
-                        >
-                          {statusLabel}
-                        </span>
-                      </div>
-
-                      {/* Actual Readable Token Preview inside the Block */}
-                      <div className="mt-2 flex flex-wrap items-center gap-1 rounded bg-[var(--bg-subtle)] px-2 py-1.5 font-mono text-[11px] leading-snug">
-                        <span className="mr-0.5 text-[10px] font-bold text-[var(--text-muted)]">
-                          {segLabelShort(blk.segment)}:
-                        </span>
-                        {blk.tokensA.slice(previewStart, previewEnd).map((tokA, offset) => {
-                          const tokIdx = previewStart + offset;
-                          const tokB = blk.tokensB[tokIdx];
-                          const changed = tokA !== tokB;
-                          if (changed) {
-                            return (
-                              <span
-                                key={tokIdx}
-                                className="inline-flex items-center gap-1 rounded px-1 py-0.5 font-bold"
-                                style={{ backgroundColor: badgeBg, color: accentColor }}
-                              >
-                                <span className="line-through opacity-75">{tokA}</span>
-                                <span>→</span>
-                                <span>{tokB}</span>
-                              </span>
-                            );
-                          }
-                          return (
-                            <span key={tokIdx} className="text-[var(--text-secondary)]">
-                              {tokA}
-                            </span>
-                          );
-                        })}
-                        {previewEnd < blk.tokensA.length && (
-                          <span className="text-[var(--text-muted)]">…</span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Crisp Hash Comparison Footer */}
-                    <div className="mt-2.5 border-t border-[var(--border-subtle)] pt-2 font-mono text-[11px] leading-relaxed tabular-nums">
-                      <div className="flex items-center justify-between text-[var(--text-secondary)]">
-                        <span>A: 0x{blk.hashA}</span>
-                        <span className="text-[10px] text-[var(--text-muted)]">
-                          {blk.index === 0 ? 'H₀(root, salt)' : `H${blk.index - 1} → H${blk.index}`}
-                        </span>
-                      </div>
-                      <div className="font-bold" style={{ color: accentColor }}>
-                        B: 0x{blk.hashB} {isHit ? '=' : '≠'}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
+            <div className="flex items-center gap-1.5">
+              <span className="text-[var(--text-muted)]">SGLang --page-size:</span>
+              {([1, 16] as SglangPageSize[]).map((ps) => (
+                <button
+                  key={ps}
+                  type="button"
+                  onClick={() => setSglangPageSize(ps)}
+                  className={`cursor-pointer rounded px-2 py-0.5 font-semibold transition ${
+                    sglangPageSize === ps
+                      ? 'bg-[var(--text-primary)] text-[var(--bg-page)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {ps}
+                </button>
+              ))}
             </div>
           </div>
-        ) : (
-          <div className="mt-4">
-            <svg viewBox="0 0 680 180" className="w-full h-auto" role="img" aria-label="RadixAttention tree">
-              <rect
-                x="10"
-                y="66"
-                width="80"
-                height="46"
-                rx="7"
-                fill="var(--bg-surface)"
+        ) : undefined
+      }
+      narrative={narrative}
+      inspector={
+        <>
+          <span>
+            <strong className="text-[var(--text-primary)]">
+              B{sim.activeBlock.index} [{sim.activeBlock.start}–{sim.activeBlock.end - 1}]
+            </strong>{' '}
+            ·{' '}
+            {sim.activeBlock.index === 0
+              ? `H₀ = Hash(root, T₀, ${sim.saltB})`
+              : `H${sim.activeBlock.index} = Hash(H${sim.activeBlock.index - 1}, T${sim.activeBlock.index})`}
+          </span>
+          <span>
+            A: <code className="text-[var(--text-primary)]">0x{sim.activeBlock.hashA}</code>{' '}
+            <span
+              className="mx-1 font-bold"
+              style={{
+                color:
+                  sim.activeBlock.status === 'hit'
+                    ? 'var(--color-hit)'
+                    : sim.activeBlock.status === 'tail'
+                      ? 'var(--color-write)'
+                      : 'var(--color-drift)',
+              }}
+            >
+              {sim.activeBlock.status === 'hit' ? '=' : '≠'}
+            </span>{' '}
+            B:{' '}
+            <code
+              style={{
+                color:
+                  sim.activeBlock.status === 'hit'
+                    ? 'var(--color-hit)'
+                    : sim.activeBlock.status === 'tail'
+                      ? 'var(--color-write)'
+                      : 'var(--text-primary)',
+              }}
+            >
+              0x{sim.activeBlock.hashB}
+            </code>
+          </span>
+        </>
+      }
+      controls={
+        <ScrubControls
+          value={mutatedTokenIdx}
+          min={0}
+          max={totalTokens - 1}
+          onChange={scrubTo}
+          isPlaying={isPlaying}
+          onTogglePlay={() => setIsPlaying((p) => !p)}
+          onStepPrev={() => scrubTo(mutatedTokenIdx - 1)}
+          onStepNext={() => scrubTo(mutatedTokenIdx + 1)}
+          unitLabel={tenantB ? 'salt ≠' : `tok #${mutatedTokenIdx} / 63`}
+          bookmarks={bookmarks}
+          locale={locale}
+        />
+      }
+      caption={
+        isRu
+          ? 'Рисунок 2.1 — Перетаскивайте маркер по ленте токенов или жмите ‹ / ›: переход 15 → 16 открывает Блок 0 в vLLM V1, а нижняя дорожка показывает SGLang RadixAttention на той же оси (page_size 1 против 16).'
+          : 'Figure 2.1 — Drag across the token ribbon or step ‹ / ›: crossing 15 → 16 unlocks Block 0 in vLLM V1, while the bottom track compares SGLang RadixAttention on the exact same token axis (page_size 1 vs 16).'
+      }
+    >
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="w-full h-auto select-none"
+        role="img"
+        aria-label={isRu ? 'Интерактивная лента хэшей KV-блоков' : 'Interactive KV-block hash chain token ribbon'}
+      >
+        {/* 1. Proportional Semantic Segment Brackets (y=10..28) */}
+        {SEGMENTS.map((seg) => {
+          const gStart = getTokenCellGeom(seg.start, totalTokens, blockSize, xStart, xEnd);
+          const gEnd = getTokenCellGeom(seg.end, totalTokens, blockSize, xStart, xEnd);
+          const x1 = gStart.x;
+          const x2 = gEnd.x + gEnd.w;
+          const mid = (x1 + x2) / 2;
+          return (
+            <g key={seg.id}>
+              <path
+                d={`M ${x1} 26 L ${x1} 22 L ${x2} 22 L ${x2} 26`}
+                fill="none"
                 stroke="var(--border-strong)"
-                strokeWidth="1.5"
+                strokeWidth="1"
               />
-              <text x="50" y="86" textAnchor="middle" fill="var(--text-primary)" fontSize="11" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-                ROOT
+              <text
+                x={mid}
+                y={16}
+                textAnchor="middle"
+                fill="var(--text-muted)"
+                fontSize="10"
+                fontFamily="JetBrains Mono, monospace"
+                fontWeight="600"
+              >
+                {seg.label}
               </text>
-              <text x="50" y="102" textAnchor="middle" fill="var(--text-muted)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
-                {sim.saltB}
-              </text>
+            </g>
+          );
+        })}
 
-              <line x1="90" y1="89" x2="136" y2="89" stroke="var(--color-hit)" strokeWidth="2.2" />
+        {/* 2. Magnetic Magnifier Pill above Active Mutation (y=34..56) */}
+        <g>
+          <line
+            x1={tenantB ? xStart + 4 : mutGeom.cx}
+            y1={56}
+            x2={tenantB ? xStart + 4 : mutGeom.cx}
+            y2={112}
+            stroke={sim.isCleanTail ? 'var(--color-write)' : 'var(--color-drift)'}
+            strokeWidth="1.4"
+            strokeDasharray="2 2"
+          />
+          <rect
+            x={magX}
+            y={34}
+            width={magWidth}
+            height={22}
+            rx={11}
+            fill="var(--bg-surface)"
+            stroke={sim.isCleanTail ? 'var(--color-write)' : 'var(--color-drift)'}
+            strokeWidth="1.4"
+          />
+          <text
+            x={magX + magWidth / 2}
+            y={48.5}
+            textAnchor="middle"
+            fill="var(--text-primary)"
+            fontSize="10.5"
+            fontFamily="JetBrains Mono, monospace"
+            fontWeight="700"
+          >
+            {magLabel}
+          </text>
+        </g>
+
+        {/* 3. Aligned 64-Token Ribbons: Request A (baseline) & Request B (interactive drag) */}
+        <TokenRibbon
+          totalTokens={totalTokens}
+          blockSize={blockSize}
+          xStart={xStart}
+          xEnd={xEnd}
+          y={64}
+          height={16}
+          states={sim.statesA}
+          rowLabel="Req A"
+        />
+        <TokenRibbon
+          totalTokens={totalTokens}
+          blockSize={blockSize}
+          xStart={xStart}
+          xEnd={xEnd}
+          y={88}
+          height={18}
+          states={sim.statesB}
+          rowLabel="Req B"
+          interactive
+          onSelectToken={scrubTo}
+        />
+
+        {/* 4. Track: vLLM APC Chained Blocks (y=130..184) */}
+        <text
+          x={xStart - 10}
+          y={155}
+          textAnchor="end"
+          fill="var(--text-primary)"
+          fontSize="11"
+          fontFamily="IBM Plex Sans, sans-serif"
+          fontWeight="600"
+        >
+          vLLM APC
+        </text>
+        <text
+          x={xStart - 10}
+          y={169}
+          textAnchor="end"
+          fill="var(--text-muted)"
+          fontSize="10"
+          fontFamily="JetBrains Mono, monospace"
+        >
+          bs={blockSize} · {sim.vllmHitPct}%
+        </text>
+
+        {sim.blocks.map((blk, i) => {
+          const gStart = getTokenCellGeom(blk.start, totalTokens, blockSize, xStart, xEnd);
+          const gEnd = getTokenCellGeom(blk.end - 1, totalTokens, blockSize, xStart, xEnd);
+          const x1 = gStart.x;
+          const x2 = gEnd.x + gEnd.w;
+          const mid = (x1 + x2) / 2;
+          const isHit = blk.status === 'hit';
+          const isBreak = blk.status === 'break';
+          const isTail = blk.status === 'tail';
+          const isSel = sim.activeBlock.index === blk.index;
+
+          const strokeColor = isHit
+            ? 'var(--color-hit)'
+            : isBreak
+              ? 'var(--color-drift)'
+              : isTail
+                ? 'var(--color-write)'
+                : 'var(--border-strong)';
+
+          // Horizontal chain link to next block
+          const nextBlk = sim.blocks[i + 1];
+          const nextStartX = nextBlk
+            ? getTokenCellGeom(nextBlk.start, totalTokens, blockSize, xStart, xEnd).x
+            : null;
+
+          return (
+            <g
+              key={blk.index}
+              className="cursor-pointer"
+              onClick={() => setSelectedBlockIdx(blk.index)}
+            >
+              {/* Block bracket */}
               <rect
-                x="136"
-                y="56"
-                width="224"
-                height="66"
-                rx="8"
-                fill="var(--bg-surface)"
-                stroke={sim.radixMatchedTokens > 0 ? 'var(--color-hit)' : 'var(--color-drift)'}
-                strokeWidth="2"
+                x={x1}
+                y={136}
+                width={x2 - x1}
+                height={38}
+                rx={5}
+                fill={isHit ? 'var(--color-hit-soft)' : 'transparent'}
+                stroke={strokeColor}
+                strokeWidth={isSel ? '2' : isBreak ? '1.8' : '1.2'}
+                strokeDasharray={blk.status === 'cascade' ? '4 3' : undefined}
               />
-              <text x="248" y="81" textAnchor="middle" fill="var(--text-primary)" fontSize="11.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-                {isRu ? 'Общий ствол Radix' : 'Shared Radix Trunk'}
+              <text
+                x={mid}
+                y={153}
+                textAnchor="middle"
+                fill={isHit ? 'var(--color-hit)' : isBreak ? 'var(--color-drift)' : 'var(--text-primary)'}
+                fontSize="10.5"
+                fontFamily="JetBrains Mono, monospace"
+                fontWeight="700"
+              >
+                {blockSize >= 16 ? `B${blk.index} · H${blk.index}` : `B${blk.index}`}
               </text>
               <text
-                x="248"
-                y="104"
+                x={mid}
+                y={167}
                 textAnchor="middle"
-                fill={sim.radixMatchedTokens > 0 ? 'var(--color-hit)' : 'var(--color-drift)'}
-                fontSize="11"
-                fontWeight="700"
+                fill={isHit ? 'var(--color-hit)' : isBreak ? 'var(--color-drift)' : 'var(--text-muted)'}
+                fontSize="9.5"
                 fontFamily="JetBrains Mono, monospace"
               >
-                {sim.radixMatchedTokens} / {sim.totalTokens} tok ({sim.hitRatePct}%)
+                {isHit
+                  ? 'HIT'
+                  : isBreak
+                    ? '✕ DRIFT'
+                    : isTail
+                      ? 'TAIL'
+                      : 'MISS'}
               </text>
 
-              <path d="M 360 76 C 400 76, 400 36, 442 36" fill="none" stroke="var(--color-hit)" strokeWidth="2" />
-              <rect x="442" y="12" width="228" height="48" rx="7" fill="var(--bg-surface)" stroke="var(--color-hit)" strokeWidth="1.6" />
-              <text x="556" y="32" textAnchor="middle" fill="var(--text-primary)" fontSize="11" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-                {isRu ? 'Запрос A (базовый)' : 'Request A (baseline)'}
-              </text>
-              <text x="556" y="49" textAnchor="middle" fill="var(--text-secondary)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
-                {isRu ? 'токены' : 'tokens'} [{sim.radixMatchedTokens}..{sim.totalTokens - 1}]
-              </text>
+              {/* Chain link indicator between blocks */}
+              {nextStartX !== null && (
+                <line
+                  x1={x2}
+                  y1={155}
+                  x2={nextStartX}
+                  y2={155}
+                  stroke={isHit && nextBlk?.status === 'hit' ? 'var(--color-hit)' : 'var(--border-strong)'}
+                  strokeWidth="1.6"
+                  strokeDasharray={isHit && nextBlk?.status === 'hit' ? undefined : '2 2'}
+                />
+              )}
+            </g>
+          );
+        })}
 
-              <path d="M 360 102 C 400 102, 400 142, 442 142" fill="none" stroke="var(--color-drift)" strokeWidth="2" />
-              <rect x="442" y="118" width="228" height="48" rx="7" fill="var(--bg-surface)" stroke="var(--color-drift)" strokeWidth="1.6" />
-              <text x="556" y="138" textAnchor="middle" fill="var(--text-primary)" fontSize="11" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-                {isRu ? 'Запрос B (пересчёт)' : 'Request B (recomputed)'}
-              </text>
-              <text x="556" y="155" textAnchor="middle" fill="var(--color-drift)" fontSize="9.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
-                {sim.recomputed}{' '}
-                {isRu ? `ток. cold (vLLM: +${sim.unalignedTail} хвост)` : `tok cold (vLLM: +${sim.unalignedTail} tail)`}
-              </text>
-            </svg>
-          </div>
+        {/* 5. Track: SGLang RadixAttention on the EXACT SAME X-axis (y=204..264) */}
+        <text
+          x={xStart - 10}
+          y={224}
+          textAnchor="end"
+          fill="var(--text-primary)"
+          fontSize="11"
+          fontFamily="IBM Plex Sans, sans-serif"
+          fontWeight="600"
+        >
+          SGLang
+        </text>
+        <text
+          x={xStart - 10}
+          y={238}
+          textAnchor="end"
+          fill="var(--text-muted)"
+          fontSize="10"
+          fontFamily="JetBrains Mono, monospace"
+        >
+          ps={sglangPageSize} · {sim.sglangHitPct}%
+        </text>
+
+        {/* Full hollow track */}
+        <rect
+          x={xStart}
+          y={212}
+          width={xEnd - xStart}
+          height={28}
+          rx={5}
+          fill="transparent"
+          stroke="var(--border-strong)"
+          strokeWidth="1.2"
+          strokeDasharray="4 3"
+        />
+
+        {/* Filled matched Radix prefix */}
+        {sim.sglangCachedTokens > 0 && (
+          <rect
+            x={xStart}
+            y={212}
+            width={Math.max(6, sglangRightX - xStart)}
+            height={28}
+            rx={5}
+            fill="var(--color-hit)"
+            opacity="0.88"
+          />
         )}
-      </div>
 
-      <figcaption className="mt-2.5 font-mono text-xs leading-relaxed text-[var(--text-muted)]">
-        {isRu
-          ? 'Рисунок 2.1 — Детерминированная симуляция цепочки хэшей vLLM V1 (H₀ = Hash(root, T₀, cache_salt), далее Hᵢ = Hash(Hᵢ₋₁, Tᵢ)) и токенного совпадения в SGLang RadixAttention при --page-size 1 (в проде с --page-size 16/64 под FA3/FP8/HiCache SGLang также выравнивается по page_size).'
-          : 'Figure 2.1 — Deterministic simulation of vLLM V1 chained block hashes (H₀ = Hash(root, T₀, cache_salt), then Hᵢ = Hash(Hᵢ₋₁, Tᵢ)) vs token-level matching in SGLang RadixAttention at --page-size 1 (in production with --page-size 16/64 for FA3/FP8/HiCache, SGLang also aligns to page_size).'}
-      </figcaption>
-    </figure>
+        {/* Inline comparison readout right on the Radix bar */}
+        <text
+          x={xStart + 10}
+          y={230}
+          fill={sim.sglangCachedTokens >= 14 ? 'var(--bg-page)' : 'var(--text-secondary)'}
+          fontSize="10.5"
+          fontFamily="JetBrains Mono, monospace"
+          fontWeight="700"
+        >
+          {sim.sglangCachedTokens > 0
+            ? `${sim.sglangCachedTokens}/64 tok`
+            : isRu
+              ? '0/64 (корень разошёлся)'
+              : '0/64 (root diverged)'}
+        </text>
+
+        {sim.tailDelta > 0 && (
+          <text
+            x={xEnd - 8}
+            y={230}
+            textAnchor="end"
+            fill="var(--color-hit)"
+            fontSize="10.5"
+            fontFamily="JetBrains Mono, monospace"
+            fontWeight="700"
+          >
+            {isRu ? `+${sim.tailDelta} ток. хвоста спасено` : `+${sim.tailDelta} tail tok saved`}
+          </text>
+        )}
+
+        {/* Minimal Grayscale-Safe Legend at bottom of SVG (y=266) */}
+        <g fontSize="10" fontFamily="IBM Plex Sans, sans-serif" fill="var(--text-muted)">
+          <rect x={xStart} y={258} width={10} height={10} rx={1.5} fill="var(--color-hit)" />
+          <text x={xStart + 15} y={267}>{isRu ? 'Кэш (HIT)' : 'Cached (HIT)'}</text>
+
+          <rect x={xStart + 105} y={258} width={10} height={10} rx={1.5} fill="var(--color-drift)" />
+          <text x={xStart + 120} y={267}>{isRu ? 'Точка правки' : 'Edit point'}</text>
+
+          <rect x={xStart + 215} y={258} width={10} height={10} rx={1.5} fill="var(--color-hit-soft)" stroke="var(--color-hit)" strokeWidth="1" strokeDasharray="2 1.5" />
+          <text x={xStart + 230} y={267}>{isRu ? 'Потеря на хвосте блока' : 'Unaligned tail loss'}</text>
+
+          <rect x={xStart + 380} y={258} width={10} height={10} rx={1.5} fill="transparent" stroke="var(--border-strong)" strokeWidth="1.2" />
+          <text x={xStart + 395} y={267}>{isRu ? 'Каскадный пересчёт (MISS)' : 'Cascade recompute (MISS)'}</text>
+        </g>
+      </svg>
+    </FigureStage>
   );
 }
