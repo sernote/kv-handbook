@@ -35,14 +35,14 @@ Some of that work can overlap asynchronously with other requests. What governs u
 
 Three practical consequences follow immediately:
 1. **Faster GPUs raise the bar for offloading.** Moving from an L4 to an H100 or B200 shrinks cold prefill time dramatically, pushing the crossover prefix length higher unless your storage interconnect scales alongside GPU FLOPS.
-2. **What decides offload vs recompute is KV bytes per prefill FLOP, not bytes per token.** Because restore races against recompute ($\approx M_{\text{KV}} / (2 \cdot N_{\text{active}})$), a heavier model with expensive prefill like `Qwen3-32B` (`~4.1 KB/GFLOP`) is roughly 2.2× *more* offload-friendly than `Qwen3-8B BF16` (`~9.2 KB/GFLOP`). At fixed compute, FP8 KV (`~4.6 KB/GFLOP`) and MLA (`DeepSeek-V3.2` / `Kimi K2.5`, `~0.95 KB/GFLOP`) shift the crossover even further in favor of offloading.
+2. **What decides offload vs recompute is KV bytes per prefill FLOP, not bytes per token.** Because restore races against recompute ($\approx M_{\text{KV}} / (2 \cdot N_{\text{active}})$), a heavier model with expensive prefill like `Qwen3-32B` (`~4.1 KB/GFLOP`) is roughly 2.2× *more* offload-friendly than `Qwen3-8B BF16` (`~9.2 KB/GFLOP`). At fixed compute, FP8 KV (`~4.6 KB/GFLOP`), hybrid MLA (`Kimi-K3.1-Pro`, `~0.13 KB/GFLOP`), and cross-layer FP4 KV (`DeepSeek-V4.1-Flash`, `~0.06 KB/GFLOP` — where even S3 beats cold prefill) push the crossover overwhelmingly in favor of offloading.
 3. **Never ignore the write path.** If you only look at successful cache loads, you miss the CPU, DRAM, PCIe, and network bandwidth spent saving blocks that nobody reads again.
 
 <OffloadRooflineSimulator client:visible locale="en" />
 
 Try three quick experiments in Simulator #2 above:
 1. Keep **1× NVIDIA H100 SXM** + **Qwen3-8B · GQA BF16** + **Object Store / S3 (2.5 GB/s)** at **16K tokens**: recompute (`~632 ms`) beats S3 restore (`~991 ms`).
-2. Switch the model to **DeepSeek-V3.2 / Kimi K2.5 · MLA BF16 (68.6 KiB/tok · DP-attn rank)** (modeled per DP-attention H100 rank on an 8× H100 node, since 671B total weights require multi-GPU sharding; or test **Qwen3-32B** / **Qwen3.5-397B-A17B** hybrid) and the tier to **Host CPU DRAM (PCIe Gen4/Gen5)** at **32K tokens**: offload wins cleanly across the curve.
+2. Switch the model to **Kimi-K3.1-Pro · Hybrid MLA+KDA BF16 (27 KiB/tok · DP-attn rank)** (modeled per DP-attention H100 rank; or test **Qwen4-35B-A3B** on L4 and **DeepSeek-V4.1-Flash** even against S3) and the tier to **Host CPU DRAM (PCIe Gen4/Gen5)** at **32K tokens**: offload wins cleanly across the curve.
 3. Drag **Reads per write (R)** down to `1×` or `2×`: watch the net balance (`R × (T_recompute − T_read) − T_write`) drop as write-once churn eats back the read savings.
 
 ## Case Study: MiniMax MFlashKV (Storage–Model Co-Design)

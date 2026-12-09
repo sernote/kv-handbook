@@ -44,13 +44,13 @@ export default function OffloadRooflineSimulator({ locale }: Props) {
       setReuseCount(6);
     } else if (id === 'mla-dram') {
       setGpuId('h100');
-      setModelId('deepseek-v3-mla');
+      setModelId('kimi-k31-pro');
       setTierId('dram-pcie');
       setPrefixK(32);
       setReuseCount(6);
     } else {
       setGpuId('l4');
-      setModelId('qwen35-397b-hybrid');
+      setModelId('qwen4-35b-a3b');
       setTierId('dram-pcie');
       setPrefixK(32);
       setReuseCount(6);
@@ -140,9 +140,11 @@ export default function OffloadRooflineSimulator({ locale }: Props) {
         ? 'Qwen3-8B FP8'
         : modelId === 'qwen3-32b-bf16'
           ? 'Qwen3-32B'
-          : modelId === 'deepseek-v3-mla'
-            ? 'DeepSeek-V3.2 MLA'
-            : 'Qwen3.5-397B';
+          : modelId === 'kimi-k31-pro'
+            ? 'Kimi-K3.1-Pro'
+            : modelId === 'qwen4-35b-a3b'
+              ? 'Qwen4-35B'
+              : 'DeepSeek-V4.1';
   const shortTier =
     tierId === 'dram-pcie' ? 'DRAM' : tierId === 'nvme-dense' ? 'NVMe' : tierId === 'rdma-400g' ? 'RDMA' : 'S3';
 
@@ -159,8 +161,8 @@ export default function OffloadRooflineSimulator({ locale }: Props) {
           {(
             [
               ['gqa-s3', isRu ? 'GQA + S3 (пересчёт быстрее)' : 'GQA + S3 (Recompute wins)'],
-              ['mla-dram', isRu ? 'MLA + DRAM (выгрузка быстрее)' : 'MLA + DRAM (Offload wins)'],
-              ['l4-hybrid', isRu ? 'L4 PCIe Gen4 + Qwen3.5' : 'L4 PCIe Gen4 + Qwen3.5'],
+              ['mla-dram', isRu ? 'Kimi-K3.1 + DRAM (выгрузка быстрее)' : 'Kimi-K3.1 + DRAM (Offload wins)'],
+              ['l4-hybrid', isRu ? 'L4 PCIe Gen4 + Qwen4' : 'L4 PCIe Gen4 + Qwen4'],
             ] as [Exclude<StoryPreset, 'custom'>, string][]
           ).map(([id, lbl]) => (
             <button

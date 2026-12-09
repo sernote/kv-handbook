@@ -26,11 +26,11 @@ function assert(cond, msg) {
 const ex1 = mod.calcRoofline('h100', 'qwen3-8b-bf16', 'object-s3', 16384, 6);
 assert(!ex1.offloadWins, `Roofline Ex1 (H100 + Qwen3-8B + S3 @ 16K): expected recompute to win, got recompute=${ex1.recomputeMs.toFixed(1)}ms vs restore=${ex1.restoreMs.toFixed(1)}ms`);
 
-const ex2 = mod.calcRoofline('h100', 'deepseek-v3-mla', 'dram-pcie', 32768, 6);
-assert(ex2.offloadWins, `Roofline Ex2 (H100 + DeepSeek-V3 MLA + DRAM @ 32K): expected offload to win`);
+const ex2 = mod.calcRoofline('h100', 'kimi-k31-pro', 'dram-pcie', 32768, 6);
+assert(ex2.offloadWins, `Roofline Ex2 (H100 + Kimi-K3.1-Pro + DRAM @ 32K): expected offload to win`);
 
-const ex3a = mod.calcRoofline('h100', 'deepseek-v3-mla', 'dram-pcie', 32768, 1);
-const ex3b = mod.calcRoofline('h100', 'deepseek-v3-mla', 'dram-pcie', 32768, 10);
+const ex3a = mod.calcRoofline('h100', 'kimi-k31-pro', 'dram-pcie', 32768, 1);
+const ex3b = mod.calcRoofline('h100', 'kimi-k31-pro', 'dram-pcie', 32768, 10);
 assert(ex3b.amortizedNetSavingsMs > ex3a.amortizedNetSavingsMs, 'Roofline Ex3: reuseCount slider must change amortizedNetSavingsMs');
 
 const l4Dram = mod.calcRoofline('l4', 'qwen3-8b-bf16', 'dram-pcie', 16384, 6);
@@ -39,8 +39,10 @@ const l4Rdma = mod.calcRoofline('l4', 'qwen3-8b-bf16', 'rdma-400g', 16384, 6);
 assert(l4Rdma.effGBps === 24, `L4 PCIe Gen4 cap (RDMA): expected 24 GB/s, got ${l4Rdma.effGBps}`);
 const qwen32b = mod.ROOFLINE_MODELS.find((m) => m.id === 'qwen3-32b-bf16');
 assert(qwen32b?.attnDim === 8192, `Qwen3-32B attnDim: expected 8192, got ${qwen32b?.attnDim}`);
-const qwen35Hybrid = mod.calcRoofline('h100', 'qwen35-397b-hybrid', 'dram-pcie', 32768, 6);
-assert(qwen35Hybrid.offloadWins && Math.abs(qwen35Hybrid.kvGiB - 0.9375) < 1e-3, `Qwen3.5-397B-A17B hybrid @ 32K: expected offloadWins & 0.9375 GiB, got ${qwen35Hybrid.kvGiB}`);
+const qwen4Hybrid = mod.calcRoofline('l4', 'qwen4-35b-a3b', 'dram-pcie', 32768, 6);
+assert(qwen4Hybrid.offloadWins && Math.abs(qwen4Hybrid.kvGiB - 0.625) < 1e-3, `Qwen4-35B-A3B hybrid @ 32K on L4: expected offloadWins & 0.625 GiB, got offload=${qwen4Hybrid.offloadWins}, kvGiB=${qwen4Hybrid.kvGiB}`);
+const dsV41S3 = mod.calcRoofline('h100', 'deepseek-v41-flash', 'object-s3', 16384, 6);
+assert(dsV41S3.offloadWins && Math.abs(dsV41S3.kvGiB - (890 * 16384 / (1024 ** 3))) < 1e-3, `DeepSeek-V4.1-Flash @ 16K on S3: expected offloadWins, got recompute=${dsV41S3.recomputeMs.toFixed(1)}ms vs restore=${dsV41S3.restoreMs.toFixed(1)}ms`);
 
 // 2. Routing Simulator checks
 for (const policy of ['round-robin', 'sticky-session', 'prefix-pure', 'prefix-queue']) {

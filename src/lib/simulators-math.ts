@@ -1,5 +1,11 @@
 export type GpuId = 'l4' | 'h100' | 'b200';
-export type ModelId = 'qwen3-8b-bf16' | 'qwen3-8b-fp8' | 'qwen3-32b-bf16' | 'deepseek-v3-mla' | 'qwen35-397b-hybrid';
+export type ModelId =
+  | 'qwen3-8b-bf16'
+  | 'qwen3-8b-fp8'
+  | 'qwen3-32b-bf16'
+  | 'kimi-k31-pro'
+  | 'qwen4-35b-a3b'
+  | 'deepseek-v41-flash';
 export type TierId = 'dram-pcie' | 'nvme-dense' | 'rdma-400g' | 'object-s3';
 
 export interface GpuSpec {
@@ -38,8 +44,9 @@ export const ROOFLINE_MODELS: ModelSpec[] = [
   { id: 'qwen3-8b-bf16', label: 'Qwen3-8B · GQA BF16 (144 KiB/tok)', kvKiBPerTok: 144, activeParamsB: 8, layers: 36, dModel: 4096 },
   { id: 'qwen3-8b-fp8', label: 'Qwen3-8B · GQA FP8 (72 KiB/tok)', kvKiBPerTok: 72, activeParamsB: 8, layers: 36, dModel: 4096 },
   { id: 'qwen3-32b-bf16', label: 'Qwen3-32B · GQA BF16 (256 KiB/tok)', kvKiBPerTok: 256, activeParamsB: 32, layers: 64, dModel: 5120, attnDim: 8192 },
-  { id: 'deepseek-v3-mla', label: 'DeepSeek-V3.2 / Kimi K2.5 · MLA BF16 (68.6 KiB/tok · DP-attn rank)', kvKiBPerTok: 68.625, activeParamsB: 37, layers: 61, dModel: 7168 },
-  { id: 'qwen35-397b-hybrid', label: 'Qwen3.5-397B-A17B · Hybrid 3:1 BF16 (30 KiB/tok · 17B active)', kvKiBPerTok: 30, activeParamsB: 17, layers: 15, dModel: 4096 },
+  { id: 'kimi-k31-pro', label: 'Kimi-K3.1-Pro · Hybrid MLA+KDA BF16 (27 KiB/tok · 104B active · DP-attn rank)', kvKiBPerTok: 27, activeParamsB: 104, layers: 24, dModel: 7168 },
+  { id: 'qwen4-35b-a3b', label: 'Qwen4-35B-A3B · Hybrid 3:1 BF16 (20 KiB/tok · 3B active)', kvKiBPerTok: 20, activeParamsB: 3, layers: 10, dModel: 2048 },
+  { id: 'deepseek-v41-flash', label: 'DeepSeek-V4.1-Flash · CED+CSA2 FP4 (0.87 KiB/tok · 8B prefill active)', kvKiBPerTok: 890 / 1024, activeParamsB: 8, layers: 4, dModel: 5120 },
 ];
 
 export const ROOFLINE_TIERS: TierSpec[] = [

@@ -39,22 +39,23 @@ The practical impact shows up immediately when you compare real 2026 architectur
 
 | Model / Architecture | Attention type | KV precision | KV per token | KV per 32K request |
 |---|---|---|---|---|
-| `Qwen/Qwen3-235B-A22B` | GQA (94L, 4 KV heads, $d=128$) | BF16 (2 B) | `188 KiB/tok` | **5.875 GiB** |
+| `Qwen/Qwen3-235B-A22B` *(GQA baseline)* | GQA (94L, 4 KV heads, $d=128$) | BF16 (2 B) | `188 KiB/tok` | **5.875 GiB** |
 | `Qwen/Qwen3-8B` *(E1/E6 L4 ref)* | GQA (36L, 8 KV heads, $d=128$) | BF16 (2 B) | `144 KiB/tok` | **4.50 GiB** |
 | `Qwen/Qwen3-8B` *(E6 L4 ref)* | GQA (36L, 8 KV heads, $d=128$) | FP8 (1 B) | `72 KiB/tok` | **2.25 GiB** |
-| `GLM-5` | **MLA + DSA** (78L, latent $512$ + RoPE $64$) | BF16 (2 B) | `87.75 KiB/tok` | **2.742 GiB** |
-| `DeepSeek-V3.2` / `Kimi K2.5` | **MLA** (61L, latent $512$ + RoPE $64$) | BF16 (2 B) | `68.625 KiB/tok` | **2.145 GiB** |
-| `Qwen/Qwen3.5-397B-A17B` | **Hybrid 3:1** (15 full L, 2 KV heads, $d=256$ + 45 DeltaNet L) | BF16 (2 B) | `30 KiB/tok`\* | **0.938 GiB**\* |
-| `Qwen/Qwen3.5-35B-A3B` | **Hybrid 3:1** (10 full L, 2 KV heads, $d=256$ + 30 DeltaNet L) | BF16 (2 B) | `20 KiB/tok`\* | **0.625 GiB**\* |
+| `zai-org/GLM-5.3` | **MLA + DSA** (78L, latent $512$ + RoPE $64$) | BF16 (2 B) | `87.75 KiB/tok` | **2.742 GiB** |
+| `moonshotai/Kimi-K3.1-Pro` | **Hybrid 3:1 KDA + Gated DSA** (24 MLA L, $512+64$ + 69 KDA L) | BF16 (2 B) | `27 KiB/tok`\* | **0.844 GiB**\* |
+| `Qwen/Qwen4-35B-A3B` | **Hybrid 3:1 DeltaNet + Sparse GQA** (10 full L, 2 KV heads, $d=256$ + 30 DeltaNet L) | BF16 (2 B) | `20 KiB/tok`\* | **0.625 GiB**\* |
+| `zai-org/GLM-5.3-Flash` | **Hybrid 3:1 KDA + NoPE DSA** (11 MLA L, latent $512$, NoPE + 34 KDA L) | BF16 (2 B) | `11 KiB/tok`\* | **0.344 GiB**\* |
+| `deepseek-ai/DeepSeek-V4.1-Flash` | **CED + CSA2** (40L, 4 shared KV source L `[2,8,14,20]` + SWA-128) | **FP4** (E2M1) | `0.87 KiB/tok` (`890 B`) | **0.027 GiB** (`28 MiB`) |
 
-*\*For 3:1 Gated DeltaNet hybrids (`Qwen3.5`), only the `1/4` full-attention layers grow linearly with sequence length $S$; the remaining `3/4` linear-attention layers keep a constant $O(1)$ recurrent state per request.*
+*\*For 3:1 hybrids (`Kimi-K3.1-Pro`, `Qwen4-35B-A3B`, `GLM-5.3-Flash`), the figure reflects the main growing KV path across ~1/4 full/sparse-attention layers (sparse indexer keys add ~0.7–6 KiB/tok depending on compression); the remaining ~3/4 linear layers (KDA / Gated DeltaNet) keep a constant $O(1)$ recurrent state per request. On `DeepSeek-V4.1-Flash`, the global KV footprint (`890 B/tok`, official technical report) combines 4 shared `kv_source_layer_ids`, the Causal Encoder-Decoder (CED) layout, and native FP4 (E2M1) KV quantization — over 200× smaller than classic GQA.*
 
 ## MHA → GQA/MQA → MLA → Sparse Attention
 
 Attention design over the past three years has largely been a campaign against the KV memory wall:
 - **MHA → GQA/MQA:** sharing one Key/Value head across 4–8 Query heads cut KV memory by 4×–8× with minimal quality loss.
-- **Multi-head Latent Attention (MLA, DeepSeek / Kimi / GLM):** instead of caching full $K$ and $V$ heads, MLA projects them into a 512-dim compressed latent vector $c_{\text{KV}}$ plus a 64-dim decoupled RoPE key $k_R$ (`68.625 KiB/tok` in BF16 on `DeepSeek-V3.2` and `Kimi K2.5` — ~2.7× smaller than `Qwen3-235B-A22B` GQA at `188 KiB/tok` and ~3.7× smaller than `Qwen3-32B` GQA at `256 KiB/tok`), making CPU/NVMe/RDMA offloading dramatically cheaper.
-- **Sparse Attention (e.g., MiniMax `MSA2`):** selects only the most relevant historical KV blocks per layer, enabling predictive prefetching from NVMe (`MFlashKV`, Part 3).
+- **Multi-head Latent Attention & 3:1 hybrids (`GLM-5.3`, `Kimi-K3.1-Pro`, `Qwen4-35B-A3B`, `GLM-5.3-Flash`):** instead of caching full $K$ and $V$ heads, MLA projects them into a compressed latent vector $c_{\text{KV}}$ (`512`, with `64` RoPE or `0` NoPE), and 3:1 hybrid layouts keep exact KV on only every fourth layer (`27 → 20 → 11 KiB/tok` in BF16), making CPU/NVMe/RDMA offloading dramatically cheaper.
+- **Sparse Attention & cross-layer KV sharing (`DeepSeek-V4.1-Flash` CSA2, MiniMax `MSA2`):** selects only the most relevant historical blocks per layer and shares base KV across layers — on `DeepSeek-V4.1-Flash`, 4 shared KV source layers out of 40 plus FP4 compress global KV to **890 B/tok** (~28 MiB per 32K), while sparse selection enables predictive prefetching from NVMe (`MFlashKV`, Part 3).
 
 ## Hybrid & Recurrent Models (SWA, Mamba, Linear Attention)
 
