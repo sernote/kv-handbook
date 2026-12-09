@@ -117,10 +117,19 @@ export default function AntiPatternCatalog({ locale }: Props) {
             </button>
           </div>
         ) : (
-          filtered.map((rule) => (
-            <div key={rule.id} className="py-3.5 text-xs">
+          filtered.map((rule) => {
+            const code = rule.id.slice(3).toLowerCase();
+            const shortHref = isRu ? `/ru/ap/${code}/` : `/ap/${code}/`;
+            return (
+            <div key={rule.id} id={rule.id.toLowerCase()} className="py-3.5 text-xs transition-colors">
               <div className="flex flex-wrap items-center gap-2 font-mono">
-                <span className="font-bold text-[var(--text-primary)]">{rule.id}</span>
+                <a
+                  href={`#${rule.id.toLowerCase()}`}
+                  title={shortHref}
+                  className="font-bold text-[var(--text-primary)] hover:text-[var(--color-evict)] hover:underline"
+                >
+                  {rule.id}
+                </a>
                 <span
                   className="rounded px-2 py-0.5 font-semibold uppercase"
                   style={{
@@ -152,7 +161,8 @@ export default function AntiPatternCatalog({ locale }: Props) {
                 </div>
               </div>
             </div>
-          ))
+            );
+          })
         )}
       </div>
     </div>

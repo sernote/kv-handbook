@@ -1,0 +1,21 @@
+---
+import PermalinkRedirect from '@/components/editorial/PermalinkRedirect.astro';
+import { getSimPermalinks, type PermalinkEntry } from '@/lib/permalinks';
+
+export function getStaticPaths() {
+  return getSimPermalinks('en').map((entry) => ({
+    params: { id: entry.id },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props as { entry: PermalinkEntry };
+---
+
+<PermalinkRedirect
+  locale="en"
+  title={entry.title}
+  description={entry.description}
+  targetPath={entry.targetPath}
+  ogImage={entry.ogImage}
+/>

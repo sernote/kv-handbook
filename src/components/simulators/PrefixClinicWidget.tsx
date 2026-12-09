@@ -19,7 +19,7 @@ export default function PrefixClinicWidget({ locale }: Props) {
   const isHealthy = analysis.differsOnlyInInput;
 
   return (
-    <figure className="wide-breakout my-10">
+    <figure id="sim-clinic" className="wide-breakout my-10">
       <div className="figure-canvas overflow-hidden rounded-xl border border-[var(--border-subtle)] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
           <div>

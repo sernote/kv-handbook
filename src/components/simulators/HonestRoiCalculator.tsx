@@ -73,7 +73,7 @@ export default function HonestRoiCalculator({ locale }: Props) {
   const inputShareAfterCachePct = Math.max(0, 100 - roi.outputShareAfterCachePct);
 
   return (
-    <figure className="wide-breakout my-10">
+    <figure id="sim-roi" className="wide-breakout my-10">
       <div className="figure-canvas overflow-hidden rounded-xl border border-[var(--border-subtle)] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
           <div>

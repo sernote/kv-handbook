@@ -36,7 +36,7 @@ export default function BenchmarkE6Chart({ locale }: Props) {
     `${val.toLocaleString(numLocale, { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${isRu ? 'мс' : 'ms'}`;
 
   return (
-    <figure className="wide-breakout my-10">
+    <figure id="exp-e6" className="wide-breakout my-10">
       <div className="figure-canvas overflow-hidden rounded-xl border border-[var(--border-subtle)] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
           <div>

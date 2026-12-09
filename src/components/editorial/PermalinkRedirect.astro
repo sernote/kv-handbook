@@ -1,0 +1,52 @@
+---
+import { t, type Locale } from '@/i18n';
+
+interface Props {
+  locale: Locale;
+  title: string;
+  description: string;
+  targetPath: string;
+  ogImage: string;
+}
+
+const { locale, title, description, targetPath, ogImage } = Astro.props;
+const dict = t(locale);
+const fullTitle = `${title} — ${dict.site.title}`;
+const siteBase = Astro.site ?? new URL('https://kv-prefix-cache-handbook.pages.dev');
+const canonicalUrl = new URL(targetPath, siteBase).toString();
+const ogImageUrl = new URL(ogImage, siteBase).toString();
+---
+
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={canonicalUrl} />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content={dict.site.title} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <meta http-equiv="refresh" content={`0;url=${targetPath}`} />
+    <script is:inline define:vars={{ targetPath }}>
+      window.location.replace(targetPath);
+    </script>
+  </head>
+  <body style="font-family: system-ui, -apple-system, sans-serif; padding: 2rem; color: #18181b; background: #faf9f6;">
+    <p>
+      {locale === 'ru' ? 'Переход к разделу: ' : 'Redirecting to: '}
+      <a href={targetPath} style="color: #047857; font-weight: 600;">{title}</a>
+    </p>
+  </body>
+</html>

@@ -236,3 +236,16 @@ body {
 [data-chapter-section][data-in-track="false"]:hover {
   opacity: 0.92;
 }
+
+/* Deep-anchor scroll offset & :target highlight for short citation permalinks */
+[id^="ap-"],
+[id^="sim-"],
+[id^="exp-"] {
+  scroll-margin-top: 5.5rem;
+}
+
+[id^="ap-"]:target {
+  background-color: var(--color-write-soft);
+  border-radius: 0.5rem;
+  padding-inline: 0.75rem;
+}

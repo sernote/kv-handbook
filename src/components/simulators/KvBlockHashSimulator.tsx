@@ -210,7 +210,7 @@ export default function KvBlockHashSimulator({ locale }: Props) {
   const pinPct = tenantB ? 0 : mutatedTokenIdx !== null ? (mutatedTokenIdx / 64) * 100 : 92;
 
   return (
-    <figure className="wide-breakout my-10">
+    <figure id="sim-hash" className="wide-breakout my-10">
       <div className="figure-canvas overflow-hidden rounded-xl border border-[var(--border-subtle)] p-5">
         {/* Top Bar: Title + Engine Toggle */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">

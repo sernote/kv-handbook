@@ -11,7 +11,8 @@
     "sync:skill": "node scripts/sync-skill-data.mjs",
     "sync:check": "node scripts/sync-skill-data.mjs --check",
     "check:i18n": "node scripts/check-i18n-parity.mjs",
-    "check:simulators": "node scripts/check-simulators.mjs"
+    "check:simulators": "node scripts/check-simulators.mjs",
+    "generate:og": "node scripts/generate-og-cards.mjs"
   },
   "dependencies": {
     "@astrojs/mdx": "^4.3.0",
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "typescript": "^5.8.0"

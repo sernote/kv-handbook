@@ -10,9 +10,10 @@ interface Props {
   title: string;
   description?: string;
   chapterSlug?: string;
+  ogImage?: string;
 }
 
-const { locale, title, description, chapterSlug } = Astro.props;
+const { locale, title, description, chapterSlug, ogImage } = Astro.props;
 const dict = t(locale);
 const pageTitle = title === dict.site.title ? title : `${title} — ${dict.site.title}`;
 const pageDesc = description ?? dict.site.subtitle;
@@ -22,6 +23,8 @@ const siteBase = Astro.site ?? new URL('https://kv-prefix-cache-handbook.pages.d
 const enAltUrl = new URL(enAlt, siteBase).toString();
 const ruAltUrl = new URL(ruAlt, siteBase).toString();
 const canonicalUrl = locale === 'ru' ? ruAltUrl : enAltUrl;
+const ogImagePath = ogImage ?? (chapterSlug ? `/og/${locale}/${chapterSlug}.png` : `/og/${locale}/home.png`);
+const ogImageUrl = new URL(ogImagePath, siteBase).toString();
 ---
 
 <!doctype html>
@@ -31,10 +34,28 @@ const canonicalUrl = locale === 'ru' ? ruAltUrl : enAltUrl;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{pageTitle}</title>
     <meta name="description" content={pageDesc} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="alternate" hreflang="en" href={enAltUrl} />
     <link rel="alternate" hreflang="ru" href={ruAltUrl} />
     <link rel="alternate" hreflang="x-default" href={enAltUrl} />
+    <meta property="og:type" content={chapterSlug ? 'article' : 'website'} />
+    <meta property="og:site_name" content={dict.site.title} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={pageDesc} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:locale" content={locale === 'ru' ? 'ru_RU' : 'en_US'} />
+    <meta property="og:locale:alternate" content={locale === 'ru' ? 'en_US' : 'ru_RU'} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={pageTitle} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={pageDesc} />
+    <meta name="twitter:image" content={ogImageUrl} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -56,14 +77,14 @@ const canonicalUrl = locale === 'ru' ? ruAltUrl : enAltUrl;
   <body class="flex min-h-screen flex-col">
     <header class="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-page)]/92 backdrop-blur-md">
       <div class="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-        <a href={localeHome(locale)} class="flex items-center gap-2.5 text-[var(--text-primary)]">
-          <span class="inline-flex h-6 w-6 items-center justify-center rounded border border-[var(--color-hit)]/40 bg-[var(--color-hit-soft)] font-mono text-[11px] font-bold text-[var(--color-hit)]">
+        <a href={localeHome(locale)} class="flex min-w-0 items-center gap-2.5 text-[var(--text-primary)]">
+          <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[var(--color-hit)]/40 bg-[var(--color-hit-soft)] font-mono text-[11px] font-bold text-[var(--color-hit)]">
             KV
           </span>
           <span class="font-editorial truncate text-base font-semibold tracking-tight">{dict.site.title}</span>
         </a>
 
-        <div class="flex items-center gap-2.5">
+        <div class="flex shrink-0 items-center gap-2.5">
           <a
             href="https://github.com/sernote/audit-prompt-caching"
             target="_blank"
