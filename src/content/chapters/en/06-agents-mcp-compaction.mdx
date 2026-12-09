@@ -16,6 +16,7 @@ import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
 import AgentLoopSimulator from '@/components/simulators/AgentLoopSimulator';
+import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 <DecisionSummary
   locale="en"
@@ -55,6 +56,16 @@ Hold top-level effort constant inside a cached conversation. On standard single-
 </Callout>
 
 <AgentLoopSimulator client:visible locale="en" />
+
+<DrylayEmbed
+  client:visible
+  locale="en"
+  slug="agent-api-cache"
+  titleEn="Live API bill simulation: 6-step agent loses prompt caching on an external API"
+  titleRu="Живая симуляция счёта API: 6-шаговый агент теряет префикс-кэш на внешнем API"
+  summaryEn="When a dynamic header invalidates prefix caching across a 6-step agent, cached share collapses from 87.7% to 0.9% and hourly API spend jumps from $255 to $811 (+218.2%)."
+  summaryRu="Когда динамический заголовок ломает префикс-кэш в 6-шаговом агенте, доля кэша падает с 87,7% до 0,9%, а часовой счёт API взлетает с $255 до $811 (+218,2%)."
+/>
 
 Try three concrete checks in Simulator #5 above:
 1. Start on **Append-Only** (**`$0.306`**, **`90%`** cached read share) and switch to **Rolling Window**: even when the `12K` static prefix stays warm, rewriting `9K` of history on turns `7–15` lifts trajectory cost to **`$0.518`** (**`1.70×`**) despite 19% fewer total input tokens.

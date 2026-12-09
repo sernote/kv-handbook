@@ -18,6 +18,7 @@ import MarginNote from '@/components/editorial/MarginNote.astro';
 import HonestRoiCalculator from '@/components/simulators/HonestRoiCalculator';
 import AntiPatternCatalog from '@/components/widgets/AntiPatternCatalog';
 import PrefixClinicWidget from '@/components/simulators/PrefixClinicWidget';
+import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 <DecisionSummary
   locale="ru"
@@ -48,6 +49,16 @@ $$N_{\min} = \left\lceil \frac{\alpha_w - 1}{1 - \alpha_r} \right\rceil$$
 *(Калькулятор № 6 ниже считает **стоимость токенов managed API**; для расчёта self-hosted железа и выгрузки KV в DRAM/NVMe/S3 используйте Симулятор № 2 в части 3.)*
 
 <HonestRoiCalculator client:visible locale="ru" />
+
+<DrylayEmbed
+  client:visible
+  locale="ru"
+  slug="api-vs-gpu-day"
+  titleEn="24-hour economics: external API vs an always-on owned GPU"
+  titleRu="Суточная экономика: внешний API против собственной 24/7 GPU"
+  summaryEn="With daytime peaks and 15% overnight traffic, an owned GPU cuts TTFT p95 by 69.5%, but overnight idle pulls average utilization to 18.3% — leaving it 55.4% costlier ($5.00 vs $3.22/hr)."
+  summaryRu="При дневных пиках и 15% ночного трафика своя GPU режет TTFT p95 на 69,5%, но ночной простой роняет загрузку до 18,3% — в итоге она на 55,4% дороже ($5,00 против $3,22/ч)."
+/>
 
 Проверьте три сценария в Калькуляторе № 6 выше:
 1. Нажмите **Ловушка 1h TTL (2,0×, R=1)**: при `90%` кэшируемого префикса и одном чтении расчётная доля чтений равна **`45,0%`**, а итоговая экономия уходит в **минус (`−2,8%`, `$0,0390 → $0,0401`)** — кэш приносит убыток.

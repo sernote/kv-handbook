@@ -1,7 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Locale } from '@/i18n';
 import clinicData from '@/data/clinic-responses-demo.json';
 import { analyzeClinicStep, type ClinicStepInput } from '@/lib/phase3-simulators-math';
+import FigureStage from '@/components/figures/FigureStage';
+import ScrubControls from '@/components/figures/ScrubControls';
+import { useAutoPlayOnView } from '@/components/figures/useAutoPlayOnView';
 
 interface Props {
   locale: Locale;
@@ -11,54 +14,104 @@ export default function PrefixClinicWidget({ locale }: Props) {
   const isRu = locale === 'ru';
   const numLocale = isRu ? 'ru-RU' : 'en-US';
   const [stepIdx, setStepIdx] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const stageRef = useRef<HTMLElement | null>(null);
+
+  const { markUserInteracted } = useAutoPlayOnView(stageRef, {
+    onAutoState: (shouldPlay) => setIsPlaying(shouldPlay),
+  });
 
   const steps = clinicData.steps as ClinicStepInput[];
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setIsPlaying(false);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setStepIdx((prev) => (prev >= steps.length - 1 ? 0 : prev + 1));
+    }, 1800);
+    return () => window.clearInterval(timer);
+  }, [isPlaying, steps.length]);
+
   const activeStep = steps[stepIdx] ?? steps[0];
   const analysis = useMemo(() => analyzeClinicStep(activeStep), [activeStep]);
 
   const isHealthy = analysis.differsOnlyInInput;
 
   return (
-    <figure id="sim-clinic" className="wide-breakout my-10">
-      <div className="figure-canvas overflow-hidden rounded-xl border border-[var(--border-subtle)] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
-          <div>
-            <div className="font-mono text-xs font-bold tracking-wider uppercase text-[var(--color-hit)]">
-              {isRu ? 'Клиника № 7 · Рисунок 7.2' : 'Clinic #7 · Figure 7.2'}
-            </div>
-            <div className="mt-0.5 font-editorial text-lg font-bold text-[var(--text-primary)]">
-              {isRu
-                ? 'Стабилизация wire-payload: 6 шагов (OpenAI Responses API)'
-                : 'Wire-Payload Serialization Clinic: 6 Steps (OpenAI Responses API)'}
-            </div>
-          </div>
-          <span className="font-mono text-xs text-[var(--text-muted)]">
-            {clinicData.endpoint} · {clinicData.model}
-          </span>
-        </div>
-
-        {/* Step Pills */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-1.5" role="group" aria-label={isRu ? 'Шаги починки префикса' : 'Prefix repair steps'}>
+    <FigureStage
+      id="sim-clinic"
+      stageRef={stageRef}
+      title={
+        isRu
+          ? 'Как за 6 шагов довести wire-JSON префикс с 1% до 99%?'
+          : 'How do 6 wire-JSON fixes lift common prefix match from 1% to 99%?'
+      }
+      tabs={
+        <>
           {steps.map((s, idx) => (
             <button
               key={s.file}
               type="button"
-              aria-pressed={stepIdx === idx}
-              onClick={() => setStepIdx(idx)}
-              className={`cursor-pointer rounded-full border px-3 py-1.5 font-mono text-xs font-medium transition ${
+              onClick={() => {
+                markUserInteracted();
+                setIsPlaying(false);
+                setStepIdx(idx);
+              }}
+              className={`cursor-pointer border-b-2 pb-2 font-sans text-xs font-medium transition ${
                 stepIdx === idx
-                  ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-page)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  ? 'border-[var(--color-hit)] font-semibold text-[var(--text-primary)]'
+                  : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               {isRu ? `Шаг ${s.step}` : `Step ${s.step}`}
             </button>
           ))}
-        </div>
-
-        <div className="mt-3 font-editorial text-base font-semibold text-[var(--text-primary)]">
-          {isRu ? activeStep.title_ru : activeStep.title_en}
-        </div>
+        </>
+      }
+      settingsToggle={
+        <span className="font-mono text-xs text-[var(--text-muted)]">
+          {clinicData.endpoint} · {clinicData.model}
+        </span>
+      }
+      narrative={isRu ? activeStep.title_ru : activeStep.title_en}
+      controls={
+        <ScrubControls
+          value={stepIdx}
+          min={0}
+          max={steps.length - 1}
+          onChange={(v) => {
+            markUserInteracted();
+            setIsPlaying(false);
+            setStepIdx(v);
+          }}
+          isPlaying={isPlaying}
+          onTogglePlay={() => {
+            markUserInteracted();
+            setIsPlaying((p) => !p);
+          }}
+          onStepPrev={() => {
+            markUserInteracted();
+            setIsPlaying(false);
+            setStepIdx(Math.max(0, stepIdx - 1));
+          }}
+          onStepNext={() => {
+            markUserInteracted();
+            setIsPlaying(false);
+            setStepIdx(Math.min(steps.length - 1, stepIdx + 1));
+          }}
+          unitLabel={isRu ? `шаг ${stepIdx + 1} / ${steps.length}` : `step ${stepIdx + 1} / ${steps.length}`}
+          locale={locale}
+        />
+      }
+      caption={
+        isRu
+          ? 'Рисунок 7.2 — Реальные wire-JSON запросы OpenAI Responses API: байтовый diff канонизированного префикса от шага 1 (74 Б, 1%) до шага 6 (5 891 Б, 99%).'
+          : 'Figure 7.2 — Real OpenAI Responses API wire-JSON payloads: byte-level common prefix diff from Step 1 (74 B, 1%) to Step 6 (5,891 B, 99%).'
+      }
+    >
         {(activeStep.note_en || activeStep.note_ru) && (
           <p className="mt-1 mb-0 text-xs leading-relaxed text-[var(--text-secondary)]">
             {isRu ? activeStep.note_ru : activeStep.note_en}
@@ -159,13 +212,6 @@ export default function PrefixClinicWidget({ locale }: Props) {
             </pre>
           </div>
         </div>
-      </div>
-
-      <figcaption className="mt-2.5 font-mono text-xs leading-relaxed text-[var(--text-muted)]">
-        {isRu
-          ? 'Рисунок 7.2 — Упражнение по канонизации wire-JSON для OpenAI Responses API в границах одного тенанта (org_acme_code_audit_v1, статичный префикс > 1 024 токенов). Побайтовый дифф JSON.stringify(..., null, 2) служит CI-прокси регрессий: сервер OpenAI парсит JSON и рендерит сегменты (tools, instructions, text.format, input) в собственном порядке внутри бакета prompt_cache_key, а фактические чтения подтверждаются счётчиками usage.'
-          : 'Figure 7.2 — OpenAI Responses API wire-JSON canonicalization exercise scoped to one shared tenant (org_acme_code_audit_v1, static prefix > 1,024 tokens). The JSON.stringify(..., null, 2) byte diff acts as a deterministic CI regression proxy: OpenAI parses JSON and renders segments (tools, instructions, text.format, input) in server-defined token order inside the prompt_cache_key bucket; confirm billed reads via provider usage counters.'}
-      </figcaption>
-    </figure>
+    </FigureStage>
   );
 }

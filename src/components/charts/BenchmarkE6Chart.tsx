@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Locale } from '@/i18n';
 import e6Data from '@/data/benchmarks/e6-fp8-hybrid.json';
+import FigureStage from '@/components/figures/FigureStage';
 
 interface Props {
   locale: Locale;
@@ -36,56 +37,70 @@ export default function BenchmarkE6Chart({ locale }: Props) {
   const fmtMs = (val: number, digits = 1) =>
     `${val.toLocaleString(numLocale, { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${isRu ? 'мс' : 'ms'}`;
 
-  return (
-    <figure id="exp-e6" className="wide-breakout my-10">
-      <div className="figure-canvas overflow-hidden rounded-xl border border-[var(--border-subtle)] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
-          <div>
-            <div className="font-mono text-xs font-bold tracking-wider uppercase text-[var(--color-evict)]">
-              {isRu ? 'Эксперимент E6 · Рисунок 1.1' : 'Experiment E6 · Figure 1.1'}
-            </div>
-            <div className="mt-0.5 font-editorial text-lg font-bold text-[var(--text-primary)]">
-              {tab === 'hybrid'
-                ? isRu
-                  ? `Гибридный порог блока (${B} токенов) на Qwen3.5-4B`
-                  : `Hybrid Block-Alignment Cliff (${B} Tokens) on Qwen3.5-4B`
-                : isRu
-                  ? 'Ёмкость и задержка KV-кэша: FP8 против BF16 на Qwen3-8B'
-                  : 'KV Cache Capacity & Latency: FP8 vs BF16 on Qwen3-8B'}
-            </div>
-          </div>
+  const activeHybrid = sweep[selectedHybridIdx] ?? sweep[1];
+  const narrative =
+    tab === 'hybrid'
+      ? activeHybrid.full_blocks_cached === 0
+        ? isRu
+          ? `На ${activeHybrid.prefix_tokens} общих токенах (на 16 короче порога ${B}) vLLM не находит ни одного полного блока — тёплая задержка ${fmtMs(activeHybrid.warm_p50_ms)} равна холодной.`
+          : `At ${activeHybrid.prefix_tokens} shared tokens (16 short of the ${B}-tok block grid), 0 full blocks match — warm latency (${fmtMs(activeHybrid.warm_p50_ms)}) equals cold.`
+        : activeHybrid.tail_tokens_lost > 0
+          ? isRu
+            ? `Невыровненный хвост ${activeHybrid.tail_tokens_lost} ток. на ${activeHybrid.prefix_tokens.toLocaleString(numLocale)} токенах снова поднимает тёплую задержку до ${fmtMs(activeHybrid.warm_p50_ms)}.`
+            : `An unaligned ${activeHybrid.tail_tokens_lost}-token tail at ${activeHybrid.prefix_tokens.toLocaleString(numLocale)} tokens jumps warm latency back up to ${fmtMs(activeHybrid.warm_p50_ms)}.`
+          : isRu
+            ? `Ровно ${activeHybrid.full_blocks_cached} полных блоков (${activeHybrid.prefix_tokens.toLocaleString(numLocale)} ток.): тёплый вызов падает до ${fmtMs(activeHybrid.warm_p50_ms)} (${activeHybrid.speedup.toLocaleString(numLocale, { maximumFractionDigits: 1 })}× быстрее холодного).`
+            : `Exactly ${activeHybrid.full_blocks_cached} full blocks (${activeHybrid.prefix_tokens.toLocaleString(numLocale)} tok): warm latency drops to ${fmtMs(activeHybrid.warm_p50_ms)} (${activeHybrid.speedup.toFixed(1)}× faster than cold).`
+      : isRu
+        ? `Переход KV-кэша с BF16 на FP8 увеличил ёмкость в тех же 24 ГБ VRAM с ${bf16.kv_cache_tokens.toLocaleString(numLocale)} до ${fp8.kv_cache_tokens.toLocaleString(numLocale)} токенов (+${((capGain - 1) * 100).toLocaleString(numLocale, { maximumFractionDigits: 1 })}%).`
+        : `Switching KV cache from BF16 to FP8 expanded live GPU capacity from ${bf16.kv_cache_tokens.toLocaleString(numLocale)} to ${fp8.kv_cache_tokens.toLocaleString(numLocale)} tokens (+${((capGain - 1) * 100).toFixed(1)}%) in the same 24 GB VRAM.`;
 
-          <div
-            className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-0.5 font-mono text-xs font-semibold"
-            role="group"
-            aria-label={isRu ? 'Вкладки эксперимента E6' : 'Experiment E6 tabs'}
+  return (
+    <FigureStage
+      id="exp-e6"
+      title={
+        tab === 'hybrid'
+          ? isRu
+            ? `Почему гибридная модель Qwen3.5-4B требует минимум ${B} токенов префикса?`
+            : `Why does hybrid Qwen3.5-4B require at least ${B} prefix tokens to hit?`
+          : isRu
+            ? 'Сколько дополнительной ёмкости KV-кэша даёт FP8 против BF16?'
+            : 'How much extra KV cache capacity does FP8 unlock over BF16?'
+      }
+      tabs={
+        <>
+          <button
+            type="button"
+            onClick={() => setTab('hybrid')}
+            className={`cursor-pointer border-b-2 pb-2 font-sans text-xs font-medium transition ${
+              tab === 'hybrid'
+                ? 'border-[var(--color-hit)] font-semibold text-[var(--text-primary)]'
+                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            }`}
           >
-            <button
-              type="button"
-              aria-pressed={tab === 'hybrid'}
-              onClick={() => setTab('hybrid')}
-              className={`cursor-pointer rounded-md px-3 py-1 transition ${
-                tab === 'hybrid'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
-                  : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              {isRu ? `Гибрид (${B} ток)` : `Hybrid (${B} tok)`}
-            </button>
-            <button
-              type="button"
-              aria-pressed={tab === 'fp8'}
-              onClick={() => setTab('fp8')}
-              className={`cursor-pointer rounded-md px-3 py-1 transition ${
-                tab === 'fp8'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
-                  : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              FP8 vs BF16 KV
-            </button>
-          </div>
-        </div>
+            {isRu ? `Гибридный порог (${B} ток)` : `Hybrid Cliff (${B} tok)`}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('fp8')}
+            className={`cursor-pointer border-b-2 pb-2 font-sans text-xs font-medium transition ${
+              tab === 'fp8'
+                ? 'border-[var(--color-hit)] font-semibold text-[var(--text-primary)]'
+                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            FP8 vs BF16 KV (+69.2%)
+          </button>
+        </>
+      }
+      narrative={narrative}
+      caption={
+        <>
+          {isRu ? 'Рисунок 1.1' : 'Figure 1.1'} — {e6Data.gpu_name} ({vramGb} {isRu ? 'ГБ' : 'GB'}) · vLLM{' '}
+          {e6Data.vllm_version} · {e6Data.part_a_fp8.model} &amp; {e6Data.part_b_hybrid.model} ({e6Data.timestamp_utc.slice(0, 10)})
+        </>
+      }
+    >
 
         {tab === 'hybrid' ? (
           <div className="mt-3.5">
@@ -317,15 +332,6 @@ export default function BenchmarkE6Chart({ locale }: Props) {
             </div>
           </div>
         )}
-      </div>
-
-      <figcaption className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[var(--text-muted)]">
-        <span>
-          {isRu ? 'Рисунок 1.1' : 'Figure 1.1'} — {e6Data.gpu_name} ({vramGb} {isRu ? 'ГБ' : 'GB'}) · vLLM{' '}
-          {e6Data.vllm_version} · {e6Data.part_a_fp8.model} &amp; {e6Data.part_b_hybrid.model} · LLM.generate(max_tokens=1)
-        </span>
-        <span>{e6Data.timestamp_utc.slice(0, 10)} · notebooks/e6_fp8_hybrid_kv.py</span>
-      </figcaption>
-    </figure>
+    </FigureStage>
   );
 }

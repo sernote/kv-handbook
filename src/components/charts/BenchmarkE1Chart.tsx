@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Locale } from '@/i18n';
 import e1Data from '@/data/benchmarks/e1-vllm-apc.json';
+import FigureStage from '@/components/figures/FigureStage';
 
 interface Props {
   locale: Locale;
@@ -76,51 +77,61 @@ export default function BenchmarkE1Chart({ locale }: Props) {
   const warmBase = e1Data.drift_probe_4k[0].warm_baseline_ms;
   const vramGb = Math.round(e1Data.gpu_vram_mb / 1024);
 
-  return (
-    <figure id="exp-e1" className="wide-breakout my-10">
-      <div className="figure-canvas overflow-hidden rounded-xl border border-[var(--border-subtle)] p-5">
-        {/* Header & Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
-          <div>
-            <div className="font-mono text-xs font-bold tracking-wider uppercase text-[var(--color-evict)]">
-              {isRu ? 'Эксперимент E1 · Рисунок 2.2' : 'Experiment E1 · Figure 2.2'}
-            </div>
-            <div className="mt-0.5 font-editorial text-lg font-bold text-[var(--text-primary)]">
-              {tab === 'sweep'
-                ? isRu
-                  ? 'Офлайн-латентность однотокенного вызова: холодный prefill против тёплого APC (1K–16K)'
-                  : 'Offline Single-Token Call Latency: Cold Prefill vs Warm APC (1K–16K Tokens)'
-                : isRu
-                  ? 'Дрейф 1 токена в прогретом 4K-префиксе (block_size = 16)'
-                  : '1-Token Mid-Prefix Drift Penalty at 4K Tokens (block_size = 16)'}
-            </div>
-          </div>
+  const narrative =
+    tab === 'sweep'
+      ? isRu
+        ? `На ${activeRow16.prefix_tokens.toLocaleString(numLocale)} токенах тёплый APC (${fmtMs(activeRow16.warm_p50_ms)}) быстрее холодного prefill (${fmtMs(activeRow16.cold_ttft_ms)}) в ${activeRow16.speedup.toLocaleString(numLocale, { maximumFractionDigits: 1 })}×.`
+        : `At ${activeRow16.prefix_tokens.toLocaleString(numLocale)} tokens, warm APC (${fmtMs(activeRow16.warm_p50_ms)}) beats cold prefill (${fmtMs(activeRow16.cold_ttft_ms)}) by ${activeRow16.speedup.toFixed(1)}×.`
+      : isRu
+        ? 'Сдвиг 1 токена в начале 4K-префикса (0%) возвращает задержку к холодной базе; чем правее правка, тем больше префикса успевает попасть в кэш.'
+        : 'Mutating 1 token at the start of a 4K prefix (0%) resets latency to the cold baseline; moving the edit right recovers more cached prefix.';
 
-          <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-0.5 font-mono text-[11px] font-semibold">
-            <button
-              type="button"
-              onClick={() => setTab('sweep')}
-              className={`cursor-pointer rounded-md px-2.5 py-1 transition ${
-                tab === 'sweep'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
-                  : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              {isRu ? 'Холодный vs Тёплый' : 'Cold vs Warm'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('drift')}
-              className={`cursor-pointer rounded-md px-2.5 py-1 transition ${
-                tab === 'drift'
-                  ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
-                  : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              {isRu ? 'Дрейф 1 токена (4K)' : '1-Token Drift (4K)'}
-            </button>
-          </div>
-        </div>
+  return (
+    <FigureStage
+      id="exp-e1"
+      title={
+        tab === 'sweep'
+          ? isRu
+            ? 'Во сколько раз тёплый APC ускоряет prefill на 1K–16K токенах?'
+            : 'How much faster is warm APC than cold prefill across 1K–16K tokens?'
+          : isRu
+            ? 'Как позиция сдвига 1 токена в 4K-префиксе меняет TTFT?'
+            : 'How does 1-token drift position in a 4K prefix change TTFT?'
+      }
+      tabs={
+        <>
+          <button
+            type="button"
+            onClick={() => setTab('sweep')}
+            className={`cursor-pointer border-b-2 pb-2 font-sans text-xs font-medium transition ${
+              tab === 'sweep'
+                ? 'border-[var(--color-hit)] font-semibold text-[var(--text-primary)]'
+                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            {isRu ? 'Холодный vs Тёплый (1K–16K)' : 'Cold vs Warm (1K–16K)'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('drift')}
+            className={`cursor-pointer border-b-2 pb-2 font-sans text-xs font-medium transition ${
+              tab === 'drift'
+                ? 'border-[var(--color-hit)] font-semibold text-[var(--text-primary)]'
+                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            {isRu ? 'Дрейф 1 токена (4K)' : '1-Token Drift (4K)'}
+          </button>
+        </>
+      }
+      narrative={narrative}
+      caption={
+        <>
+          {isRu ? 'Рисунок 2.2' : 'Figure 2.2'} — {e1Data.gpu_name} ({vramGb} {isRu ? 'ГБ' : 'GB'}) · vLLM{' '}
+          {e1Data.vllm_version} · {e1Data.model} · CUDA Graphs ({e1Data.timestamp_utc.slice(0, 10)})
+        </>
+      }
+    >
 
         {tab === 'sweep' ? (
           <div className="mt-3.5">
@@ -494,15 +505,6 @@ export default function BenchmarkE1Chart({ locale }: Props) {
             </svg>
           </div>
         )}
-      </div>
-
-      <figcaption className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[var(--text-muted)]">
-        <span>
-          {isRu ? 'Рисунок 2.2' : 'Figure 2.2'} — {e1Data.gpu_name} ({vramGb} {isRu ? 'ГБ' : 'GB'}) · vLLM{' '}
-          {e1Data.vllm_version} · {e1Data.model} · CUDA Graphs
-        </span>
-        <span>{e1Data.timestamp_utc.slice(0, 10)} · notebooks/e1_vllm_apc_block_sweep.py</span>
-      </figcaption>
-    </figure>
+    </FigureStage>
   );
 }

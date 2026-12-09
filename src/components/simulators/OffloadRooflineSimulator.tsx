@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Locale } from '@/i18n';
 import {
   ROOFLINE_GPUS,
@@ -11,22 +11,51 @@ import {
   type ModelId,
   type TierId,
 } from '@/lib/simulators-math';
+import FigureStage from '@/components/figures/FigureStage';
+import DeltaBracket from '@/components/figures/DeltaBracket';
 
 interface Props {
   locale: Locale;
 }
 
+type StoryPreset = 'gqa-s3' | 'mla-dram' | 'l4-hybrid' | 'custom';
 const PLOT_LENGTHS = [2048, 4096, 8192, 16384, 32768, 65536, 131072];
 
 export default function OffloadRooflineSimulator({ locale }: Props) {
   const isRu = locale === 'ru';
   const numLocale = isRu ? 'ru-RU' : 'en-US';
 
+  const [preset, setPreset] = useState<StoryPreset>('gqa-s3');
   const [gpuId, setGpuId] = useState<GpuId>('h100');
   const [modelId, setModelId] = useState<ModelId>('qwen3-8b-bf16');
   const [tierId, setTierId] = useState<TierId>('object-s3');
-  const [prefixK, setPrefixK] = useState<number>(16); // 2K..128K
+  const [prefixK, setPrefixK] = useState<number>(16); // 2..128
   const [reuseCount, setReuseCount] = useState<number>(6);
+  const [showHardware, setShowHardware] = useState(false);
+  const svgOverlayRef = useRef<SVGRectElement | null>(null);
+
+  function applyPreset(id: Exclude<StoryPreset, 'custom'>) {
+    setPreset(id);
+    if (id === 'gqa-s3') {
+      setGpuId('h100');
+      setModelId('qwen3-8b-bf16');
+      setTierId('object-s3');
+      setPrefixK(16);
+      setReuseCount(6);
+    } else if (id === 'mla-dram') {
+      setGpuId('h100');
+      setModelId('deepseek-v3-mla');
+      setTierId('dram-pcie');
+      setPrefixK(32);
+      setReuseCount(6);
+    } else {
+      setGpuId('l4');
+      setModelId('qwen35-397b-hybrid');
+      setTierId('dram-pcie');
+      setPrefixK(32);
+      setReuseCount(6);
+    }
+  }
 
   const prefixTokens = prefixK * 1024;
 
@@ -41,312 +70,339 @@ export default function OffloadRooflineSimulator({ locale }: Props) {
   }, [gpuId, modelId, tierId, prefixTokens, reuseCount]);
 
   // SVG plot geometry
-  const W = 720;
-  const H = 270;
-  const padL = 66;
-  const padR = 28;
-  const padT = 22;
-  const padB = 38;
+  const W = 760;
+  const H = 264;
+  const padL = 62;
+  const padR = 118;
+  const padT = 20;
+  const padB = 34;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
-  const maxY = Math.max(100, ...metrics.curve.map((p) => Math.max(p.recomputeMs, p.restoreMs)));
-  const yMaxNice = Math.ceil(maxY / 500) * 500;
+  const rawMax = Math.max(100, ...metrics.curve.map((p) => Math.max(p.recomputeMs, p.restoreMs)));
+  const niceStep = rawMax > 8000 ? 4000 : rawMax > 3000 ? 1000 : rawMax > 1000 ? 500 : 200;
+  const yMaxNice = Math.ceil(rawMax / niceStep) * niceStep;
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(yMaxNice * f));
+
   const xPos = (tokens: number) => padL + ((tokens - 2048) / (131072 - 2048)) * plotW;
   const yPos = (ms: number) => padT + plotH * (1 - Math.min(1, ms / yMaxNice));
 
-  const recomputeLine = metrics.curve
-    .map((p) => `${xPos(p.tokens).toFixed(1)},${yPos(p.recomputeMs).toFixed(1)}`)
-    .join(' ');
-  const restoreLine = metrics.curve
-    .map((p) => `${xPos(p.tokens).toFixed(1)},${yPos(p.restoreMs).toFixed(1)}`)
-    .join(' ');
+  const recomputeLine = metrics.curve.map((p) => `${xPos(p.tokens).toFixed(1)},${yPos(p.recomputeMs).toFixed(1)}`).join(' ');
+  const restoreLine = metrics.curve.map((p) => `${xPos(p.tokens).toFixed(1)},${yPos(p.restoreMs).toFixed(1)}`).join(' ');
 
-  // Crossover zone polygons (subtle translucent shading between curves)
   const crossTok = metrics.crossoverTokens;
   const hasInteriorCross = crossTok !== null && crossTok > 2048 && crossTok < 131072;
   const crossX = hasInteriorCross ? xPos(crossTok) : null;
   const crossY = hasInteriorCross ? yPos(calcRecomputeMs(crossTok, metrics.model, metrics.gpu)) : null;
 
-  const betweenPolygon = [
-    ...metrics.curve.map((p) => `${xPos(p.tokens).toFixed(1)},${yPos(p.recomputeMs).toFixed(1)}`),
-    ...[...metrics.curve].reverse().map((p) => `${xPos(p.tokens).toFixed(1)},${yPos(p.restoreMs).toFixed(1)}`),
-  ].join(' ');
-
-  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(yMaxNice * f));
   const fmtMs = (v: number) =>
     Math.abs(v) >= 1000
       ? `${(v / 1000).toLocaleString(numLocale, { maximumFractionDigits: 2 })} ${isRu ? 'с' : 's'}`
       : `${v.toLocaleString(numLocale, { maximumFractionDigits: 1 })} ${isRu ? 'мс' : 'ms'}`;
 
-  const crossoverLabel =
-    metrics.crossoverTokens === null
-      ? isRu
-        ? '> 128K tok (пересчёт быстрее везде)'
-        : '> 128K tok (recompute wins across range)'
-      : metrics.crossoverTokens <= 512
-        ? isRu
-          ? '< 1K tok (выгрузка быстрее почти сразу)'
-          : '< 1K tok (offload wins immediately)'
-        : isRu
-          ? `~${(metrics.crossoverTokens / 1024).toLocaleString(numLocale, { maximumFractionDigits: 1 })}K tok`
-          : `~${(metrics.crossoverTokens / 1024).toFixed(1)}K tok`;
+  function handlePointer(e: React.PointerEvent<SVGRectElement>) {
+    if (!svgOverlayRef.current) return;
+    const svg = svgOverlayRef.current.ownerSVGElement;
+    if (!svg) return;
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return;
+    const svgPt = pt.matrixTransform(ctm.inverse());
+    const norm = Math.max(0, Math.min(1, (svgPt.x - padL) / plotW));
+    const k = Math.round((2 + norm * 126) / 2) * 2;
+    setPrefixK(Math.max(2, Math.min(128, k)));
+  }
+
+  const diffMs = Math.abs(metrics.recomputeMs - metrics.restoreMs);
+  const bracketLabel = metrics.offloadWins
+    ? isRu
+      ? `выгрузка −${fmtMs(diffMs)}`
+      : `offload −${fmtMs(diffMs)}`
+    : isRu
+      ? `пересчёт −${fmtMs(diffMs)}`
+      : `recompute −${fmtMs(diffMs)}`;
+
+  const narrative = metrics.offloadWins
+    ? isRu
+      ? `На ${prefixK}K токенах чтение KV (${fmtMs(metrics.restoreMs)}) быстрее пересчёта (${fmtMs(metrics.recomputeMs)}) в ${metrics.speedup.toLocaleString(numLocale, { maximumFractionDigits: 1 })}×; при R=${reuseCount} выгрузка ${metrics.amortizedPaysOff ? 'окупает запись' : 'ещё не окупает запись'}.`
+      : `At ${prefixK}K tokens, KV restore (${fmtMs(metrics.restoreMs)}) beats recompute (${fmtMs(metrics.recomputeMs)}) by ${metrics.speedup.toFixed(1)}×; at R=${reuseCount} reads, offloading ${metrics.amortizedPaysOff ? 'pays off the write' : 'still loses on write cost'}.`
+    : isRu
+      ? `На ${prefixK}K токенах пересчёт prefill (${fmtMs(metrics.recomputeMs)}) быстрее чтения с внешнего уровня (${fmtMs(metrics.restoreMs)}) на ${fmtMs(diffMs)} — тяните курсор вправо до пересечения.`
+      : `At ${prefixK}K tokens, GPU prefill recompute (${fmtMs(metrics.recomputeMs)}) beats external restore (${fmtMs(metrics.restoreMs)}) by ${fmtMs(diffMs)} — drag right to cross the breakeven point.`;
+
+  const shortGpu = gpuId.toUpperCase();
+  const shortModel =
+    modelId === 'qwen3-8b-bf16'
+      ? 'Qwen3-8B'
+      : modelId === 'qwen3-8b-fp8'
+        ? 'Qwen3-8B FP8'
+        : modelId === 'qwen3-32b-bf16'
+          ? 'Qwen3-32B'
+          : modelId === 'deepseek-v3-mla'
+            ? 'DeepSeek-V3.2 MLA'
+            : 'Qwen3.5-397B';
+  const shortTier =
+    tierId === 'dram-pcie' ? 'DRAM' : tierId === 'nvme-dense' ? 'NVMe' : tierId === 'rdma-400g' ? 'RDMA' : 'S3';
 
   return (
-    <figure id="sim-roofline" className="wide-breakout my-10">
-      <div className="figure-canvas overflow-hidden rounded-xl border border-[var(--border-subtle)] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
-          <div>
-            <div className="font-mono text-xs font-bold tracking-wider uppercase text-[var(--color-evict)]">
-              {isRu ? 'Симулятор № 2 · Рисунок 3.1' : 'Simulator #2 · Figure 3.1'}
+    <FigureStage
+      id="sim-roofline"
+      title={
+        isRu
+          ? 'Когда загрузка KV с DRAM / NVMe / S3 быстрее пересчёта prefill?'
+          : 'When is loading KV from DRAM / NVMe / S3 faster than recomputing prefill?'
+      }
+      tabs={
+        <>
+          {(
+            [
+              ['gqa-s3', isRu ? 'GQA + S3 (пересчёт быстрее)' : 'GQA + S3 (Recompute wins)'],
+              ['mla-dram', isRu ? 'MLA + DRAM (выгрузка быстрее)' : 'MLA + DRAM (Offload wins)'],
+              ['l4-hybrid', isRu ? 'L4 PCIe Gen4 + Qwen3.5' : 'L4 PCIe Gen4 + Qwen3.5'],
+            ] as [Exclude<StoryPreset, 'custom'>, string][]
+          ).map(([id, lbl]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => applyPreset(id)}
+              className={`cursor-pointer border-b-2 pb-2 font-sans text-xs font-medium transition ${
+                preset === id
+                  ? 'border-[var(--color-hit)] font-semibold text-[var(--text-primary)]'
+                  : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {lbl}
+            </button>
+          ))}
+        </>
+      }
+      settingsToggle={
+        <button
+          type="button"
+          onClick={() => setShowHardware((s) => !s)}
+          className="cursor-pointer rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+        >
+          ⚙ {shortGpu} · {shortModel} · {shortTier} ({metrics.effGBps} {isRu ? 'ГБ/с' : 'GB/s'}) {showHardware ? '▴' : '▾'}
+        </button>
+      }
+      settingsDrawer={
+        showHardware ? (
+          <div className="space-y-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 p-3 font-mono text-xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="w-14 text-[var(--text-muted)]">GPU:</span>
+              {ROOFLINE_GPUS.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => {
+                    setPreset('custom');
+                    setGpuId(g.id);
+                  }}
+                  className={`cursor-pointer rounded px-2 py-0.5 font-semibold ${
+                    gpuId === g.id
+                      ? 'bg-[var(--text-primary)] text-[var(--bg-page)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {g.id.toUpperCase()} ({g.pcieMaxGBps} GB/s)
+                </button>
+              ))}
             </div>
-            <div className="mt-0.5 font-editorial text-lg font-bold text-[var(--text-primary)]">
-              {isRu
-                ? 'Roofline-калькулятор: пересчёт prefill против выгрузки KV'
-                : 'Recompute vs Transfer Roofline Explorer'}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="w-14 text-[var(--text-muted)]">{isRu ? 'Модель:' : 'Model:'}</span>
+              {ROOFLINE_MODELS.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setPreset('custom');
+                    setModelId(m.id);
+                  }}
+                  className={`cursor-pointer rounded px-2 py-0.5 font-semibold ${
+                    modelId === m.id
+                      ? 'bg-[var(--text-primary)] text-[var(--bg-page)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {m.label.split(' · ')[0]} ({m.kvKiBPerTok} KiB)
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="w-14 text-[var(--text-muted)]">{isRu ? 'Уровень:' : 'Tier:'}</span>
+              {ROOFLINE_TIERS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setPreset('custom');
+                    setTierId(t.id);
+                  }}
+                  className={`cursor-pointer rounded px-2 py-0.5 font-semibold ${
+                    tierId === t.id
+                      ? 'bg-[var(--text-primary)] text-[var(--bg-page)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {isRu ? t.labelRu.split(' (')[0] : t.labelEn.split(' (')[0]}
+                </button>
+              ))}
             </div>
           </div>
-          <span className="font-mono text-xs text-[var(--text-muted)]">
-            {isRu ? `Эфф. шина: ${metrics.effGBps} ГБ/с` : `Eff. link: ${metrics.effGBps} GB/s`}
-          </span>
-        </div>
-
-        {/* Controls Grid */}
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <label className="block font-mono text-xs">
-            <span className="mb-1 block text-[var(--text-muted)]">GPU</span>
-            <select
-              value={gpuId}
-              onChange={(e) => setGpuId(e.target.value as GpuId)}
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs text-[var(--text-primary)]"
-            >
-              {ROOFLINE_GPUS.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block font-mono text-xs">
-            <span className="mb-1 block text-[var(--text-muted)]">{isRu ? 'Модель и KV/токен' : 'Model & KV/token'}</span>
-            <select
-              value={modelId}
-              onChange={(e) => setModelId(e.target.value as ModelId)}
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs text-[var(--text-primary)]"
-            >
-              {ROOFLINE_MODELS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block font-mono text-xs">
-            <span className="mb-1 block text-[var(--text-muted)]">{isRu ? 'Внешний уровень хранения' : 'External storage tier'}</span>
-            <select
-              value={tierId}
-              onChange={(e) => setTierId(e.target.value as TierId)}
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs text-[var(--text-primary)]"
-            >
-              {ROOFLINE_TIERS.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {isRu ? t.labelRu : t.labelEn}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        {/* Sliders */}
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <label className="block font-mono text-xs">
-            <div className="mb-1 flex justify-between text-[var(--text-secondary)]">
-              <span>{isRu ? 'Длина префикса' : 'Prefix length'}</span>
-              <span className="font-bold text-[var(--text-primary)] tabular-nums">{prefixK}K tok</span>
-            </div>
-            <input
-              type="range"
-              min={2}
-              max={128}
-              step={2}
-              value={prefixK}
-              onChange={(e) => setPrefixK(Number(e.target.value))}
-              className="w-full accent-[var(--color-evict)]"
-            />
-          </label>
-
-          <label className="block font-mono text-xs">
-            <div className="mb-1 flex justify-between text-[var(--text-secondary)]">
-              <span>{isRu ? 'Повторов чтения на 1 запись (R)' : 'Reads per write (R)'}</span>
-              <span className="font-bold text-[var(--text-primary)] tabular-nums">{reuseCount}×</span>
-            </div>
-            <input
-              type="range"
-              min={1}
-              max={20}
-              step={1}
-              value={reuseCount}
-              onChange={(e) => setReuseCount(Number(e.target.value))}
-              className="w-full accent-[var(--color-hit)]"
-            />
-          </label>
-        </div>
-
-        {/* Legend */}
-        <div className="mt-4 mb-2 flex flex-wrap items-center gap-4 font-mono text-xs">
-          <span className="inline-flex items-center gap-1.5 text-[var(--text-primary)]">
-            <span className="h-2.5 w-2.5 rounded-full bg-[var(--color-write)]"></span>
-            {isRu ? 'Пересчёт prefill на GPU (сплошная)' : 'GPU Prefill Recompute (solid)'}
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-[var(--text-primary)]">
-            <span className="h-2.5 w-2.5 rounded-full bg-[var(--color-evict)]"></span>
-            {isRu ? 'Возврат KV с внешнего уровня (пунктир)' : 'External Tier KV Restore (dashed)'}
-          </span>
-          <span className="text-[var(--text-muted)]">
-            {isRu ? `Граница: ${crossoverLabel}` : `Crossover: ${crossoverLabel}`}
-          </span>
-        </div>
-
-        {/* SVG Plot */}
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={isRu ? 'График пересчёт против переноса KV' : 'Recompute vs Transfer Roofline'}>
-          {yTicks.map((tick) => {
-            const y = yPos(tick);
-            return (
-              <g key={tick}>
-                <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--border-subtle)" strokeWidth="1" strokeDasharray={tick === 0 ? undefined : '3 3'} />
-                <text x={padL - 8} y={y + 4} textAnchor="end" fill="var(--text-muted)" fontSize="11" fontFamily="JetBrains Mono, monospace">
-                  {tick >= 1000
-                    ? `${(tick / 1000).toLocaleString(numLocale, { maximumFractionDigits: 1 })}${isRu ? 'с' : 's'}`
-                    : `${tick}${isRu ? 'мс' : 'ms'}`}
-                </text>
-              </g>
-            );
-          })}
-
-          {[2, 16, 32, 64, 96, 128].map((k) => (
-            <text key={k} x={xPos(k * 1024)} y={H - 12} textAnchor="middle" fill="var(--text-muted)" fontSize="11" fontFamily="JetBrains Mono, monospace">
-              {k}K
-            </text>
-          ))}
-
-          <polygon
-            points={betweenPolygon}
-            fill={metrics.offloadWins ? 'var(--color-hit)' : 'var(--color-write)'}
-            opacity="0.08"
-          />
-
-          {crossX !== null && crossY !== null && (
-            <g>
-              <line
-                x1={crossX}
-                y1={padT}
-                x2={crossX}
-                y2={H - padB}
-                stroke="var(--color-hit)"
-                strokeWidth="1.2"
-                strokeDasharray="4 3"
-                opacity="0.7"
-              />
-              <circle cx={crossX} cy={crossY} r={4.5} fill="var(--color-hit)" stroke="var(--bg-surface)" strokeWidth="1.5" />
-            </g>
-          )}
-
-          <line
-            x1={xPos(prefixTokens)}
-            y1={padT}
-            x2={xPos(prefixTokens)}
-            y2={H - padB}
-            stroke="var(--text-primary)"
-            strokeWidth="1.2"
-            strokeDasharray="3 2"
-            opacity="0.65"
-          />
-
-          <polyline fill="none" stroke="var(--color-write)" strokeWidth="2.5" points={recomputeLine} />
-          <polyline fill="none" stroke="var(--color-evict)" strokeWidth="2.5" strokeDasharray="6 4" points={restoreLine} />
-
-          {/* Clickable length hit-targets along the curve */}
-          {PLOT_LENGTHS.map((len) => (
-            <g
-              key={len}
-              className="cursor-pointer"
-              onClick={() => setPrefixK(Math.round(len / 1024))}
-            >
-              <rect
-                x={xPos(len) - 18}
-                y={padT}
-                width={36}
-                height={plotH}
-                fill="transparent"
-              />
-            </g>
-          ))}
-
-          <circle cx={xPos(prefixTokens)} cy={yPos(metrics.recomputeMs)} r={5.5} fill="var(--color-write)" stroke="var(--bg-surface)" strokeWidth="1.8" />
-          <circle cx={xPos(prefixTokens)} cy={yPos(metrics.restoreMs)} r={5.5} fill="var(--color-evict)" stroke="var(--bg-surface)" strokeWidth="1.8" />
-        </svg>
-
-        {/* Tabular Telemetry Strip */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3 font-mono text-xs tabular-nums">
-          <span>
-            <span className="text-[var(--text-muted)]">{isRu ? 'Объём KV: ' : 'KV payload: '}</span>
-            <strong className="text-[var(--text-primary)]">
+        ) : undefined
+      }
+      inspector={
+        <>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>
+              {isRu ? 'Префикс:' : 'Prefix:'}{' '}
+              <strong className="text-[var(--text-primary)]">{prefixK}K tok</strong> (
               {metrics.kvGiB >= 1
                 ? `${metrics.kvGiB.toLocaleString(numLocale, { maximumFractionDigits: 2 })} ${isRu ? 'ГиБ' : 'GiB'}`
                 : `${(metrics.kvGiB * 1024).toLocaleString(numLocale, { maximumFractionDigits: 0 })} ${isRu ? 'МиБ' : 'MiB'}`}
-            </strong>
+              )
+            </span>
+            <label className="inline-flex items-center gap-2">
+              <span className="text-[var(--text-muted)]">{isRu ? 'Чтений/запись R:' : 'Reads/write R:'}</span>
+              <input
+                type="range"
+                min={1}
+                max={20}
+                step={1}
+                value={reuseCount}
+                onChange={(e) => setReuseCount(Number(e.target.value))}
+                className="w-20 cursor-pointer accent-[var(--color-hit)]"
+              />
+              <strong className="text-[var(--text-primary)]">{reuseCount}×</strong>
+            </label>
+          </div>
+          <span style={{ color: metrics.amortizedPaysOff ? 'var(--color-hit)' : 'var(--color-drift)' }}>
+            <strong>
+              {metrics.amortizedNetSavingsMs >= 0 ? '+' : '−'}
+              {fmtMs(Math.abs(metrics.amortizedNetSavingsMs))}
+            </strong>{' '}
+            {metrics.amortizedPaysOff ? (isRu ? '(окупает запись)' : '(pays off write)') : isRu ? '(не окупает запись)' : '(write loss)'}
           </span>
-          <span>
-            <span className="text-[var(--text-muted)]">{isRu ? 'Пересчёт: ' : 'Recompute: '}</span>
-            <strong className="text-[var(--color-write)]">{fmtMs(metrics.recomputeMs)}</strong>
-          </span>
-          <span>
-            <span className="text-[var(--text-muted)]">{isRu ? 'Чтение KV: ' : 'Restore: '}</span>
-            <strong className="text-[var(--color-evict)]">{fmtMs(metrics.restoreMs)}</strong>
-          </span>
-          <span
-            className="rounded px-2.5 py-1 font-bold"
-            style={{
-              backgroundColor: metrics.offloadWins ? 'var(--color-hit-soft)' : 'var(--color-drift-soft)',
-              color: metrics.offloadWins ? 'var(--color-hit)' : 'var(--color-drift)',
-            }}
-          >
-            {metrics.offloadWins
-              ? isRu
-                ? `Выгрузка быстрее (${metrics.speedup.toLocaleString(numLocale, { maximumFractionDigits: 1 })}×)`
-                : `Offload wins (${metrics.speedup.toFixed(1)}× faster)`
-              : isRu
-                ? `Пересчёт быстрее (${metrics.speedup.toLocaleString(numLocale, { maximumFractionDigits: 1 })}×)`
-                : `Recompute wins (${metrics.speedup.toFixed(1)}× faster)`}
-          </span>
-        </div>
+        </>
+      }
+      narrative={narrative}
+      caption={
+        isRu
+          ? 'Рисунок 3.1 — Тяните вертикальный курсор прямо по графику (2K–128K). Аналитический roofline 1× GPU с потолком PCIe Gen4/Gen5 и отдельной проверкой окупаемости записи R × (Tпересчёта − Tчтения) − Tзаписи.'
+          : 'Figure 3.1 — Drag the vertical cursor directly across the chart (2K–128K). Analytical 1× GPU roofline with PCIe Gen4/Gen5 caps and separate write-amortization check R × (T_recompute − T_read) − T_write.'
+      }
+    >
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="w-full h-auto select-none"
+        role="img"
+        aria-label={isRu ? 'График пересчёт против переноса KV' : 'Recompute vs Transfer Roofline'}
+      >
+        {/* Clean Round Y Gridlines */}
+        {yTicks.map((tick) => {
+          const y = yPos(tick);
+          return (
+            <g key={tick}>
+              <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--border-subtle)" strokeWidth="1" strokeDasharray={tick === 0 ? undefined : '3 3'} />
+              <text x={padL - 8} y={y + 3.5} textAnchor="end" fill="var(--text-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
+                {tick >= 1000 ? `${(tick / 1000).toLocaleString(numLocale, { maximumFractionDigits: 1 })}${isRu ? 'с' : 's'}` : `${tick}${isRu ? 'мс' : 'ms'}`}
+              </text>
+            </g>
+          );
+        })}
 
-        {/* Amortized Write-Path Balance */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--bg-subtle)]/75 px-4 py-2.5 font-mono text-xs tabular-nums">
-          <span className="text-[var(--text-secondary)]">
-            {isRu ? `Баланс с учётом записи (${reuseCount}× чтений − запись ${fmtMs(metrics.writeMs)}):` : `Net balance incl. write (${reuseCount}× reads − write ${fmtMs(metrics.writeMs)}):`}
-          </span>
-          <strong style={{ color: metrics.amortizedPaysOff ? 'var(--color-hit)' : 'var(--color-drift)' }}>
-            {metrics.amortizedNetSavingsMs >= 0 ? '+' : '−'}
-            {fmtMs(Math.abs(metrics.amortizedNetSavingsMs))}{' '}
-            {metrics.amortizedPaysOff
-              ? isRu
-                ? '(окупается)'
-                : '(pays off)'
-              : isRu
-                ? '(не окупает запись)'
-                : '(does not pay off write)'}
-          </strong>
-        </div>
-      </div>
+        {/* X Axis Ticks */}
+        {[2, 16, 32, 64, 96, 128].map((k) => (
+          <text key={k} x={xPos(k * 1024)} y={H - 10} textAnchor="middle" fill="var(--text-muted)" fontSize="10.5" fontFamily="JetBrains Mono, monospace">
+            {k}K
+          </text>
+        ))}
 
-      <figcaption className="mt-2.5 font-mono text-xs leading-relaxed text-[var(--text-muted)]">
-        {isRu
-          ? 'Рисунок 3.1 — Аналитический roofline пересчёта prefill против восстановления полного KV с внешнего уровня (модель 1× GPU с учётом PCIe Gen4/Gen5 и амортизации записи R × (Tпересчёта − Tчтения) − Tзаписи).'
-          : 'Figure 3.1 — Analytical roofline comparing GPU prefill recomputation against full-KV restoration from an external tier (1× GPU model with PCIe Gen4/Gen5 caps and write-path amortization R × (T_recompute − T_read) − T_write).'}
-      </figcaption>
-    </figure>
+        {/* Crossover Marker directly on chart */}
+        {crossX !== null && crossY !== null && (
+          <g>
+            <line x1={crossX} y1={padT} x2={crossX} y2={H - padB} stroke="var(--color-hit)" strokeWidth="1.1" strokeDasharray="4 3" opacity="0.65" />
+            <circle cx={crossX} cy={crossY} r={4.5} fill="var(--color-hit)" stroke="var(--bg-page)" strokeWidth="1.5" />
+            <text x={crossX + 6} y={Math.max(padT + 14, crossY - 8)} fill="var(--color-hit)" fontSize="10" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+              ≈{(crossTok! / 1024).toFixed(1)}K
+            </text>
+          </g>
+        )}
+
+        {/* Primary Curves */}
+        <polyline fill="none" stroke="var(--color-write)" strokeWidth="2.4" points={recomputeLine} />
+        <polyline fill="none" stroke="var(--color-evict)" strokeWidth="2.4" strokeDasharray="6 4" points={restoreLine} />
+
+        {/* Direct End-of-Line Labels (zero legend needed) */}
+        <text
+          x={W - padR + 8}
+          y={yPos(metrics.curve[metrics.curve.length - 1].recomputeMs) + 3.5}
+          fill="var(--color-write)"
+          fontSize="10.5"
+          fontFamily="JetBrains Mono, monospace"
+          fontWeight="700"
+        >
+          {isRu ? 'Пересчёт' : 'Recompute'}
+        </text>
+        <text
+          x={W - padR + 8}
+          y={yPos(metrics.curve[metrics.curve.length - 1].restoreMs) + 3.5}
+          fill="var(--color-evict)"
+          fontSize="10.5"
+          fontFamily="JetBrains Mono, monospace"
+          fontWeight="700"
+        >
+          {isRu ? 'Чтение KV' : 'KV Restore'}
+        </text>
+
+        {/* Draggable Vertical Cursor + DeltaBracket */}
+        <line
+          x1={xPos(prefixTokens)}
+          y1={padT}
+          x2={xPos(prefixTokens)}
+          y2={H - padB}
+          stroke="var(--text-primary)"
+          strokeWidth="1.3"
+          strokeDasharray="3 2"
+          opacity="0.7"
+        />
+        <circle cx={xPos(prefixTokens)} cy={yPos(metrics.recomputeMs)} r={5} fill="var(--color-write)" stroke="var(--bg-page)" strokeWidth="1.6" />
+        <circle cx={xPos(prefixTokens)} cy={yPos(metrics.restoreMs)} r={5} fill="var(--color-evict)" stroke="var(--bg-page)" strokeWidth="1.6" />
+
+        {Math.abs(yPos(metrics.recomputeMs) - yPos(metrics.restoreMs)) >= 14 && (
+          <DeltaBracket
+            x={xPos(prefixTokens) + (prefixK > 96 ? -8 : 8)}
+            y1={yPos(metrics.recomputeMs)}
+            y2={yPos(metrics.restoreMs)}
+            label={bracketLabel}
+            side={prefixK > 96 ? 'left' : 'right'}
+            tone={metrics.offloadWins ? 'hit' : 'write'}
+          />
+        )}
+
+        {/* Full-plot Pointer-Capture Drag Overlay */}
+        <rect
+          ref={svgOverlayRef}
+          x={padL}
+          y={padT}
+          width={plotW}
+          height={plotH}
+          fill="transparent"
+          className="cursor-ew-resize"
+          style={{ touchAction: 'none' }}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            handlePointer(e);
+          }}
+          onPointerMove={(e) => {
+            if (e.buttons > 0 || e.pointerType === 'touch') {
+              handlePointer(e);
+            }
+          }}
+        />
+      </svg>
+    </FigureStage>
   );
 }

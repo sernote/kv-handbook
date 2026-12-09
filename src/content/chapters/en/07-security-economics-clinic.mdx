@@ -18,6 +18,7 @@ import MarginNote from '@/components/editorial/MarginNote.astro';
 import HonestRoiCalculator from '@/components/simulators/HonestRoiCalculator';
 import AntiPatternCatalog from '@/components/widgets/AntiPatternCatalog';
 import PrefixClinicWidget from '@/components/simulators/PrefixClinicWidget';
+import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 <DecisionSummary
   locale="en"
@@ -48,6 +49,16 @@ $$N_{\min} = \left\lceil \frac{\alpha_w - 1}{1 - \alpha_r} \right\rceil$$
 *(Calculator #6 below models **managed API token cost**; for self-hosted GPU vs DRAM/NVMe/object-store hardware tradeoffs, see Simulator #2 in Part 3.)*
 
 <HonestRoiCalculator client:visible locale="en" />
+
+<DrylayEmbed
+  client:visible
+  locale="en"
+  slug="api-vs-gpu-day"
+  titleEn="24-hour economics: external API vs an always-on owned GPU"
+  titleRu="Суточная экономика: внешний API против собственной 24/7 GPU"
+  summaryEn="With daytime peaks and 15% overnight traffic, an owned GPU cuts TTFT p95 by 69.5%, but overnight idle pulls average utilization to 18.3% — leaving it 55.4% costlier ($5.00 vs $3.22/hr)."
+  summaryRu="При дневных пиках и 15% ночного трафика своя GPU режет TTFT p95 на 69,5%, но ночной простой роняет загрузку до 18,3% — в итоге она на 55,4% дороже ($5,00 против $3,22/ч)."
+/>
 
 Test three scenarios in Calculator #6 above:
 1. Click **Short-Churn Trap (2.0×, R=1)**: with a `90%` cacheable prefix read once before expiry, the modeled read share is **`45.0%`** and total bill savings turn **negative (`−2.8%`, `$0.0390 → $0.0401`)** — caching loses money.

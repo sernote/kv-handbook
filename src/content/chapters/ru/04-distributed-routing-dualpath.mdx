@@ -17,6 +17,7 @@ import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
 import RoutingEvictionSimulator from '@/components/simulators/RoutingEvictionSimulator';
 import DualPathInteractive from '@/components/editorial/DualPathInteractive';
+import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 <DecisionSummary
   locale="ru"
@@ -42,6 +43,16 @@ import DualPathInteractive from '@/components/editorial/DualPathInteractive';
 | Короткий почти уникальный вход | Выгода от KV reuse невелика | Дополнительная сложность роутера редко окупается |
 
 <RoutingEvictionSimulator client:visible locale="ru" />
+
+<DrylayEmbed
+  client:visible
+  locale="ru"
+  slug="agent-session-affinity"
+  titleEn="Cluster A/B: session affinity vs round-robin for a 6-step agent"
+  titleRu="Кластерный A/B: session affinity против round-robin для 6-шагового агента"
+  summaryEn="Keeping an agent's 6 model calls on one node lifts cached share from 62.4% to 86.4%, cuts TTFT p95 by 79.7%, lowers peak pool load from 100% to 68.9%, and raises success from 61.3% to 100%."
+  summaryRu="Удержание 6 вызовов агента на одном узле поднимает долю кэша с 62,4% до 86,4%, режет TTFT p95 на 79,7%, снижает пик пула со 100% до 68,9% и вытягивает успешность с 61,3% до 100%."
+/>
 
 Проверьте три сценария в Симуляторе № 3 выше:
 1. Оставьте профиль **Горячий тенант** (`N = 4`, Средний) и переключите **Prefix-Aware (чистый)** на **Prefix + вес очереди**: чистая привязка к кэшу накапливает очередь на одном воркере (`p99 = 4 555 мс` при цели SLO `1 200 мс`), а учёт очереди перенаправляет всплески на свободные реплики и снижает `p99` до **`710 мс`**.

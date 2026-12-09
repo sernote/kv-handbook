@@ -17,6 +17,7 @@ import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
 import RoutingEvictionSimulator from '@/components/simulators/RoutingEvictionSimulator';
 import DualPathInteractive from '@/components/editorial/DualPathInteractive';
+import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 <DecisionSummary
   locale="en"
@@ -42,6 +43,16 @@ The natural first reaction is **sticky sessions**: pin each `session_id` to one 
 | Short, mostly unique inputs | Small KV reuse upside | Extra router complexity rarely pays back |
 
 <RoutingEvictionSimulator client:visible locale="en" />
+
+<DrylayEmbed
+  client:visible
+  locale="en"
+  slug="agent-session-affinity"
+  titleEn="Cluster A/B: session affinity vs round-robin for a 6-step agent"
+  titleRu="Кластерный A/B: session affinity против round-robin для 6-шагового агента"
+  summaryEn="Keeping an agent's 6 model calls on one node lifts cached share from 62.4% to 86.4%, cuts TTFT p95 by 79.7%, lowers peak pool load from 100% to 68.9%, and raises success from 61.3% to 100%."
+  summaryRu="Удержание 6 вызовов агента на одном узле поднимает долю кэша с 62,4% до 86,4%, режет TTFT p95 на 79,7%, снижает пик пула со 100% до 68,9% и вытягивает успешность с 61,3% до 100%."
+/>
 
 Run three quick checks in Simulator #3 above:
 1. Keep **Hot-Tenant Burst** (`N = 4`, Balanced) and switch from **Prefix-Aware (Pure)** to **Prefix + Queue Weight**: pure prefix pinning builds a deep queue on one worker (`p99 = 4,555 ms`, breaching the `1,200 ms` SLO), while queue-weighted routing sheds bursts to idle workers and brings `p99` down to **`710 ms`**.

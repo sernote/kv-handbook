@@ -17,6 +17,7 @@ import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
 import KvBlockHashSimulator from '@/components/simulators/KvBlockHashSimulator';
 import BenchmarkE1Chart from '@/components/charts/BenchmarkE1Chart';
+import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 <DecisionSummary
   locale="en"
@@ -49,6 +50,16 @@ Use Simulator #1 below to compare block hash chains against radix trees. Try thr
 3. Click **`cache_salt` (Tenant B)** — identical tokens, `0%` cross-tenant reuse.
 
 <KvBlockHashSimulator client:visible locale="en" />
+
+<DrylayEmbed
+  client:visible
+  locale="en"
+  slug="timestamp-in-prompt"
+  titleEn="Live system impact: what happens to pool load and TTFT p95 when a timestamp breaks the prefix?"
+  titleRu="Системный эффект: что происходит с нагрузкой пула и TTFT p95, когда timestamp ломает префикс?"
+  summaryEn="A/B system simulation: a dynamic timestamp at the start of the system prompt drops cached share from 69.8% to 0.0%, pushes TTFT p95 from 0.28 s to 2.57 s, and spikes peak pool load from 53.9% to 97.4%."
+  summaryRu="A/B-симуляция системы: динамический timestamp в начале system prompt роняет долю кэша с 69,8% до 0,0%, поднимает TTFT p95 с 0,28 с до 2,57 с и загоняет пик пула с 53,9% до 97,4%."
+/>
 
 ## SGLang RadixAttention & NVIDIA TensorRT-LLM
 

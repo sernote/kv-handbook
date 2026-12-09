@@ -16,6 +16,7 @@ import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
 import AgentLoopSimulator from '@/components/simulators/AgentLoopSimulator';
+import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 <DecisionSummary
   locale="ru"
@@ -55,6 +56,16 @@ import AgentLoopSimulator from '@/components/simulators/AgentLoopSimulator';
 </Callout>
 
 <AgentLoopSimulator client:visible locale="ru" />
+
+<DrylayEmbed
+  client:visible
+  locale="ru"
+  slug="agent-api-cache"
+  titleEn="Live API bill simulation: 6-step agent loses prompt caching on an external API"
+  titleRu="Живая симуляция счёта API: 6-шаговый агент теряет префикс-кэш на внешнем API"
+  summaryEn="When a dynamic header invalidates prefix caching across a 6-step agent, cached share collapses from 87.7% to 0.9% and hourly API spend jumps from $255 to $811 (+218.2%)."
+  summaryRu="Когда динамический заголовок ломает префикс-кэш в 6-шаговом агенте, доля кэша падает с 87,7% до 0,9%, а часовой счёт API взлетает с $255 до $811 (+218,2%)."
+/>
 
 Проверьте три сценария в Симуляторе № 5 выше:
 1. Начните с **Append-only** (**`$0,306`**, **`90%`** доля чтений кэша) и переключите на **Скользящее окно**: даже при сохранённом статичном префиксе `12K` перезапись `9K` истории на шагах `7–15` поднимает стоимость траектории до **`$0,518`** (**`1,70×`**), хотя входных токенов на 19% меньше.

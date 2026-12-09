@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Locale } from '@/i18n';
 import { calcHonestRoi } from '@/lib/phase3-simulators-math';
+import FigureStage from '@/components/figures/FigureStage';
 
 interface Props {
   locale: Locale;
@@ -72,49 +73,59 @@ export default function HonestRoiCalculator({ locale }: Props) {
 
   const inputShareAfterCachePct = Math.max(0, 100 - roi.outputShareAfterCachePct);
 
-  return (
-    <figure id="sim-roi" className="wide-breakout my-10">
-      <div className="figure-canvas overflow-hidden rounded-xl border border-[var(--border-subtle)] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
-          <div>
-            <div className="font-mono text-xs font-bold tracking-wider uppercase text-[var(--color-evict)]">
-              {isRu ? 'Калькулятор № 6 · Рисунок 7.1' : 'Calculator #6 · Figure 7.1'}
-            </div>
-            <div className="mt-0.5 font-editorial text-lg font-bold text-[var(--text-primary)]">
-              {isRu
-                ? 'Калькулятор ROI токенов API и порога платной записи'
-                : 'Managed API Token ROI & Paid-Write Break-Even Calculator'}
-            </div>
-          </div>
-          <span className="font-mono text-xs text-[var(--text-muted)]">
-            N_min = {roi.nMinReads} {isRu ? 'чтений' : 'reads'}
-          </span>
-        </div>
+  const narrative = roi.writeChurnLoss
+    ? isRu
+      ? `Отрицательный ROI (${roi.totalSavingsPct.toLocaleString(numLocale, { maximumFractionDigits: 1 })}%): при R=${readsPerWrite} и записи ${writeMult}× платная запись съедает скидку чтения (нужно минимум N_min=${roi.nMinReads}).`
+      : `Negative ROI (${roi.totalSavingsPct.toFixed(1)}%): at R=${readsPerWrite} reads and ${writeMult}× write surcharge, paid cache writes outweigh read savings (need N_min=${roi.nMinReads}).`
+    : isRu
+      ? `Итоговая экономия всего счёта: ${roi.totalSavingsPct.toLocaleString(numLocale, { maximumFractionDigits: 1 })}% (${roi.monthlyDeltaUsd >= 0 ? '−' : '+'}$${Math.abs(Math.round(roi.monthlyDeltaUsd)).toLocaleString(numLocale)}/мес), при потолке ${roi.maxPossibleSavingsPct.toLocaleString(numLocale, { maximumFractionDigits: 1 })}% из-за доли output.`
+      : `Net total-bill savings: ${roi.totalSavingsPct.toFixed(1)}% (${roi.monthlyDeltaUsd >= 0 ? '−' : '+'}$${Math.abs(Math.round(roi.monthlyDeltaUsd)).toLocaleString(numLocale)}/mo), capped at ${roi.maxPossibleSavingsPct.toFixed(1)}% by output token share.`;
 
-        {/* Presets */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-2" role="group" aria-label={isRu ? 'Пресеты расчёта' : 'ROI presets'}>
+  return (
+    <FigureStage
+      id="sim-roi"
+      title={
+        isRu
+          ? 'Сколько процентов от всего счёта реально экономит префикс-кэш?'
+          : 'How much of the total API bill does prefix caching actually save?'
+      }
+      tabs={
+        <>
           <button
             type="button"
             onClick={() => applyPreset('agent')}
-            className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+            className="cursor-pointer border-b-2 border-transparent pb-2 font-sans text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--color-hit)] hover:text-[var(--text-primary)]"
           >
             {isRu ? 'Агент (запись 1,25×)' : 'Reasoning Agent (1.25× write)'}
           </button>
           <button
             type="button"
             onClick={() => applyPreset('churn')}
-            className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-xs text-[var(--color-drift)] hover:bg-[var(--color-drift-soft)]"
+            className="cursor-pointer border-b-2 border-transparent pb-2 font-sans text-xs font-medium text-[var(--color-drift)] hover:border-[var(--color-drift)]"
           >
             {isRu ? 'Ловушка 1h TTL (2,0×, R=1)' : 'Short-Churn Trap (2.0×, R=1)'}
           </button>
           <button
             type="button"
             onClick={() => applyPreset('support')}
-            className="cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-xs text-[var(--color-hit)] hover:bg-[var(--color-hit-soft)]"
+            className="cursor-pointer border-b-2 border-transparent pb-2 font-sans text-xs font-medium text-[var(--color-hit)] hover:border-[var(--color-hit)]"
           >
-            {isRu ? 'Поддержка (запись 1,0×)' : 'Support Bot (1.0× standard write)'}
+            {isRu ? 'Поддержка (запись 1,0×)' : 'Support Bot (1.0× write)'}
           </button>
-        </div>
+        </>
+      }
+      settingsToggle={
+        <span className="font-mono text-xs text-[var(--text-muted)]">
+          N_min = {roi.nMinReads} {isRu ? 'чтений' : 'reads'}
+        </span>
+      }
+      narrative={narrative}
+      caption={
+        isRu
+          ? 'Рисунок 7.1 — Калькулятор стоимости токенов managed API с учётом платной записи и некэшируемого output. Наблюдаемая доля чтений = доля_префикса × R / (1 + R).'
+          : 'Figure 7.1 — Managed API token cost ledger with paid-write amortization and uncacheable output tokens. Observed read rate = cacheable_prefix × R / (1 + R).'
+      }
+    >
 
         {/* Sliders */}
         <div className="mt-4 grid gap-4 sm:grid-cols-4">
@@ -267,13 +278,6 @@ export default function HonestRoiCalculator({ locale }: Props) {
             </span>
           </div>
         </div>
-      </div>
-
-      <figcaption className="mt-2.5 font-mono text-xs leading-relaxed text-[var(--text-muted)]">
-        {isRu
-          ? 'Рисунок 7.1 — Калькулятор стоимости токенов managed API с учётом платной записи и некэшируемого output. Наблюдаемая доля чтений = доля_префикса × R / (1 + R); при платной записи 2,0× и R < 2 кэш увеличивает счёт.'
-          : 'Figure 7.1 — Managed API token cost ledger with paid-write amortization and uncacheable output tokens. Observed read rate = cacheable_prefix × R / (1 + R); with 2.0× writes and R < 2, caching increases spend.'}
-      </figcaption>
-    </figure>
+    </FigureStage>
   );
 }
