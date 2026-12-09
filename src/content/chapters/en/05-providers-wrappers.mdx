@@ -16,6 +16,7 @@ import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
 import ProviderMatrixWidget from '@/components/widgets/ProviderMatrixWidget';
+import UsageJsonAuditor from '@/components/widgets/UsageJsonAuditor';
 
 <DecisionSummary
   locale="en"
@@ -68,6 +69,8 @@ Every audit fails if telemetry cannot distinguish **zero cache hits** from **mis
 // Anthropic (additive): total = 1664 + 14336 + 0 = 16000 -> hit = 14336 / 16000 = 89.6%
 { "input_tokens": 1664, "cache_read_input_tokens": 14336, "cache_creation_input_tokens": 0 }
 ```
+
+<UsageJsonAuditor client:visible locale="en" />
 
 <MarginNote locale="en" label="Source review dates">
 Provider thresholds, TTL tiers, and paid-write multipliers change quarterly. Always check the <code>last_reviewed</code> date in each row of the matrix above and confirm against official vendor pricing docs before locking a multi-month architecture.

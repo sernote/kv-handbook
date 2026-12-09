@@ -15,7 +15,6 @@ const STEP_DURATION_MS = 2900;
 export default function TwoAxesExplorer({ locale }: Props) {
   const isRu = locale === 'ru';
   const [step, setStep] = useState<StepId>(2); // Start on dramatic Prefix Column reuse!
-  const [phase, setPhase] = useState<number>(0.55); // 0..1 smooth 60fps token/packet phase
   const [isPlaying, setIsPlaying] = useState(false);
   const stageRef = useRef<HTMLElement | null>(null);
 
@@ -29,30 +28,16 @@ export default function TwoAxesExplorer({ locale }: Props) {
       setIsPlaying(false);
       return;
     }
-
-    let rafId = 0;
-    let lastTs = performance.now();
-    let acc = step + phase;
-
-    const tick = (now: number) => {
-      const dt = Math.min(80, Math.max(0, now - lastTs));
-      lastTs = now;
-      acc = (acc + dt / STEP_DURATION_MS) % 6;
-      const nextStep = Math.floor(acc) as StepId;
-      setStep(nextStep);
-      setPhase(acc - nextStep);
-      rafId = window.requestAnimationFrame(tick);
-    };
-
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const timer = window.setInterval(() => {
+      setStep((prev) => (((prev + 1) % 6) as StepId));
+    }, STEP_DURATION_MS);
+    return () => window.clearInterval(timer);
   }, [isPlaying]);
 
   const selectStep = (next: StepId) => {
     markUserInteracted();
     setIsPlaying(false);
     setStep(next);
-    setPhase(0.55);
   };
 
   const tabs: { id: StepId; code: string; label: string }[] = [
@@ -117,16 +102,12 @@ export default function TwoAxesExplorer({ locale }: Props) {
 
   const cur = narratives[step];
 
-  // MoE-style accumulating opacity: future steps hidden (0.06), past steps dimmed (0.24), active step crisp (1.0)
+  // MoE-style accumulating opacity: future steps hidden (0.08), past steps dimmed (0.24), active step crisp (1.0)
   const layerOpacity = (layerIdx: StepId) => {
     if (step === layerIdx) return 1;
     if (step > layerIdx) return 0.24;
     return 0.08;
   };
-
-  // Smooth interpolated packet coordinates
-  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-  const smoothT = phase < 0.5 ? 2 * phase * phase : 1 - Math.pow(-2 * phase + 2, 2) / 2;
 
   return (
     <FigureStage
@@ -138,13 +119,15 @@ export default function TwoAxesExplorer({ locale }: Props) {
           : 'Handbook at a glance: how one request travels through KV memory, prefix reuse, and 5 cache planes?'
       }
       tabs={
-        <>
+        <div role="tablist" className="contents">
           {tabs.map((t) => {
             const active = step === t.id;
             return (
               <button
                 key={t.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => selectStep(t.id)}
                 className={`cursor-pointer border-b-2 pb-2 font-sans text-xs transition ${
                   active
@@ -157,7 +140,7 @@ export default function TwoAxesExplorer({ locale }: Props) {
               </button>
             );
           })}
-        </>
+        </div>
       }
       inspector={
         <>
@@ -225,7 +208,14 @@ export default function TwoAxesExplorer({ locale }: Props) {
           </text>
           <line x1={156} y1={68} x2={198} y2={68} stroke={step === 0 ? 'var(--color-write)' : 'var(--border-strong)'} strokeWidth="1.6" />
           {step === 0 && (
-            <circle cx={lerp(158, 196, smoothT)} cy={68} r={4.2} fill="var(--color-write)" />
+            isPlaying ? (
+              <circle r={4.2} fill="var(--color-write)">
+                <animateMotion dur="1.3s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1" path="M 158 68 L 196 68" />
+                <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="1.3s" repeatCount="indefinite" />
+              </circle>
+            ) : (
+              <circle cx={177} cy={68} r={4.2} fill="var(--color-write)" />
+            )
           )}
         </g>
 
@@ -253,7 +243,8 @@ export default function TwoAxesExplorer({ locale }: Props) {
               width={32}
               height={16}
               rx={3}
-              fill={step === 1 && i <= Math.floor(smoothT * 4) ? 'var(--color-hit)' : 'var(--bg-subtle)'}
+              fill={step === 1 ? 'var(--color-hit)' : 'var(--bg-subtle)'}
+              opacity={step === 1 ? 0.55 + i * 0.14 : 1}
               stroke="var(--border-strong)"
               strokeWidth="0.8"
             />
@@ -294,7 +285,29 @@ export default function TwoAxesExplorer({ locale }: Props) {
                   NEW
                 </text>
                 {step === 2 && (
-                  <circle cx={lerp(76, 204, (smoothT + row * 0.35) % 1)} cy={ry + 14} r={3.8} fill="var(--color-hit)" />
+                  isPlaying ? (
+                    <circle r={3.8} fill="var(--color-hit)">
+                      <animateMotion
+                        dur="1.45s"
+                        begin={row === 0 ? '0s' : '0.45s'}
+                        repeatCount="indefinite"
+                        calcMode="spline"
+                        keyTimes="0;1"
+                        keySplines="0.4 0 0.2 1"
+                        path={`M 76 ${ry + 14} L 204 ${ry + 14}`}
+                      />
+                      <animate
+                        attributeName="opacity"
+                        values="0;1;1;0"
+                        keyTimes="0;0.14;0.86;1"
+                        dur="1.45s"
+                        begin={row === 0 ? '0s' : '0.45s'}
+                        repeatCount="indefinite"
+                      />
+                    </circle>
+                  ) : (
+                    <circle cx={140} cy={ry + 14} r={3.8} fill="var(--color-hit)" />
+                  )
                 )}
               </g>
             );
@@ -330,7 +343,14 @@ export default function TwoAxesExplorer({ locale }: Props) {
             RDMA · Router
           </text>
           {step === 3 && (
-            <circle cx={lerp(293, 418, smoothT)} cy={224} r={4} fill="var(--color-evict)" />
+            isPlaying ? (
+              <circle r={4} fill="var(--color-evict)">
+                <animateMotion dur="1.5s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1" path="M 293 196 L 293 224 L 418 224" />
+                <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="1.5s" repeatCount="indefinite" />
+              </circle>
+            ) : (
+              <circle cx={355} cy={224} r={4} fill="var(--color-evict)" />
+            )
           )}
         </g>
 
@@ -363,7 +383,14 @@ export default function TwoAxesExplorer({ locale }: Props) {
             {isRu ? 'bandwidth-bound' : 'bandwidth-bound'}
           </text>
           {step === 4 && (
-            <circle cx={lerp(390, 576, smoothT)} cy={68} r={4.2} fill="var(--color-drift)" />
+            isPlaying ? (
+              <circle r={4.2} fill="var(--color-drift)">
+                <animateMotion dur="1.5s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines="0.4 0 0.2 1" path="M 390 68 L 576 68" />
+                <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="1.5s" repeatCount="indefinite" />
+              </circle>
+            ) : (
+              <circle cx={483} cy={68} r={4.2} fill="var(--color-drift)" />
+            )
           )}
         </g>
 

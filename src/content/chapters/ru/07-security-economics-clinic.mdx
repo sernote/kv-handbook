@@ -18,6 +18,7 @@ import MarginNote from '@/components/editorial/MarginNote.astro';
 import HonestRoiCalculator from '@/components/simulators/HonestRoiCalculator';
 import AntiPatternCatalog from '@/components/widgets/AntiPatternCatalog';
 import PrefixClinicWidget from '@/components/simulators/PrefixClinicWidget';
+import CacheScorecardWidget from '@/components/widgets/CacheScorecardWidget';
 import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 <DecisionSummary
@@ -85,6 +86,8 @@ $$N_{\min} = \left\lceil \frac{\alpha_w - 1}{1 - \alpha_r} \right\rceil$$
 Пройдите все 6 шагов канонизации wire-JSON для **OpenAI Responses API** (`00-broken` → `05-stable-prefix`, в границах одного тенанта `org_acme_code_audit_v1`, статичный префикс > 1 024 токенов) в Клинике № 7 ниже — видно, как канонизированный CI-прокси монотонно растёт с **`74 Б (1%)`** до **`5 891 Б (99%)`**, пока отличие не останется только в `input`:
 
 <PrefixClinicWidget client:visible locale="ru" />
+
+<CacheScorecardWidget client:visible locale="ru" />
 
 <MarginNote locale="ru" label="CI-гейт стабильности префикса">
 Добавьте <code>scripts/prefix_stability_check.py --prefix-bytes N</code> из <code>sernote/audit-prompt-caching</code> в CI на пару отрендеренных запросов. Любая случайная дата, неотсортированная схема или лишний пробел в первых <code>N</code> байтах уронит PR до выкатки в прод.

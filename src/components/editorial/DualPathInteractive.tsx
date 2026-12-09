@@ -14,7 +14,6 @@ export default function DualPathInteractive({ locale }: Props) {
   const isRu = locale === 'ru';
   const [mode, setMode] = useState<Mode>('classic'); // Start on dramatic PE NIC 100% bottleneck!
   const [packetStep, setPacketStep] = useState<number>(0); // 0..3 -> Req 1..4
-  const [flowPhase, setFlowPhase] = useState<number>(0.55); // 0..1 smooth 60fps packet progress
   const [isPlaying, setIsPlaying] = useState(false);
   const stageRef = useRef<HTMLElement | null>(null);
 
@@ -28,23 +27,10 @@ export default function DualPathInteractive({ locale }: Props) {
       setIsPlaying(false);
       return;
     }
-
-    let rafId = 0;
-    let lastTs = performance.now();
-    let acc = packetStep + flowPhase;
-
-    const tick = (now: number) => {
-      const dt = Math.min(80, Math.max(0, now - lastTs));
-      lastTs = now;
-      acc = (acc + dt / 1300) % 4;
-      const nextStep = Math.floor(acc);
-      setPacketStep(nextStep);
-      setFlowPhase(acc - nextStep);
-      rafId = window.requestAnimationFrame(tick);
-    };
-
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const timer = window.setInterval(() => {
+      setPacketStep((prev) => (prev + 1) % 4);
+    }, 1700);
+    return () => window.clearInterval(timer);
   }, [isPlaying]);
 
   const isDual = mode === 'dualpath';
@@ -73,9 +59,11 @@ export default function DualPathInteractive({ locale }: Props) {
           : 'Why do prefill storage NICs saturate in agentic PD clusters?'
       }
       tabs={
-        <>
+        <div role="tablist" className="contents">
           <button
             type="button"
+            role="tab"
+            aria-selected={!isDual}
             onClick={() => {
               markUserInteracted();
               setIsPlaying(false);
@@ -91,6 +79,8 @@ export default function DualPathInteractive({ locale }: Props) {
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={isDual}
             onClick={() => {
               markUserInteracted();
               setIsPlaying(false);
@@ -104,7 +94,7 @@ export default function DualPathInteractive({ locale }: Props) {
           >
             {isRu ? 'DeepSeek DualPath (50% / 50%)' : 'DeepSeek DualPath (50% / 50%)'}
           </button>
-        </>
+        </div>
       }
       narrative={narrative}
       controls={
@@ -116,7 +106,6 @@ export default function DualPathInteractive({ locale }: Props) {
             markUserInteracted();
             setIsPlaying(false);
             setPacketStep(v);
-            setFlowPhase(0.55);
           }}
           isPlaying={isPlaying}
           onTogglePlay={() => {
@@ -127,13 +116,11 @@ export default function DualPathInteractive({ locale }: Props) {
             markUserInteracted();
             setIsPlaying(false);
             setPacketStep(Math.max(0, packetStep - 1));
-            setFlowPhase(0.55);
           }}
           onStepNext={() => {
             markUserInteracted();
             setIsPlaying(false);
             setPacketStep(Math.min(3, packetStep + 1));
-            setFlowPhase(0.55);
           }}
           unitLabel={`Req #${reqNum} / 4`}
           locale={locale}
@@ -357,51 +344,59 @@ export default function DualPathInteractive({ locale }: Props) {
           InfiniBand / RoCE
         </text>
 
-        {/* Smooth 60fps flying KV packet dot */}
-        {(() => {
-          const t = flowPhase;
-          if (!usesPathB) {
-            // Path A: Storage (160,64) -> PE NIC (274,64)
-            const x = 160 + (274 - 160) * t;
-            return (
-              <circle
-                cx={x}
-                cy={64}
-                r={5}
-                fill={isDual ? 'var(--color-hit)' : 'var(--color-drift)'}
-                stroke="var(--bg-page)"
-                strokeWidth="1.5"
-              />
-            );
-          }
-          // Path B: leg 1 Storage->DE (0..0.5), leg 2 DE->RDMA->PE (0.5..1.0)
-          if (t < 0.5) {
-            const u = t * 2;
-            const x = 160 + (274 - 160) * u;
-            return (
-              <circle cx={x} cy={148} r={5} fill="var(--color-hit)" stroke="var(--bg-page)" strokeWidth="1.5" />
-            );
-          }
-          const u = (t - 0.5) * 2;
-          // Trace M 502 152 L 548 152 L 548 62 L 508 62
-          const seg1 = 46;
-          const seg2 = 90;
-          const seg3 = 40;
-          const dist = u * (seg1 + seg2 + seg3);
-          let px = 502;
-          let py = 152;
-          if (dist <= seg1) {
-            px = 502 + dist;
-            py = 152;
-          } else if (dist <= seg1 + seg2) {
-            px = 548;
-            py = 152 - (dist - seg1);
-          } else {
-            px = 548 - (dist - seg1 - seg2);
-            py = 62;
-          }
-          return <circle cx={px} cy={py} r={5} fill="var(--color-hit)" stroke="var(--bg-page)" strokeWidth="1.5" />;
-        })()}
+        {/* Subtle internal transit guide through DE node when Path B is active */}
+        {usesPathB && (
+          <line
+            x1={278}
+            y1={152}
+            x2={502}
+            y2={152}
+            stroke="var(--color-hit)"
+            strokeWidth="1.4"
+            strokeDasharray="3 3"
+            opacity="0.28"
+          />
+        )}
+
+        {/* GPU-driven SVG animateMotion packet dot (zero React per-frame re-renders, zero Path B teleport) */}
+        {isPlaying ? (
+          <circle
+            key={`${mode}-${usesPathB ? 'B' : 'A'}`}
+            r={5}
+            fill={isDual ? 'var(--color-hit)' : 'var(--color-drift)'}
+            stroke="var(--bg-page)"
+            strokeWidth="1.5"
+          >
+            <animateMotion
+              dur={usesPathB ? '1.65s' : '1.45s'}
+              repeatCount="indefinite"
+              calcMode="spline"
+              keyTimes="0;1"
+              keySplines="0.4 0 0.2 1"
+              path={
+                usesPathB
+                  ? 'M 160 148 L 274 148 L 502 152 L 548 152 L 548 62 L 508 62'
+                  : 'M 160 64 L 274 64'
+              }
+            />
+            <animate
+              attributeName="opacity"
+              values="0;1;1;0"
+              keyTimes="0;0.1;0.9;1"
+              dur={usesPathB ? '1.65s' : '1.45s'}
+              repeatCount="indefinite"
+            />
+          </circle>
+        ) : (
+          <circle
+            cx={usesPathB ? 548 : 217}
+            cy={usesPathB ? 107 : 64}
+            r={5}
+            fill={isDual ? 'var(--color-hit)' : 'var(--color-drift)'}
+            stroke="var(--bg-page)"
+            strokeWidth="1.5"
+          />
+        )}
       </svg>
     </FigureStage>
   );

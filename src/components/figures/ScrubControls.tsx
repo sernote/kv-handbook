@@ -41,12 +41,16 @@ export default function ScrubControls({
 
   return (
     <div
-      className="flex flex-col gap-2"
+      tabIndex={0}
+      className="flex flex-col gap-2 focus-visible:outline-none"
       onKeyDown={(e) => {
+        const isRangeInput = e.target instanceof HTMLInputElement && e.target.type === 'range';
         if (e.key === 'ArrowLeft') {
+          if (isRangeInput) return;
           e.preventDefault();
           onStepPrev();
         } else if (e.key === 'ArrowRight') {
+          if (isRangeInput) return;
           e.preventDefault();
           onStepNext();
         } else if (e.key === ' ') {

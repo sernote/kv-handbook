@@ -18,6 +18,7 @@ import MarginNote from '@/components/editorial/MarginNote.astro';
 import HonestRoiCalculator from '@/components/simulators/HonestRoiCalculator';
 import AntiPatternCatalog from '@/components/widgets/AntiPatternCatalog';
 import PrefixClinicWidget from '@/components/simulators/PrefixClinicWidget';
+import CacheScorecardWidget from '@/components/widgets/CacheScorecardWidget';
 import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 <DecisionSummary
@@ -85,6 +86,8 @@ Never collapse a caching audit into an arbitrary single letter grade (“B+”).
 Walk through all 6 **OpenAI Responses API** wire-JSON canonicalization steps (`00-broken` → `05-stable-prefix`, scoped to one shared tenant `org_acme_code_audit_v1` with > 1,024 static tokens) in Clinic #7 below — watching the canonicalized wire-JSON CI proxy grow monotonically from **`74 B (1%)`** to **`5,891 B (99%)`** until only `input` differs:
 
 <PrefixClinicWidget client:visible locale="en" />
+
+<CacheScorecardWidget client:visible locale="en" />
 
 <MarginNote locale="en" label="CI Prefix-Stability Gate">
 Add <code>scripts/prefix_stability_check.py --prefix-bytes N</code> from <code>sernote/audit-prompt-caching</code> to your CI pipeline on two rendered turn payloads. Any accidental timestamp, unsorted tool schema, or template whitespace drift inside the first <code>N</code> bytes fails the PR before it reaches production.

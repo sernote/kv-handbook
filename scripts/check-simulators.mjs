@@ -143,6 +143,28 @@ for (const r of ruRules.rules) {
   assert(apCatalogSrc.includes(`'${r.category}':`), `AntiPatternCatalog RU_CATEGORIES missing slug "${r.category}" (from ${r.id})`);
 }
 
+// 5. Usage JSON Auditor contract checks
+const auditorSrc = fs.readFileSync(path.join(ROOT, 'src', 'lib', 'usage-auditor.ts'), 'utf8');
+const auditorJs = ts.transpileModule(auditorSrc, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const auditorMod = await import(`data:text/javascript;base64,${Buffer.from(auditorJs).toString('base64')}`);
+
+const oaiAudit = auditorMod.analyzeUsageJson('{"prompt_tokens":16000,"prompt_tokens_details":{"cached_tokens":14336}}');
+assert(oaiAudit.contract === 'openai-chat' && oaiAudit.totalInput === 16000 && Math.abs(oaiAudit.hitRatePct - 89.6) < 0.05, `UsageAuditor OpenAI Chat failed: ${JSON.stringify(oaiAudit)}`);
+
+const anthAudit = auditorMod.analyzeUsageJson('{"input_tokens":1664,"cache_read_input_tokens":14336,"cache_creation_input_tokens":0}');
+assert(anthAudit.contract === 'anthropic' && anthAudit.totalInput === 16000 && Math.abs(anthAudit.hitRatePct - 89.6) < 0.05, `UsageAuditor Anthropic failed: ${JSON.stringify(anthAudit)}`);
+
+const gemAudit = auditorMod.analyzeUsageJson('{"total_input_tokens":20000,"total_cached_tokens":15000}');
+assert(gemAudit.contract === 'gemini-interactions' && gemAudit.hitRatePct === 75, `UsageAuditor Gemini failed: ${JSON.stringify(gemAudit)}`);
+
+const dsAudit = auditorMod.analyzeUsageJson('{"prompt_cache_hit_tokens":12000,"prompt_cache_miss_tokens":4000}');
+assert(dsAudit.contract === 'deepseek' && dsAudit.totalInput === 16000 && dsAudit.hitRatePct === 75, `UsageAuditor DeepSeek failed: ${JSON.stringify(dsAudit)}`);
+
+const nullAudit = auditorMod.analyzeUsageJson('{"prompt_tokens":16000,"prompt_tokens_details":null}');
+assert(nullAudit.contract === 'missing-telemetry' && nullAudit.hitRatePct === null, `UsageAuditor missing-telemetry failed: ${JSON.stringify(nullAudit)}`);
+
 if (errors.length > 0) {
   console.error('\nSimulator invariant check FAILED:');
   for (const e of errors) console.error('  -', e);
