@@ -8,11 +8,14 @@ interface Props {
   locale: Locale;
 }
 
-type StepId = 0 | 1 | 2;
+type StepId = 0 | 1 | 2 | 3 | 4 | 5;
+
+const STEP_DURATION_MS = 2900;
 
 export default function TwoAxesExplorer({ locale }: Props) {
   const isRu = locale === 'ru';
-  const [step, setStep] = useState<StepId>(1); // Start on Axis 2 vertical prefix column!
+  const [step, setStep] = useState<StepId>(2); // Start on dramatic Prefix Column reuse!
+  const [phase, setPhase] = useState<number>(0.55); // 0..1 smooth 60fps token/packet phase
   const [isPlaying, setIsPlaying] = useState(false);
   const stageRef = useRef<HTMLElement | null>(null);
 
@@ -26,33 +29,104 @@ export default function TwoAxesExplorer({ locale }: Props) {
       setIsPlaying(false);
       return;
     }
-    const timer = window.setInterval(() => {
-      setStep((prev) => (((prev + 1) % 3) as StepId));
-    }, 2800);
-    return () => window.clearInterval(timer);
+
+    let rafId = 0;
+    let lastTs = performance.now();
+    let acc = step + phase;
+
+    const tick = (now: number) => {
+      const dt = Math.min(80, Math.max(0, now - lastTs));
+      lastTs = now;
+      acc = (acc + dt / STEP_DURATION_MS) % 6;
+      const nextStep = Math.floor(acc) as StepId;
+      setStep(nextStep);
+      setPhase(acc - nextStep);
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
   }, [isPlaying]);
 
-  const tabs: { id: StepId; label: string }[] = [
-    { id: 0, label: isRu ? '1. Ось 1 · Внутри запроса (→)' : '1. Axis 1 · Within Request (→)' },
-    { id: 1, label: isRu ? '2. Ось 2 · Между запросами (↓)' : '2. Axis 2 · Across Requests (↓)' },
-    { id: 2, label: isRu ? '3. Пять плоскостей кэша' : '3. Five Cache Planes' },
+  const selectStep = (next: StepId) => {
+    markUserInteracted();
+    setIsPlaying(false);
+    setStep(next);
+    setPhase(0.55);
+  };
+
+  const tabs: { id: StepId; code: string; label: string }[] = [
+    { id: 0, code: '0.1', label: isRu ? 'Prefill' : 'Prefill' },
+    { id: 1, code: '0.2', label: isRu ? 'KV-память' : 'KV Memory' },
+    { id: 2, code: '0.3', label: isRu ? 'Колонка префикса' : 'Prefix Column' },
+    { id: 3, code: '0.4', label: isRu ? 'Выгрузка и кластер' : 'Offload & Cluster' },
+    { id: 4, code: '0.5', label: isRu ? 'Срез Decode' : 'Decode Cut' },
+    { id: 5, code: '0.6', label: isRu ? '5 плоскостей' : '5 Planes' },
   ];
 
-  const narrative =
-    step === 0
-      ? isRu
-        ? 'По горизонтали (Ось 1) один запрос проходит Prefill → KV-память (GQA/MLA/FP8) → Decode: эта ось определяет размер KV и полосу памяти.'
-        : 'Horizontally (Axis 1), one request flows Prefill → KV memory (GQA/MLA/FP8) → Decode: this axis governs KV bytes and HBM bandwidth.'
-      : step === 1
-        ? isRu
-          ? 'По вертикали (Ось 2) одинаковый префикс запросов 1–3 выстраивается в общую колонку: запросы 2 и 3 пропускают Prefill и считают только новый хвост.'
-          : 'Vertically (Axis 2), identical prefixes across Requests 1–3 stack into one cached column: Requests 2 and 3 skip prefill and compute only their new suffix.'
-        : isRu
-          ? 'Граница пяти плоскостей проста: слева от Decode возвращаются KV-тензоры (генерация идёт), справа — готовый текст ответа (модель не вызывается).'
-          : 'The 5-plane boundary is simple: left of Decode returns KV tensors (generation still runs); right of Decode returns a finished response (model is skipped).';
+  const narratives: Record<StepId, { ru: string; en: string; part: string; partHref: string; metaRu: string; metaEn: string }> = {
+    0: {
+      ru: 'Запрос #1 заходит в Prefill: все токены префикса проходят через веса модели и строят ключи и значения.',
+      en: 'Request #1 enters Prefill: every prefix token passes through model weights to compute K/V projections.',
+      part: '1',
+      partHref: '#part-1',
+      metaRu: 'Ось 1 (→) · Prefill compute-bound',
+      metaEn: 'Axis 1 (→) · Prefill compute-bound',
+    },
+    1: {
+      ru: 'Вычисленные блоки KV ложатся в HBM: архитектура внимания (GQA, MLA, Hybrid, FP4) задаёт объём кэша на токен.',
+      en: 'Computed KV blocks land in GPU HBM: attention architecture (GQA, MLA, Hybrid, FP4) sets bytes per token.',
+      part: '1',
+      partHref: '#part-1',
+      metaRu: 'Ось 1 (→) · 188 KiB → 0,87 KiB/ток',
+      metaEn: 'Axis 1 (→) · 188 KiB → 0.87 KiB/tok',
+    },
+    2: {
+      ru: 'Ось 2 (↓): запросы #2 и #3 с тем же префиксом попадают в готовую колонку KV и считают только новый хвост.',
+      en: 'Axis 2 (↓): Requests #2 and #3 with the same prefix hit the warm KV column and compute only their new suffix.',
+      part: '2',
+      partHref: '#part-2',
+      metaRu: 'Ось 2 (↓) · vLLM APC · SGLang Radix',
+      metaEn: 'Axis 2 (↓) · vLLM APC · SGLang Radix',
+    },
+    3: {
+      ru: 'Вытесненные из HBM блоки уходят в DRAM, 4 KiB NVMe или RDMA, а cache-aware роутер ведёт запросы к тёплым репликам.',
+      en: 'Evicted HBM blocks spill to DRAM, 4 KiB NVMe, or RDMA while a cache-aware router steers traffic to warm replicas.',
+      part: '3',
+      partHref: '#part-3',
+      metaRu: 'Выгрузка и кластер · Roofline · DualPath',
+      metaEn: 'Offload & Cluster · Roofline · DualPath',
+    },
+    4: {
+      ru: 'Перед Decode проходит жёсткая граница: всё слева возвращает KV-тензоры и запускает генерацию, всё справа пропускает модель.',
+      en: 'A hard boundary sits right before Decode: everything left returns KV tensors and runs generation; right skips the model.',
+      part: '5',
+      partHref: '#part-5',
+      metaRu: 'Граница: KV/Prefix ≠ Response Cache',
+      metaEn: 'Boundary: KV/Prefix ≠ Response Cache',
+    },
+    5: {
+      ru: 'Пять плоскостей кэша: engine_kv, external_kv и provider_prompt экономят prefill; gateway и semantic отдают готовый ответ.',
+      en: 'Five cache planes: engine_kv, external_kv, and provider_prompt skip prefill; gateway and semantic return finished text.',
+      part: '5',
+      partHref: '#part-5',
+      metaRu: '5 плоскостей · Части 0 → 7',
+      metaEn: '5 Planes · Parts 0 → 7',
+    },
+  };
 
-  const W = 760;
-  const H = 286;
+  const cur = narratives[step];
+
+  // MoE-style accumulating opacity: future steps hidden (0.06), past steps dimmed (0.24), active step crisp (1.0)
+  const layerOpacity = (layerIdx: StepId) => {
+    if (step === layerIdx) return 1;
+    if (step > layerIdx) return 0.24;
+    return 0.08;
+  };
+
+  // Smooth interpolated packet coordinates
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+  const smoothT = phase < 0.5 ? 2 * phase * phase : 1 - Math.pow(-2 * phase + 2, 2) / 2;
 
   return (
     <FigureStage
@@ -60,8 +134,8 @@ export default function TwoAxesExplorer({ locale }: Props) {
       stageRef={stageRef}
       title={
         isRu
-          ? 'Как пересекаются KV-память внутри запроса и префикс-кэш между запросами?'
-          : 'How do within-request KV memory and cross-request prefix reuse intersect?'
+          ? 'Карта книги: как один запрос проходит через KV-память, префикс-кэш и 5 плоскостей?'
+          : 'Handbook at a glance: how one request travels through KV memory, prefix reuse, and 5 cache planes?'
       }
       tabs={
         <>
@@ -71,17 +145,14 @@ export default function TwoAxesExplorer({ locale }: Props) {
               <button
                 key={t.id}
                 type="button"
-                onClick={() => {
-                  markUserInteracted();
-                  setIsPlaying(false);
-                  setStep(t.id);
-                }}
-                className={`cursor-pointer border-b-2 pb-2 font-sans text-xs font-medium transition ${
+                onClick={() => selectStep(t.id)}
+                className={`cursor-pointer border-b-2 pb-2 font-sans text-xs transition ${
                   active
                     ? 'border-[var(--color-hit)] font-semibold text-[var(--text-primary)]'
                     : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
+                <span className="mr-1 font-mono text-[11px] opacity-75">{t.code}</span>
                 {t.label}
               </button>
             );
@@ -90,253 +161,258 @@ export default function TwoAxesExplorer({ locale }: Props) {
       }
       inspector={
         <>
-          <span>
-            {step === 0
-              ? isRu
-                ? 'Ось 1 → Части 1 и 3 (KV-арифметика, MLA/Hybrid, HBM → DRAM → NVMe)'
-                : 'Axis 1 → Parts 1 & 3 (KV math, MLA/Hybrid, HBM → DRAM → NVMe)'
-              : step === 1
-                ? isRu
-                  ? 'Ось 2 → Части 2, 4, 5, 6 (vLLM APC, Radix, роутеры, агенты)'
-                  : 'Axis 2 → Parts 2, 4, 5, 6 (vLLM APC, Radix, routers, agents)'
-                : isRu
-                  ? 'Плоскости: engine_kv · external_kv · provider_prompt  ≠  gateway_response · semantic_response'
-                  : 'Planes: engine_kv · external_kv · provider_prompt  ≠  gateway_response · semantic_response'}
-          </span>
-          <a
-            href={step === 0 ? '#part-1' : step === 1 ? '#part-2' : '#part-5'}
-            className="font-semibold text-[var(--color-hit)] hover:underline"
-          >
-            {step === 0
-              ? isRu
-                ? 'Перейти к Части 1 →'
-                : 'Jump to Part 1 →'
-              : step === 1
-                ? isRu
-                  ? 'Перейти к Части 2 →'
-                  : 'Jump to Part 2 →'
-                : isRu
-                  ? 'Перейти к Части 5 →'
-                  : 'Jump to Part 5 →'}
+          <span>{isRu ? cur.metaRu : cur.metaEn}</span>
+          <a href={cur.partHref} className="font-semibold text-[var(--color-hit)] hover:underline">
+            {isRu ? `Перейти к Части ${cur.part} →` : `Jump to Part ${cur.part} →`}
           </a>
         </>
       }
-      narrative={narrative}
+      narrative={isRu ? cur.ru : cur.en}
       controls={
         <ScrubControls
           value={step}
           min={0}
-          max={2}
-          onChange={(v) => {
-            markUserInteracted();
-            setIsPlaying(false);
-            setStep(v as StepId);
-          }}
+          max={5}
+          onChange={(v) => selectStep(v as StepId)}
           isPlaying={isPlaying}
           onTogglePlay={() => {
             markUserInteracted();
             setIsPlaying((p) => !p);
           }}
-          onStepPrev={() => {
-            markUserInteracted();
-            setIsPlaying(false);
-            setStep(Math.max(0, step - 1) as StepId);
-          }}
-          onStepNext={() => {
-            markUserInteracted();
-            setIsPlaying(false);
-            setStep(Math.min(2, step + 1) as StepId);
-          }}
-          unitLabel={`${step + 1} / 3`}
+          onStepPrev={() => selectStep(Math.max(0, step - 1) as StepId)}
+          onStepNext={() => selectStep(Math.min(5, step + 1) as StepId)}
+          unitLabel={`0.${step + 1} / 0.6`}
           locale={locale}
         />
       }
       caption={
         isRu
-          ? 'Рисунок 0.1 — Двумерная партитура запросов: по горизонтали — жизнь KV внутри одного запроса, по вертикали — переиспользование общего префикса между запросами и разрез 5 плоскостей.'
-          : 'Figure 0.1 — 2D request score: horizontally, KV lifecycle within one request; vertically, shared-prefix reuse across requests and the 5-plane telemetry cut.'
+          ? 'Рисунок 0.1 — Нарастающая карта книги: от prefill одного запроса (Ось 1) к общей колонке префикса (Ось 2), выгрузке на внешние уровни и границе 5 плоскостей.'
+          : 'Figure 0.1 — Accumulating handbook map: from single-request prefill (Axis 1) to shared prefix columns (Axis 2), external offload, and the 5-plane decode boundary.'
       }
     >
       <svg
-        viewBox={`0 0 ${W} ${H}`}
+        viewBox="0 0 760 296"
         className="w-full h-auto select-none"
         role="img"
-        aria-label="2D Coordinate Score of KV Memory vs Prefix Reuse"
+        aria-label={isRu ? 'Нарастающая карта двух осей и пяти плоскостей кэша' : 'Accumulating map of two axes and five cache planes'}
       >
-        <defs>
-          <marker id="ta-arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--text-muted)" />
-          </marker>
-          <marker id="ta-arrow-hit" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--color-hit)" />
-          </marker>
-        </defs>
-
-        {/* Horizontal Axis 1 Header Arrow */}
-        <line x1={96} y1={18} x2={730} y2={18} stroke={step === 0 ? 'var(--color-evict)' : 'var(--border-strong)'} strokeWidth="1.4" markerEnd="url(#ta-arrow-muted)" />
-        <rect x={286} y={7} width={isRu ? 270 : 256} height={20} rx={10} fill="var(--bg-page)" />
-        <text
-          x={isRu ? 421 : 414}
-          y={20.5}
-          textAnchor="middle"
-          fill={step === 0 ? 'var(--color-evict)' : 'var(--text-muted)'}
-          fontSize="10"
-          fontFamily="JetBrains Mono, monospace"
-          fontWeight="700"
-        >
-          {isRu ? 'ОСЬ 1: ВНУТРИ ЗАПРОСА (PREFILL → DECODE)' : 'AXIS 1: WITHIN 1 REQUEST (PREFILL → DECODE)'}
+        {/* Subtle Axis Guides */}
+        <text x={24} y={20} fill="var(--text-muted)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" letterSpacing="0.06em">
+          {isRu ? 'ОСЬ 1 (→) · ВНУТРИ ЗАПРОСА' : 'AXIS 1 (→) · WITHIN ONE REQUEST'}
+        </text>
+        <text x={556} y={20} fill="var(--text-muted)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" letterSpacing="0.06em">
+          {isRu ? 'ДЕКОДИНГ И ОТВЕТ' : 'DECODE & RESPONSE'}
         </text>
 
-        {/* Vertical Axis 2 Header Arrow */}
-        <line x1={22} y1={42} x2={22} y2={186} stroke={step === 1 ? 'var(--color-hit)' : 'var(--border-strong)'} strokeWidth="1.4" markerEnd={step === 1 ? 'url(#ta-arrow-hit)' : 'url(#ta-arrow-muted)'} />
-        <text
-          x={14}
-          y={114}
-          textAnchor="middle"
-          fill={step === 1 ? 'var(--color-hit)' : 'var(--text-muted)'}
-          fontSize="9.5"
-          fontFamily="JetBrains Mono, monospace"
-          fontWeight="700"
-          transform="rotate(-90 14 114)"
-        >
-          {isRu ? 'ОСЬ 2: МЕЖДУ ЗАПРОСАМИ' : 'AXIS 2: ACROSS REQUESTS'}
-        </text>
-
-        {/* Vertical Highlight Column behind Shared Prefix when Step 1 is active */}
-        {step === 1 && (
+        {/* LAYER 0.1: Prefill (Request #1) */}
+        <g style={{ opacity: layerOpacity(0), transition: 'opacity 300ms ease' }}>
           <rect
-            x={90}
+            x={24}
+            y={42}
+            width={132}
+            height={52}
+            rx={7}
+            fill="var(--bg-surface)"
+            stroke={step === 0 ? 'var(--color-write)' : 'var(--border-strong)'}
+            strokeWidth={step === 0 ? '1.8' : '1.1'}
+          />
+          <text x={90} y={64} textAnchor="middle" fill="var(--text-primary)" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+            Prefill (Req #1)
+          </text>
+          <text x={90} y={81} textAnchor="middle" fill="var(--text-muted)" fontSize="9" fontFamily="IBM Plex Sans, sans-serif">
+            SYS · TOOLS · USER
+          </text>
+          <line x1={156} y1={68} x2={198} y2={68} stroke={step === 0 ? 'var(--color-write)' : 'var(--border-strong)'} strokeWidth="1.6" />
+          {step === 0 && (
+            <circle cx={lerp(158, 196, smoothT)} cy={68} r={4.2} fill="var(--color-write)" />
+          )}
+        </g>
+
+        {/* LAYER 0.2: KV Memory in HBM */}
+        <g style={{ opacity: layerOpacity(1), transition: 'opacity 300ms ease' }}>
+          <rect
+            x={200}
             y={36}
-            width={284}
-            height={152}
-            rx={8}
+            width={186}
+            height={64}
+            rx={7}
+            fill={step === 1 ? 'var(--color-hit-soft)' : 'var(--bg-surface)'}
+            stroke={step === 1 ? 'var(--color-hit)' : 'var(--border-strong)'}
+            strokeWidth={step === 1 ? '1.8' : '1.1'}
+          />
+          <text x={293} y={56} textAnchor="middle" fill="var(--text-primary)" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+            GPU HBM · KV Blocks
+          </text>
+          {/* 4 micro KV blocks */}
+          {[0, 1, 2, 3].map((i) => (
+            <rect
+              key={i}
+              x={218 + i * 39}
+              y={66}
+              width={32}
+              height={16}
+              rx={3}
+              fill={step === 1 && i <= Math.floor(smoothT * 4) ? 'var(--color-hit)' : 'var(--bg-subtle)'}
+              stroke="var(--border-strong)"
+              strokeWidth="0.8"
+            />
+          ))}
+          <text x={293} y={95} textAnchor="middle" fill="var(--text-muted)" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+            GQA → MLA → Hybrid → FP4
+          </text>
+        </g>
+
+        {/* LAYER 0.3: Axis 2 Vertical Shared Prefix Column (Req #2 & #3) */}
+        <g style={{ opacity: layerOpacity(2), transition: 'opacity 300ms ease' }}>
+          {/* Vertical shared prefix highlight */}
+          <rect
+            x={208}
+            y={104}
+            width={118}
+            height={88}
+            rx={6}
             fill="var(--color-hit-soft)"
-            stroke="var(--color-hit)"
-            strokeWidth="1.3"
+            stroke={step === 2 ? 'var(--color-hit)' : 'var(--border-strong)'}
+            strokeDasharray="4 3"
+            strokeWidth={step === 2 ? '1.6' : '1'}
+          />
+          {[0, 1].map((row) => {
+            const ry = 114 + row * 40;
+            return (
+              <g key={row}>
+                <text x={24} y={ry + 17} fill="var(--text-muted)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+                  Req #{row + 2}
+                </text>
+                <line x1={72} y1={ry + 14} x2={206} y2={ry + 14} stroke={step === 2 ? 'var(--color-hit)' : 'var(--border-strong)'} strokeWidth="1.4" />
+                <rect x={216} y={ry + 3} width={102} height={22} rx={4} fill="var(--color-hit)" opacity={step === 2 ? 0.9 : 0.45} />
+                <text x={267} y={ry + 17} textAnchor="middle" fill="var(--bg-page)" fontSize="9" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+                  PREFIX HIT
+                </text>
+                <rect x={332} y={ry + 3} width={54} height={22} rx={4} fill="var(--bg-surface)" stroke="var(--color-write)" strokeWidth="1.3" />
+                <text x={359} y={ry + 17} textAnchor="middle" fill="var(--color-write)" fontSize="8.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+                  NEW
+                </text>
+                {step === 2 && (
+                  <circle cx={lerp(76, 204, (smoothT + row * 0.35) % 1)} cy={ry + 14} r={3.8} fill="var(--color-hit)" />
+                )}
+              </g>
+            );
+          })}
+          <text x={24} y={208} fill="var(--color-hit)" fontSize="9" fontFamily="JetBrains Mono, monospace" fontWeight="600">
+            {isRu ? 'ОСЬ 2 (↓) · ОБЩАЯ КОЛОНКА ПРЕФИКСА' : 'AXIS 2 (↓) · SHARED PREFIX COLUMN'}
+          </text>
+        </g>
+
+        {/* LAYER 0.4: Offload & Cluster (DRAM / NVMe / RDMA Router) */}
+        <g style={{ opacity: layerOpacity(3), transition: 'opacity 300ms ease' }}>
+          <path
+            d="M 293 196 L 293 224 L 418 224"
+            fill="none"
+            stroke={step === 3 ? 'var(--color-evict)' : 'var(--border-strong)'}
+            strokeWidth={step === 3 ? '1.8' : '1.1'}
             strokeDasharray="4 3"
           />
-        )}
-
-        {/* 3 Horizontal Request Strips (Req 1, Req 2, Req 3) */}
-        {[0, 1, 2].map((rIdx) => {
-          const y = 44 + rIdx * 48;
-          const dimmed = step === 0 && rIdx > 0;
-          const isWarm = rIdx > 0;
-
-          return (
-            <g key={rIdx} style={{ opacity: dimmed ? 0.22 : 1, transition: 'opacity 280ms ease' }}>
-              <text x={82} y={y + 21} textAnchor="end" fill="var(--text-secondary)" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="600">
-                Req {rIdx + 1}
-              </text>
-
-              {/* Shared Prefix Bar (x=96..368) */}
-              <rect
-                x={96}
-                y={y}
-                width={272}
-                height={32}
-                rx={5}
-                fill={isWarm ? 'var(--color-hit)' : step === 0 ? 'var(--color-evict-soft)' : 'var(--bg-subtle)'}
-                stroke={isWarm ? 'var(--color-hit)' : step === 0 ? 'var(--color-evict)' : 'var(--border-strong)'}
-                strokeWidth="1.3"
-                opacity={isWarm ? 0.88 : 1}
-              />
-              <text
-                x={232}
-                y={y + 20}
-                textAnchor="middle"
-                fill={isWarm ? 'var(--bg-page)' : 'var(--text-primary)'}
-                fontSize="10.5"
-                fontFamily="JetBrains Mono, monospace"
-                fontWeight="700"
-              >
-                {isWarm
-                  ? isRu
-                    ? '✓ Общий префикс из KV-кэша'
-                    : '✓ Shared Prefix (KV Cache HIT)'
-                  : isRu
-                    ? 'Prefill: System + Tools → запись KV'
-                    : 'Prefill: System + Tools → write KV'}
-              </text>
-
-              {/* New User Suffix Bar (x=374..468) */}
-              <rect
-                x={374}
-                y={y}
-                width={94}
-                height={32}
-                rx={5}
-                fill="var(--color-write-soft)"
-                stroke="var(--color-write)"
-                strokeWidth="1.3"
-              />
-              <text x={421} y={y + 20} textAnchor="middle" fill="var(--color-write)" fontSize="10" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-                {isRu ? `Хвост #${rIdx + 1}` : `Suffix #${rIdx + 1}`}
-              </text>
-
-              {/* Arrow to Decode */}
-              <line x1={468} y1={y + 16} x2={494} y2={y + 16} stroke="var(--border-strong)" strokeWidth="1.3" markerEnd="url(#ta-arrow-muted)" />
-
-              {/* Decode Generation Bar (x=498..738) */}
-              <rect
-                x={498}
-                y={y}
-                width={240}
-                height={32}
-                rx={5}
-                fill="var(--bg-surface)"
-                stroke="var(--border-strong)"
-                strokeWidth="1.2"
-              />
-              <text x={618} y={y + 20} textAnchor="middle" fill="var(--text-secondary)" fontSize="10" fontFamily="JetBrains Mono, monospace">
-                {isRu ? 'Decode (генерация ответа, HBM)' : 'Decode (output generation, HBM)'}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* Vertical 5-Plane Cut Line right before Decode (x=482) */}
-        <g style={{ opacity: step === 2 ? 1 : 0.3, transition: 'opacity 280ms ease' }}>
-          <line x1={482} y1={34} x2={482} y2={276} stroke="var(--color-drift)" strokeWidth="1.8" strokeDasharray="4 3" />
-
-          {/* Left of Cut: 3 KV/Prefix Planes */}
-          <text x={96} y={210} fill="var(--color-hit)" fontSize="10" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-            {isRu ? 'ВОЗВРАЩАЮТ KV (ДО DECODE)' : 'RETURNS KV TENSORS (BEFORE DECODE)'}
+          <rect
+            x={420}
+            y={198}
+            width={118}
+            height={52}
+            rx={7}
+            fill="var(--bg-surface)"
+            stroke={step === 3 ? 'var(--color-evict)' : 'var(--border-strong)'}
+            strokeWidth={step === 3 ? '1.8' : '1.1'}
+          />
+          <text x={479} y={220} textAnchor="middle" fill="var(--text-primary)" fontSize="10.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+            DRAM · NVMe
           </text>
+          <text x={479} y={237} textAnchor="middle" fill="var(--text-muted)" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+            RDMA · Router
+          </text>
+          {step === 3 && (
+            <circle cx={lerp(293, 418, smoothT)} cy={224} r={4} fill="var(--color-evict)" />
+          )}
+        </g>
+
+        {/* LAYER 0.5: Hard Decode Cut Boundary */}
+        <g style={{ opacity: layerOpacity(4), transition: 'opacity 300ms ease' }}>
+          <line
+            x1={554}
+            y1={30}
+            x2={554}
+            y2={266}
+            stroke={step === 4 ? 'var(--color-drift)' : 'var(--border-strong)'}
+            strokeWidth={step === 4 ? '2' : '1.2'}
+            strokeDasharray="6 4"
+          />
+          <line x1={386} y1={68} x2={578} y2={68} stroke={step === 4 ? 'var(--color-hit)' : 'var(--border-strong)'} strokeWidth="1.6" />
+          <rect
+            x={580}
+            y={42}
+            width={156}
+            height={52}
+            rx={7}
+            fill="var(--bg-surface)"
+            stroke={step === 4 ? 'var(--color-drift)' : 'var(--border-strong)'}
+            strokeWidth={step === 4 ? '1.8' : '1.1'}
+          />
+          <text x={658} y={64} textAnchor="middle" fill="var(--text-primary)" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+            Decode → Tokens
+          </text>
+          <text x={658} y={81} textAnchor="middle" fill="var(--text-muted)" fontSize="9" fontFamily="IBM Plex Sans, sans-serif">
+            {isRu ? 'bandwidth-bound' : 'bandwidth-bound'}
+          </text>
+          {step === 4 && (
+            <circle cx={lerp(390, 576, smoothT)} cy={68} r={4.2} fill="var(--color-drift)" />
+          )}
+        </g>
+
+        {/* LAYER 0.6: Five Cache Planes Strip */}
+        <g style={{ opacity: layerOpacity(5), transition: 'opacity 300ms ease' }}>
+          {/* Left of Decode cut: 3 KV/Prefix planes */}
           {[
-            { label: 'engine_kv', sub: 'HBM · vLLM/SGLang', x: 96, w: 120 },
-            { label: 'external_kv', sub: 'DRAM · NVMe', x: 222, w: 118 },
-            { label: 'provider_prompt', sub: 'OpenAI · Claude', x: 346, w: 124 },
+            { x: 24, label: 'engine_kv', sub: 'vLLM · SGLang' },
+            { x: 196, label: 'external_kv', sub: 'NVMe · Mooncake' },
+            { x: 368, label: 'provider_prompt', sub: 'OpenAI · Claude' },
           ].map((p) => (
             <g key={p.label}>
-              <rect x={p.x} y={218} width={p.w} height={48} rx={6} fill="var(--bg-surface)" stroke="var(--color-hit)" strokeWidth="1.3" />
-              <text x={p.x + p.w / 2} y={238} textAnchor="middle" fill="var(--color-hit)" fontSize="10" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+              <rect
+                x={p.x}
+                y={254}
+                width={162}
+                height={34}
+                rx={5}
+                fill={step === 5 ? 'var(--color-hit-soft)' : 'var(--bg-surface)'}
+                stroke={step === 5 ? 'var(--color-hit)' : 'var(--border-strong)'}
+                strokeWidth={step === 5 ? '1.5' : '1'}
+              />
+              <text x={p.x + 81} y={269} textAnchor="middle" fill="var(--text-primary)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
                 {p.label}
               </text>
-              <text x={p.x + p.w / 2} y={254} textAnchor="middle" fill="var(--text-muted)" fontSize="8.8" fontFamily="IBM Plex Sans, sans-serif">
+              <text x={p.x + 81} y={282} textAnchor="middle" fill="var(--text-muted)" fontSize="8" fontFamily="IBM Plex Sans, sans-serif">
                 {p.sub}
               </text>
             </g>
           ))}
 
-          {/* Right of Cut: 2 Response Cache Planes */}
-          <text x={498} y={210} fill="var(--text-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-            {isRu ? 'ВОЗВРАЩАЮТ ОТВЕТ (БЕЗ МОДЕЛИ)' : 'RETURNS RESPONSE (SKIPS MODEL)'}
+          {/* Right of Decode cut: 2 Response planes */}
+          <rect
+            x={570}
+            y={254}
+            width={166}
+            height={34}
+            rx={5}
+            fill="var(--bg-surface)"
+            stroke={step === 5 ? 'var(--color-drift)' : 'var(--border-strong)'}
+            strokeWidth={step === 5 ? '1.5' : '1'}
+            strokeDasharray="4 2"
+          />
+          <text x={653} y={269} textAnchor="middle" fill="var(--text-primary)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+            gateway · semantic
           </text>
-          {[
-            { label: 'gateway_response', sub: isRu ? 'Точный прокси' : 'Exact proxy', x: 498, w: 118 },
-            { label: 'semantic_response', sub: isRu ? 'Эмбеддинги' : 'Embeddings', x: 622, w: 118 },
-          ].map((p) => (
-            <g key={p.label}>
-              <rect x={p.x} y={218} width={p.w} height={48} rx={6} fill="var(--bg-surface)" stroke="var(--border-strong)" strokeWidth="1.2" />
-              <text x={p.x + p.w / 2} y={238} textAnchor="middle" fill="var(--text-primary)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-                {p.label}
-              </text>
-              <text x={p.x + p.w / 2} y={254} textAnchor="middle" fill="var(--text-muted)" fontSize="8.8" fontFamily="IBM Plex Sans, sans-serif">
-                {p.sub}
-              </text>
-            </g>
-          ))}
+          <text x={653} y={282} textAnchor="middle" fill="var(--text-muted)" fontSize="8" fontFamily="IBM Plex Sans, sans-serif">
+            {isRu ? 'готовый ответ (без LLM)' : 'cached text (skips LLM)'}
+          </text>
         </g>
       </svg>
     </FigureStage>

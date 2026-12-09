@@ -61,6 +61,14 @@ Every audit fails if telemetry cannot distinguish **zero cache hits** from **mis
 3. **Distinguish provider-reported counters from tokenizer estimates:** observability tools (such as Langfuse) can estimate token counts from prompt/response text when provider usage is absent — useful for rough cost tracking, **useless** for proving cache reads.
 4. **Record the wire endpoint and vendor explicitly** alongside every usage row so OpenAI-compatible wrappers (Moonshot, Qwen, DeepSeek, OpenRouter) resolve under the right denominator contract.
 
+```json
+// OpenAI (inclusive): cached_tokens is already inside prompt_tokens -> hit = 14336 / 16000 = 89.6%
+{ "prompt_tokens": 16000, "prompt_tokens_details": { "cached_tokens": 14336 } }
+
+// Anthropic (additive): total = 1664 + 14336 + 0 = 16000 -> hit = 14336 / 16000 = 89.6%
+{ "input_tokens": 1664, "cache_read_input_tokens": 14336, "cache_creation_input_tokens": 0 }
+```
+
 <MarginNote locale="en" label="Source review dates">
 Provider thresholds, TTL tiers, and paid-write multipliers change quarterly. Always check the <code>last_reviewed</code> date in each row of the matrix above and confirm against official vendor pricing docs before locking a multi-month architecture.
 </MarginNote>

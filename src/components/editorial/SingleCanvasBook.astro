@@ -2,7 +2,6 @@
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import HeroKvInteractive from '@/components/editorial/HeroKvInteractive';
-import ReadingPathPicker from '@/components/editorial/ReadingPathPicker';
 import { t, type Locale } from '@/i18n';
 import { chapterUrl } from '@/lib/paths';
 import manifest from '@/data/synced/manifest.json';
@@ -92,10 +91,6 @@ const renderedChapters = await Promise.all(
 
         <HeroKvInteractive client:load locale={locale} />
       </div>
-
-      <div class="mt-9">
-        <ReadingPathPicker client:load locale={locale} />
-      </div>
     </div>
   </section>
 
@@ -171,8 +166,6 @@ const renderedChapters = await Promise.all(
         <section
           id={`part-${chapter.data.partNumber}`}
           data-chapter-section
-          data-paths={chapter.data.readingPaths.join(',')}
-          data-in-track="true"
           class="scroll-mt-28 lg:scroll-mt-20 border-t border-[var(--border-subtle)] pt-16 pb-16 first:border-t-0 first:pt-0"
         >
           <!-- Magazine Chapter Opener -->
@@ -288,25 +281,5 @@ const renderedChapters = await Promise.all(
       { passive: true },
     );
     updateScrollSpy();
-
-    window.addEventListener('handbook:role-track', (ev) => {
-      const role = ev.detail;
-      document.querySelectorAll('[data-toc-group]').forEach((group) => {
-        if (role === 'all') {
-          group.style.opacity = '1';
-          return;
-        }
-        const paths = (group.getAttribute('data-paths') || '').split(',');
-        group.style.opacity = paths.includes(role) ? '1' : '0.35';
-      });
-      document.querySelectorAll('[data-chapter-section]').forEach((sec) => {
-        if (role === 'all') {
-          sec.setAttribute('data-in-track', 'true');
-          return;
-        }
-        const paths = (sec.getAttribute('data-paths') || '').split(',');
-        sec.setAttribute('data-in-track', paths.includes(role) ? 'true' : 'false');
-      });
-    });
   </script>
 </BaseLayout>

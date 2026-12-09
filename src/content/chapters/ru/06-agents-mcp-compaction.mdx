@@ -47,6 +47,14 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 - **Поиск инструментов / отложенная загрузка:** в статичном префиксе лежит один компактный мета-инструмент `search_tools`, а нужные схемы подгружаются в append-only историю.
 - **Фиксированные наборы по ролям:** если каталог приходится делить, используйте небольшое число стабильных неизменных наборов вместо генерации подмножеств на каждом шаге.
 
+```diff
+- "tools": active_tools_for_step(step), // новый порядок/состав на каждом шаге -> 0% hit (AP-4)
+- "system": f"You are an agent. Now: {datetime.utcnow().isoformat()}"
++ "tools": CANONICAL_SORTED_TOOLS,      // побайтово стабильный каталог на всю сессию
++ "system": STATIC_SYSTEM_PROMPT,       // без дат, UUID и cwd
++ "messages": [...history, { "role": "user", "content": f"[{now_iso}] {user_msg}" }]
+```
+
 ## Смена reasoning и effort посреди диалога (AP-15)
 
 Команды часто пытаются экономить, переключая простые шаги агента на `low` effort, а сложные — на `high`. Смена верхнеуровневого `reasoning.effort` или `thinking.budget_tokens` посреди диалога меняет конфигурационный префикс и сбрасывает кэш (`AP-15`; Симулятор № 5 моделирует полный сброс префикса, как на OpenAI и моделях Claude с префиксным рендером thinking-конфига, тогда как на моделях с независимыми брейкпоинтами tools/system статичная шапка может выживать). У Anthropic в длинных цепочках вызовов инструментов также учитывайте **порог 20 content blocks lookback**: если скользящая контрольная точка уходит дальше 20 блоков от последней записи, провайдер может не найти совпадение даже при неизменном префиксе.
@@ -63,8 +71,8 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
   slug="agent-api-cache"
   titleEn="Live API bill simulation: 6-step agent loses prompt caching on an external API"
   titleRu="Живая симуляция счёта API: 6-шаговый агент теряет префикс-кэш на внешнем API"
-  summaryEn="When a dynamic header invalidates prefix caching across a 6-step agent, cached share collapses from 87.7% to 0.9% and hourly API spend jumps from $255 to $811 (+218.2%)."
-  summaryRu="Когда динамический заголовок ломает префикс-кэш в 6-шаговом агенте, доля кэша падает с 87,7% до 0,9%, а часовой счёт API взлетает с $255 до $811 (+218,2%)."
+  summaryEn="Toggle A → B in the right panel: losing prefix caching drops cached share from 88% to 1% and jumps hourly API spend from $255 to $811 (+218%)."
+  summaryRu="Переключите A → B в правой панели: потеря префикс-кэша роняет долю кэша с 88% до 1% и поднимает часовой счёт API с $255 до $811 (+218%)."
 />
 
 Проверьте три сценария в Симуляторе № 5 выше:

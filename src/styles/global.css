@@ -230,15 +230,6 @@ body {
   font-weight: 600;
 }
 
-[data-chapter-section][data-in-track="false"] {
-  opacity: 0.45;
-  transition: opacity 200ms ease;
-}
-
-[data-chapter-section][data-in-track="false"]:hover {
-  opacity: 0.92;
-}
-
 /* Deep-anchor scroll offset & :target highlight for short citation permalinks */
 [id^="ap-"],
 [id^="sim-"],

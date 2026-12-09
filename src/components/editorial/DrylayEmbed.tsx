@@ -14,7 +14,7 @@ interface Props {
 
 /**
  * Native Drylay (?embed=1) interactive system simulator embed with live Light/Dark theme sync
- * via postMessage ({ type: 'drylay:theme', theme }).
+ * via postMessage ({ type: 'drylay:theme', theme }) and zero initial-theme double-load flicker.
  */
 export default function DrylayEmbed({
   locale,
@@ -23,18 +23,19 @@ export default function DrylayEmbed({
   titleRu,
   summaryEn,
   summaryRu,
-  height = 540,
+  height = 630,
 }: Props) {
   const isRu = locale === 'ru';
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  const [initialTheme, setInitialTheme] = useState<'light' | 'dark'>('light');
+  const [mountedTheme, setMountedTheme] = useState<'light' | 'dark' | null>(null);
+  const [iframeHeight, setIframeHeight] = useState<number>(height);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const getTheme = (): 'light' | 'dark' =>
       document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 
-    setInitialTheme(getTheme());
+    setMountedTheme(getTheme());
 
     const postTheme = () => {
       iframeRef.current?.contentWindow?.postMessage(
@@ -43,31 +44,37 @@ export default function DrylayEmbed({
       );
     };
 
+    const handleMessage = (ev: MessageEvent) => {
+      if (ev.origin !== 'https://drylay.tech') return;
+      if (ev.data?.type === 'drylay:resize' && typeof ev.data.height === 'number') {
+        const next = Math.round(ev.data.height);
+        if (next >= 400 && next <= 1200) {
+          setIframeHeight(next);
+        }
+      }
+    };
+
     const observer = new MutationObserver(postTheme);
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['class'],
     });
-    return () => observer.disconnect();
+    window.addEventListener('message', handleMessage);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('message', handleMessage);
+    };
   }, []);
 
-  const embedSrc = `https://drylay.tech/?lang=${locale}&case=${encodeURIComponent(slug)}&embed=1&theme=${initialTheme}&autorun=1`;
+  const embedSrc = mountedTheme
+    ? `https://drylay.tech/?lang=${locale}&case=${encodeURIComponent(slug)}&embed=1&theme=${mountedTheme}&autorun=1`
+    : null;
   const editorHref = `https://drylay.tech/?case=${encodeURIComponent(slug)}&lang=${locale}`;
 
   return (
     <FigureStage
       id={`drylay-${slug}`}
       title={isRu ? titleRu : titleEn}
-      settingsToggle={
-        <a
-          href={editorHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--color-hit)] hover:text-[var(--color-hit)]"
-        >
-          {isRu ? 'Открыть в Drylay ↗' : 'Open in Drylay ↗'}
-        </a>
-      }
       narrative={isRu ? summaryRu : summaryEn}
       caption={
         <>
@@ -83,24 +90,32 @@ export default function DrylayEmbed({
         </>
       }
     >
-      <div className="overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-        <iframe
-          ref={iframeRef}
-          src={embedSrc}
-          title={isRu ? titleRu : titleEn}
-          width="100%"
-          height={height}
-          loading="lazy"
-          className="block w-full border-0"
-          onLoad={() => {
-            if (typeof document === 'undefined') return;
-            const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-            iframeRef.current?.contentWindow?.postMessage(
-              { type: 'drylay:theme', theme },
-              'https://drylay.tech',
-            );
-          }}
-        />
+      <div className="overflow-hidden rounded-xl">
+        {embedSrc ? (
+          <iframe
+            ref={iframeRef}
+            src={embedSrc}
+            title={isRu ? titleRu : titleEn}
+            width="100%"
+            height={iframeHeight}
+            loading="lazy"
+            className="block w-full border-0"
+            onLoad={() => {
+              if (typeof document === 'undefined') return;
+              const theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+              iframeRef.current?.contentWindow?.postMessage(
+                { type: 'drylay:theme', theme },
+                'https://drylay.tech',
+              );
+            }}
+          />
+        ) : (
+          <div
+            style={{ height: iframeHeight }}
+            className="w-full rounded-xl bg-[var(--bg-subtle)]/40"
+            aria-hidden="true"
+          />
+        )}
       </div>
     </FigureStage>
   );
