@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Locale } from '@/i18n';
 import FigureStage from '@/components/figures/FigureStage';
 import ScrubControls, { type ScrubBookmark } from '@/components/figures/ScrubControls';
 import TokenRibbon, { getTokenCellGeom, type CellState } from '@/components/figures/TokenRibbon';
+import { useAutoPlayOnView } from '@/components/figures/useAutoPlayOnView';
 
 interface Props {
   locale: Locale;
@@ -106,10 +107,16 @@ export default function KvBlockHashSimulator({ locale }: Props) {
   const [selectedBlockIdx, setSelectedBlockIdx] = useState<number>(0);
   const [showGridSettings, setShowGridSettings] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const stageRef = useRef<HTMLElement | null>(null);
+
+  const { markUserInteracted } = useAutoPlayOnView(stageRef, {
+    onAutoState: (shouldPlay) => setIsPlaying(shouldPlay),
+  });
 
   const totalTokens = BASE_TOKENS.length; // 64
 
   function applyPreset(id: PresetId) {
+    markUserInteracted();
     setIsPlaying(false);
     setPreset(id);
     if (id === 'cliff') {
@@ -139,6 +146,8 @@ export default function KvBlockHashSimulator({ locale }: Props) {
   }
 
   function scrubTo(idx: number) {
+    markUserInteracted();
+    setIsPlaying(false);
     const clamped = Math.max(0, Math.min(totalTokens - 1, idx));
     setTenantB(false);
     setPreset(clamped === 15 ? 'cliff' : clamped === 3 ? 'ap1' : clamped === 21 ? 'ap2' : clamped === 29 ? 'ap3' : clamped === 58 ? 'clean' : 'custom');
@@ -146,7 +155,8 @@ export default function KvBlockHashSimulator({ locale }: Props) {
     setSelectedBlockIdx(Math.floor(clamped / blockSize));
   }
 
-  // Play loop (respects prefers-reduced-motion)
+  // Curated autoplay walkthrough across key boundary tokens (pauses 1.3s on each dramatic step)
+  const AUTO_STOPS = [3, 15, 16, 21, 32, 48, 58];
   useEffect(() => {
     if (!isPlaying) return;
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -155,15 +165,17 @@ export default function KvBlockHashSimulator({ locale }: Props) {
     }
     const timer = window.setInterval(() => {
       setTenantB(false);
-      setPreset('custom');
       setMutatedTokenIdx((prev) => {
-        const next = prev >= totalTokens - 1 ? 0 : prev + 1;
-        setSelectedBlockIdx(Math.floor(next / blockSize));
-        return next;
+        const nextStop = AUTO_STOPS.find((s) => s > prev) ?? AUTO_STOPS[0];
+        setPreset(
+          nextStop === 15 ? 'cliff' : nextStop === 3 ? 'ap1' : nextStop === 21 ? 'ap2' : nextStop === 58 ? 'clean' : 'custom',
+        );
+        setSelectedBlockIdx(Math.floor(nextStop / blockSize));
+        return nextStop;
       });
-    }, 420);
+    }, 1350);
     return () => window.clearInterval(timer);
-  }, [isPlaying, blockSize, totalTokens]);
+  }, [isPlaying, blockSize]);
 
   const sim = useMemo(() => {
     const reqA = BASE_TOKENS.map((t) => t.text);
@@ -337,6 +349,7 @@ export default function KvBlockHashSimulator({ locale }: Props) {
   return (
     <FigureStage
       id="sim-hash"
+      stageRef={stageRef}
       title={
         isRu
           ? 'До какого токена сохраняется попадание при правке 1 токена?'
@@ -465,7 +478,10 @@ export default function KvBlockHashSimulator({ locale }: Props) {
           max={totalTokens - 1}
           onChange={scrubTo}
           isPlaying={isPlaying}
-          onTogglePlay={() => setIsPlaying((p) => !p)}
+          onTogglePlay={() => {
+            markUserInteracted();
+            setIsPlaying((p) => !p);
+          }}
           onStepPrev={() => scrubTo(mutatedTokenIdx - 1)}
           onStepNext={() => scrubTo(mutatedTokenIdx + 1)}
           unitLabel={tenantB ? 'salt ≠' : `tok #${mutatedTokenIdx} / 63`}
@@ -729,6 +745,7 @@ export default function KvBlockHashSimulator({ locale }: Props) {
             rx={5}
             fill="var(--color-hit)"
             opacity="0.88"
+            style={{ transition: 'width 360ms cubic-bezier(0.22, 1, 0.36, 1)' }}
           />
         )}
 

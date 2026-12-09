@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 interface FigureStageProps {
   id?: string;
+  stageRef?: RefObject<HTMLElement | null>;
   title: string;
   tabs?: ReactNode;
   settingsToggle?: ReactNode;
@@ -19,6 +20,7 @@ interface FigureStageProps {
  */
 export default function FigureStage({
   id,
+  stageRef,
   title,
   tabs,
   settingsToggle,
@@ -30,7 +32,7 @@ export default function FigureStage({
   caption,
 }: FigureStageProps) {
   return (
-    <figure id={id} className="wide-breakout my-10">
+    <figure id={id} ref={stageRef} className="wide-breakout my-10">
       <div className="border-y border-[var(--border-subtle)] py-6">
         {/* Header: Direct Question Title + Optional Progressive-Disclosure Settings Toggle */}
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
