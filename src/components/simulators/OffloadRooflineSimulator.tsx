@@ -62,6 +62,17 @@ export default function OffloadRooflineSimulator({ locale }: Props) {
     .map((p) => `${xPos(p.tokens).toFixed(1)},${yPos(p.restoreMs).toFixed(1)}`)
     .join(' ');
 
+  // Crossover zone polygons (subtle translucent shading between curves)
+  const crossTok = metrics.crossoverTokens;
+  const hasInteriorCross = crossTok !== null && crossTok > 2048 && crossTok < 131072;
+  const crossX = hasInteriorCross ? xPos(crossTok) : null;
+  const crossY = hasInteriorCross ? yPos(calcRecomputeMs(crossTok, metrics.model, metrics.gpu)) : null;
+
+  const betweenPolygon = [
+    ...metrics.curve.map((p) => `${xPos(p.tokens).toFixed(1)},${yPos(p.recomputeMs).toFixed(1)}`),
+    ...[...metrics.curve].reverse().map((p) => `${xPos(p.tokens).toFixed(1)},${yPos(p.restoreMs).toFixed(1)}`),
+  ].join(' ');
+
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(yMaxNice * f));
   const fmtMs = (v: number) =>
     Math.abs(v) >= 1000
@@ -220,6 +231,28 @@ export default function OffloadRooflineSimulator({ locale }: Props) {
             </text>
           ))}
 
+          <polygon
+            points={betweenPolygon}
+            fill={metrics.offloadWins ? 'var(--color-hit)' : 'var(--color-write)'}
+            opacity="0.08"
+          />
+
+          {crossX !== null && crossY !== null && (
+            <g>
+              <line
+                x1={crossX}
+                y1={padT}
+                x2={crossX}
+                y2={H - padB}
+                stroke="var(--color-hit)"
+                strokeWidth="1.2"
+                strokeDasharray="4 3"
+                opacity="0.7"
+              />
+              <circle cx={crossX} cy={crossY} r={4.5} fill="var(--color-hit)" stroke="var(--bg-surface)" strokeWidth="1.5" />
+            </g>
+          )}
+
           <line
             x1={xPos(prefixTokens)}
             y1={padT}
@@ -233,6 +266,23 @@ export default function OffloadRooflineSimulator({ locale }: Props) {
 
           <polyline fill="none" stroke="var(--color-write)" strokeWidth="2.5" points={recomputeLine} />
           <polyline fill="none" stroke="var(--color-evict)" strokeWidth="2.5" strokeDasharray="6 4" points={restoreLine} />
+
+          {/* Clickable length hit-targets along the curve */}
+          {PLOT_LENGTHS.map((len) => (
+            <g
+              key={len}
+              className="cursor-pointer"
+              onClick={() => setPrefixK(Math.round(len / 1024))}
+            >
+              <rect
+                x={xPos(len) - 18}
+                y={padT}
+                width={36}
+                height={plotH}
+                fill="transparent"
+              />
+            </g>
+          ))}
 
           <circle cx={xPos(prefixTokens)} cy={yPos(metrics.recomputeMs)} r={5.5} fill="var(--color-write)" stroke="var(--bg-surface)" strokeWidth="1.8" />
           <circle cx={xPos(prefixTokens)} cy={yPos(metrics.restoreMs)} r={5.5} fill="var(--color-evict)" stroke="var(--bg-surface)" strokeWidth="1.8" />

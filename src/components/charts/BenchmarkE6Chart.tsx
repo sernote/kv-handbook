@@ -12,6 +12,7 @@ export default function BenchmarkE6Chart({ locale }: Props) {
   const isRu = locale === 'ru';
   const numLocale = isRu ? 'ru-RU' : 'en-US';
   const [tab, setTab] = useState<TabMode>('hybrid');
+  const [selectedHybridIdx, setSelectedHybridIdx] = useState<number>(1); // highlight 576-tok unlock by default
 
   const bf16 = e6Data.part_a_fp8.comparison.find((c) => c.kv_dtype === 'bf16')!;
   const fp8 = e6Data.part_a_fp8.comparison.find((c) => c.kv_dtype === 'fp8')!;
@@ -152,11 +153,28 @@ export default function BenchmarkE6Chart({ locale }: Props) {
                 const yWarm = yPos(row.warm_p50_ms);
                 const isUnaligned = row.tail_tokens_lost > 0;
                 const warmColor = isUnaligned ? 'var(--color-drift)' : 'var(--color-hit)';
+                const isSel = selectedHybridIdx === i;
 
                 return (
-                  <g key={row.label}>
-                    <rect x={xCold} y={yCold} width={barW} height={Math.max(2, H - padB - yCold)} rx="3" fill="var(--color-write)" opacity="0.85" />
-                    <rect x={xWarm} y={yWarm} width={barW} height={Math.max(2, H - padB - yWarm)} rx="3" fill={warmColor} opacity="0.9" />
+                  <g
+                    key={row.label}
+                    className="cursor-pointer"
+                    onMouseEnter={() => setSelectedHybridIdx(i)}
+                    onClick={() => setSelectedHybridIdx(i)}
+                  >
+                    {isSel && (
+                      <rect
+                        x={xCold - 6}
+                        y={padT}
+                        width={barW * 2 + 18}
+                        height={plotH + 2}
+                        rx="6"
+                        fill="var(--bg-subtle)"
+                        opacity="0.65"
+                      />
+                    )}
+                    <rect x={xCold} y={yCold} width={barW} height={Math.max(2, H - padB - yCold)} rx="3" fill="var(--color-write)" opacity={isSel ? '1' : '0.82'} />
+                    <rect x={xWarm} y={yWarm} width={barW} height={Math.max(2, H - padB - yWarm)} rx="3" fill={warmColor} opacity={isSel ? '1' : '0.86'} />
                     <text
                       x={xWarm + barW / 2}
                       y={yWarm - 6}

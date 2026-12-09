@@ -1,7 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import HeroKvArtwork from '@/components/editorial/HeroKvArtwork.astro';
+import HeroKvInteractive from '@/components/editorial/HeroKvInteractive';
 import ReadingPathPicker from '@/components/editorial/ReadingPathPicker';
 import { t, type Locale } from '@/i18n';
 import { chapterUrl } from '@/lib/paths';
@@ -90,7 +90,7 @@ const renderedChapters = await Promise.all(
           </div>
         </div>
 
-        <HeroKvArtwork locale={locale} />
+        <HeroKvInteractive client:load locale={locale} />
       </div>
 
       <div class="mt-9">

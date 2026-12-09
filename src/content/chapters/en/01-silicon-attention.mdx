@@ -39,16 +39,21 @@ The practical impact shows up immediately when you compare real 2026 architectur
 
 | Model / Architecture | Attention type | KV precision | KV per token | KV per 32K request |
 |---|---|---|---|---|
-| `Qwen/Qwen3-8B` | GQA (36L, 8 KV heads, $d=128$) | BF16 (2 B) | `144 KiB/tok` | **4.50 GiB** |
-| `Qwen/Qwen3-8B` | GQA (36L, 8 KV heads, $d=128$) | FP8 (1 B) | `72 KiB/tok` | **2.25 GiB** |
-| `Llama-3.3-70B` | GQA (80L, 8 KV heads, $d=128$) | BF16 (2 B) | `320 KiB/tok` | **10.00 GiB** |
-| `DeepSeek-V3` | **MLA** (61L, latent $512$ + RoPE $64$) | BF16 (2 B) | `68.625 KiB/tok` | **2.145 GiB** |
+| `Qwen/Qwen3-235B-A22B` | GQA (94L, 4 KV heads, $d=128$) | BF16 (2 B) | `188 KiB/tok` | **5.875 GiB** |
+| `Qwen/Qwen3-8B` *(E1/E6 L4 ref)* | GQA (36L, 8 KV heads, $d=128$) | BF16 (2 B) | `144 KiB/tok` | **4.50 GiB** |
+| `Qwen/Qwen3-8B` *(E6 L4 ref)* | GQA (36L, 8 KV heads, $d=128$) | FP8 (1 B) | `72 KiB/tok` | **2.25 GiB** |
+| `GLM-5` | **MLA + DSA** (78L, latent $512$ + RoPE $64$) | BF16 (2 B) | `87.75 KiB/tok` | **2.742 GiB** |
+| `DeepSeek-V3.2` / `Kimi K2.5` | **MLA** (61L, latent $512$ + RoPE $64$) | BF16 (2 B) | `68.625 KiB/tok` | **2.145 GiB** |
+| `Qwen/Qwen3.5-397B-A17B` | **Hybrid 3:1** (15 full L, 2 KV heads, $d=256$ + 45 DeltaNet L) | BF16 (2 B) | `30 KiB/tok`\* | **0.938 GiB**\* |
+| `Qwen/Qwen3.5-35B-A3B` | **Hybrid 3:1** (10 full L, 2 KV heads, $d=256$ + 30 DeltaNet L) | BF16 (2 B) | `20 KiB/tok`\* | **0.625 GiB**\* |
+
+*\*For 3:1 Gated DeltaNet hybrids (`Qwen3.5`), only the `1/4` full-attention layers grow linearly with sequence length $S$; the remaining `3/4` linear-attention layers keep a constant $O(1)$ recurrent state per request.*
 
 ## MHA → GQA/MQA → MLA → Sparse Attention
 
 Attention design over the past three years has largely been a campaign against the KV memory wall:
 - **MHA → GQA/MQA:** sharing one Key/Value head across 4–8 Query heads cut KV memory by 4×–8× with minimal quality loss.
-- **Multi-head Latent Attention (MLA, DeepSeek):** instead of caching full $K$ and $V$ heads, MLA projects them into a 512-dim compressed latent vector $c_{\text{KV}}$ plus a 64-dim decoupled RoPE key $k_R$ (`68.625 KiB/tok` in BF16 — ~4.7× smaller than `Llama-3.3-70B` GQA at `320 KiB/tok`, and >10× smaller than dense MHA), making CPU/NVMe/RDMA offloading dramatically cheaper.
+- **Multi-head Latent Attention (MLA, DeepSeek / Kimi / GLM):** instead of caching full $K$ and $V$ heads, MLA projects them into a 512-dim compressed latent vector $c_{\text{KV}}$ plus a 64-dim decoupled RoPE key $k_R$ (`68.625 KiB/tok` in BF16 on `DeepSeek-V3.2` and `Kimi K2.5` — ~2.7× smaller than `Qwen3-235B-A22B` GQA at `188 KiB/tok` and ~3.7× smaller than `Qwen3-32B` GQA at `256 KiB/tok`), making CPU/NVMe/RDMA offloading dramatically cheaper.
 - **Sparse Attention (e.g., MiniMax `MSA2`):** selects only the most relevant historical KV blocks per layer, enabling predictive prefetching from NVMe (`MFlashKV`, Part 3).
 
 ## Hybrid & Recurrent Models (SWA, Mamba, Linear Attention)

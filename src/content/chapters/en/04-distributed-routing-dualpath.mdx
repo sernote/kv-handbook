@@ -16,7 +16,7 @@ import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
 import RoutingEvictionSimulator from '@/components/simulators/RoutingEvictionSimulator';
-import DualPathDiagram from '@/components/editorial/DualPathDiagram.astro';
+import DualPathInteractive from '@/components/editorial/DualPathInteractive';
 
 <DecisionSummary
   locale="en"
@@ -96,7 +96,7 @@ In long-context agentic workloads with high external KV hit rates, however, clas
 - **Path A:** load the request's KV blocks directly from external storage through the **Prefill Storage NIC**.
 - **Path B:** load the request's KV blocks through an idle **Decode Storage NIC**, then forward them to the Prefill GPU over the high-bandwidth **RDMA compute fabric** (InfiniBand / RoCE). Across a stream of requests, choosing Path A or Path B based on live queue load balances aggregate storage-NIC utilization.
 
-<DualPathDiagram locale="en" />
+<DualPathInteractive client:visible locale="en" />
 
 <MarginNote locale="en" label="When PD disaggregation pays off">
 Do not jump to PD disaggregation on a 2–4 GPU cluster. Start with single-node chunked prefill + APC, then add queue-weighted prefix routing. PD disaggregation and DualPath pay off once long-prefill interference demonstrably breaks decode ITL SLOs at multi-node scale.

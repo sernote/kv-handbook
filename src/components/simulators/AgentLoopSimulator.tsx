@@ -13,11 +13,13 @@ export default function AgentLoopSimulator({ locale }: Props) {
   const [mcpDrift, setMcpDrift] = useState(false);
   const [ap15EffortToggle, setAp15EffortToggle] = useState(false);
   const [compaction, setCompaction] = useState<CompactionPolicy>('append-only');
+  const [selectedTurn, setSelectedTurn] = useState<number>(8);
 
   const sim = useMemo(
     () => simulateAgentLoop({ mcpDrift, ap15EffortToggle, compaction }),
     [mcpDrift, ap15EffortToggle, compaction],
   );
+  const activeTurn = sim.turns[selectedTurn - 1] ?? sim.turns[sim.turns.length - 1];
 
   const W = 720;
   const H = 235;
@@ -180,17 +182,38 @@ export default function AgentLoopSimulator({ locale }: Props) {
             const writeH = Math.max(2, yCached - yTop);
             const writeColor = t.isBreak ? 'var(--color-drift)' : 'var(--color-write)';
 
+            const isSel = selectedTurn === t.turn;
+
             return (
-              <g key={t.turn}>
-                {cachedH > 0 && <rect x={x} y={yCached} width={barW} height={cachedH} fill="var(--color-hit)" opacity="0.88" />}
-                <rect x={x} y={yTop} width={barW} height={writeH} rx="2" fill={writeColor} opacity="0.9" />
+              <g
+                key={t.turn}
+                className="cursor-pointer"
+                onMouseEnter={() => setSelectedTurn(t.turn)}
+                onClick={() => setSelectedTurn(t.turn)}
+              >
+                <rect x={x - 6} y={padT} width={barW + 12} height={plotH + 22} fill="transparent" />
+                {isSel && (
+                  <rect
+                    x={x - 3}
+                    y={yTop - 3}
+                    width={barW + 6}
+                    height={H - padB - yTop + 6}
+                    rx="4"
+                    fill="none"
+                    stroke="var(--text-primary)"
+                    strokeWidth="1.4"
+                    strokeDasharray="3 2"
+                  />
+                )}
+                {cachedH > 0 && <rect x={x} y={yCached} width={barW} height={cachedH} fill="var(--color-hit)" opacity={isSel ? '1' : '0.82'} />}
+                <rect x={x} y={yTop} width={barW} height={writeH} rx="2" fill={writeColor} opacity={isSel ? '1' : '0.88'} />
                 <text
                   x={x + barW / 2}
                   y={H - 12}
                   textAnchor="middle"
-                  fill={t.isBreak ? 'var(--color-drift)' : 'var(--text-muted)'}
+                  fill={isSel ? 'var(--text-primary)' : t.isBreak ? 'var(--color-drift)' : 'var(--text-muted)'}
                   fontSize="11"
-                  fontWeight={t.isBreak ? '700' : '500'}
+                  fontWeight={isSel || t.isBreak ? '700' : '500'}
                   fontFamily="JetBrains Mono, monospace"
                 >
                   {t.turn}
@@ -199,6 +222,25 @@ export default function AgentLoopSimulator({ locale }: Props) {
             );
           })}
         </svg>
+
+        {/* Live Selected-Turn Inspector Strip */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2 font-mono text-xs tabular-nums">
+          <span className="font-bold text-[var(--text-primary)]">
+            {isRu ? `Шаг #${activeTurn.turn}` : `Turn #${activeTurn.turn}`} · {reasonLabel(activeTurn.reason)}
+          </span>
+          <span className="text-[var(--text-secondary)]">
+            {isRu ? 'Кэш: ' : 'Cached: '}
+            <strong className="text-[var(--color-hit)]">{activeTurn.cachedRead.toLocaleString(numLocale)}</strong>
+            {' · '}
+            {isRu ? 'Запись: ' : 'Write: '}
+            <strong style={{ color: activeTurn.isBreak ? 'var(--color-drift)' : 'var(--color-write)' }}>
+              {activeTurn.uncachedWrite.toLocaleString(numLocale)}
+            </strong>
+          </span>
+          <span className="font-bold text-[var(--text-primary)]">
+            ${activeTurn.turnCostUsd.toLocaleString(numLocale, { minimumFractionDigits: 4, maximumFractionDigits: 4 })}
+          </span>
+        </div>
 
         {/* Accessible & Mobile-Readable Turn Table */}
         <details className="mt-3 border-t border-[var(--border-subtle)] pt-3">

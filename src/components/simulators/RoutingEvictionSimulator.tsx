@@ -175,9 +175,10 @@ export default function RoutingEvictionSimulator({ locale }: Props) {
             return (
               <div
                 key={r.id}
-                className="rounded-md px-3 py-2.5 font-mono text-xs tabular-nums"
+                className="rounded-lg border px-3 py-2.5 font-mono text-xs tabular-nums"
                 style={{
-                  backgroundColor: overloaded ? 'var(--color-drift-soft)' : 'var(--bg-subtle)',
+                  backgroundColor: overloaded ? 'var(--color-drift-soft)' : 'var(--bg-surface)',
+                  borderColor: overloaded ? 'var(--color-drift)' : 'var(--border-subtle)',
                 }}
               >
                 <div className="flex items-center justify-between font-bold">

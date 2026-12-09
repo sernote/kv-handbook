@@ -8,8 +8,9 @@ interface Props {
 type EngineMode = 'vllm' | 'sglang';
 type BlockSize = 8 | 16 | 32;
 type PresetId = 'clean' | 'ap1' | 'ap2' | 'ap3' | 'salt' | 'custom';
+type SegmentId = 'system' | 'tools' | 'context' | 'user';
 
-const BASE_TOKENS: { text: string; segment: 'system' | 'tools' | 'context' | 'user' }[] = [
+const BASE_TOKENS: { text: string; segment: SegmentId }[] = [
   { text: '<|sys|>', segment: 'system' },
   { text: 'You', segment: 'system' },
   { text: 'are', segment: 'system' },
@@ -49,7 +50,7 @@ const BASE_TOKENS: { text: string; segment: 'system' | 'tools' | 'context' | 'us
   { text: '(patch,', segment: 'tools' },
   { text: 'verify)', segment: 'tools' },
   { text: '<|/tools|>', segment: 'tools' },
-  { text: '\n', segment: 'tools' },
+  { text: '↵', segment: 'tools' },
   { text: '<|ctx|>', segment: 'context' },
   { text: 'Repo:', segment: 'context' },
   { text: 'kv-cache', segment: 'context' },
@@ -65,7 +66,7 @@ const BASE_TOKENS: { text: string; segment: 'system' | 'tools' | 'context' | 'us
   { text: 'queue', segment: 'context' },
   { text: 'enabled.', segment: 'context' },
   { text: '<|/ctx|>', segment: 'context' },
-  { text: '\n', segment: 'context' },
+  { text: '↵', segment: 'context' },
   { text: '<|user|>', segment: 'user' },
   { text: 'Audit', segment: 'user' },
   { text: 'prefix', segment: 'user' },
@@ -74,6 +75,13 @@ const BASE_TOKENS: { text: string; segment: 'system' | 'tools' | 'context' | 'us
   { text: 'turn', segment: 'user' },
   { text: '#14', segment: 'user' },
   { text: 'now.', segment: 'user' },
+];
+
+const SEGMENTS: { id: SegmentId; label: string; start: number; end: number; widthPct: number }[] = [
+  { id: 'system', label: 'SYSTEM (0–15)', start: 0, end: 15, widthPct: 25 },
+  { id: 'tools', label: 'TOOLS (16–39)', start: 16, end: 39, widthPct: 37.5 },
+  { id: 'context', label: 'CONTEXT (40–55)', start: 40, end: 55, widthPct: 25 },
+  { id: 'user', label: 'USER', start: 56, end: 63, widthPct: 12.5 },
 ];
 
 function fnv1aHex(input: string): string {
@@ -140,10 +148,14 @@ export default function KvBlockHashSimulator({ locale }: Props) {
       index: number;
       start: number;
       end: number;
+      segment: SegmentId;
       hashA: string;
       hashB: string;
       status: 'hit' | 'drift' | 'write';
       isFirstBreak: boolean;
+      hasMutation: boolean;
+      tokensA: string[];
+      tokensB: string[];
     }[] = [];
 
     let prevA = `root:${saltA}`;
@@ -155,11 +167,11 @@ export default function KvBlockHashSimulator({ locale }: Props) {
       const start = b * blockSize;
       const end = Math.min(start + blockSize, reqA.length);
       const isFull = end - start === blockSize;
-      const sliceA = reqA.slice(start, end).join('|');
-      const sliceB = reqB.slice(start, end).join('|');
+      const tokensA = reqA.slice(start, end);
+      const tokensB = reqB.slice(start, end);
 
-      const hashA = fnv1aHex(`${prevA}::${sliceA}`);
-      const hashB = fnv1aHex(`${prevB}::${sliceB}`);
+      const hashA = fnv1aHex(`${prevA}::${tokensA.join('|')}`);
+      const hashB = fnv1aHex(`${prevB}::${tokensB.join('|')}`);
       prevA = hashA;
       prevB = hashB;
 
@@ -177,7 +189,22 @@ export default function KvBlockHashSimulator({ locale }: Props) {
         status = !tenantB && mutatedTokenIdx !== null && mutatedTokenIdx >= 56 ? 'write' : 'drift';
       }
 
-      blocks.push({ index: b, start, end, hashA, hashB, status, isFirstBreak });
+      const hasMutation = mutatedTokenIdx !== null && mutatedTokenIdx >= start && mutatedTokenIdx < end;
+      const segment = BASE_TOKENS[start]?.segment ?? 'user';
+
+      blocks.push({
+        index: b,
+        start,
+        end,
+        segment,
+        hashA,
+        hashB,
+        status,
+        isFirstBreak,
+        hasMutation,
+        tokensA,
+        tokensB,
+      });
     }
 
     const totalTokens = reqA.length;
@@ -185,6 +212,11 @@ export default function KvBlockHashSimulator({ locale }: Props) {
     const recomputed = totalTokens - activeCached;
     const hitRatePct = Math.round((activeCached / totalTokens) * 100);
     const unalignedTail = Math.max(0, radixMatchedTokens - vllmCachedTokens);
+
+    const mutatedOld = mutatedTokenIdx !== null ? reqA[mutatedTokenIdx] : null;
+    const mutatedNew = mutatedTokenIdx !== null ? reqB[mutatedTokenIdx] : null;
+    const mutatedBlockIdx = mutatedTokenIdx !== null ? Math.floor(mutatedTokenIdx / blockSize) : null;
+    const mutatedSegment = mutatedTokenIdx !== null ? BASE_TOKENS[mutatedTokenIdx]?.segment : null;
 
     return {
       totalTokens,
@@ -196,27 +228,32 @@ export default function KvBlockHashSimulator({ locale }: Props) {
       hitRatePct,
       unalignedTail,
       saltB,
+      mutatedOld,
+      mutatedNew,
+      mutatedBlockIdx,
+      mutatedSegment,
     };
   }, [blockSize, engine, mutatedTokenIdx, preset, tenantB]);
 
   const presets: { id: PresetId; label: string }[] = [
     { id: 'clean', label: isRu ? 'Чистый append-only' : 'Clean Append-Only' },
-    { id: 'ap1', label: isRu ? 'AP-1: Timestamp' : 'AP-1: Timestamp' },
+    { id: 'ap1', label: 'AP-1: Timestamp' },
     { id: 'ap2', label: isRu ? 'AP-2: Порядок tools' : 'AP-2: Tool Order' },
     { id: 'ap3', label: isRu ? 'AP-3: Пробел / BPE' : 'AP-3: Space / BPE' },
     { id: 'salt', label: isRu ? 'cache_salt (Тенант B)' : 'cache_salt (Tenant B)' },
   ];
 
-  const pinPct = tenantB ? 0 : mutatedTokenIdx !== null ? (mutatedTokenIdx / 64) * 100 : 92;
+  const isCleanTail = !tenantB && mutatedTokenIdx !== null && mutatedTokenIdx >= 56;
+  const segLabelShort = (s: SegmentId) => (s === 'system' ? 'SYS' : s === 'tools' ? 'TOOLS' : s === 'context' ? 'CTX' : 'USER');
 
   return (
     <figure id="sim-hash" className="wide-breakout my-10">
-      <div className="figure-canvas overflow-hidden rounded-xl border border-[var(--border-subtle)] p-5">
+      <div className="figure-canvas overflow-hidden rounded-xl border border-[var(--border-subtle)] p-4 sm:p-5">
         {/* Top Bar: Title + Engine Toggle */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
           <div>
-            <div className="font-mono text-[10px] font-bold tracking-widest uppercase text-[var(--color-hit)]">
-              {isRu ? 'Интерактивная лаборатория · Figure 2.1' : 'Interactive Lab · Figure 2.1'}
+            <div className="font-mono text-[11px] font-bold tracking-widest uppercase text-[var(--color-hit)]">
+              {isRu ? 'Интерактивная лаборатория · Рисунок 2.1' : 'Interactive Lab · Figure 2.1'}
             </div>
             <div className="mt-0.5 font-editorial text-lg font-bold text-[var(--text-primary)]">
               {isRu
@@ -225,14 +262,14 @@ export default function KvBlockHashSimulator({ locale }: Props) {
             </div>
           </div>
 
-          <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-0.5 font-mono text-[11px] font-semibold">
+          <div className="inline-flex rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-0.5 font-mono text-xs font-semibold">
             <button
               type="button"
               onClick={() => setEngine('vllm')}
-              className={`cursor-pointer rounded-md px-2.5 py-1 transition ${
+              className={`cursor-pointer rounded-md px-3 py-1 transition ${
                 engine === 'vllm'
                   ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
-                  : 'text-[var(--text-secondary)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               vLLM APC
@@ -240,10 +277,10 @@ export default function KvBlockHashSimulator({ locale }: Props) {
             <button
               type="button"
               onClick={() => setEngine('sglang')}
-              className={`cursor-pointer rounded-md px-2.5 py-1 transition ${
+              className={`cursor-pointer rounded-md px-3 py-1 transition ${
                 engine === 'sglang'
                   ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
-                  : 'text-[var(--text-secondary)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               SGLang Radix
@@ -253,16 +290,17 @@ export default function KvBlockHashSimulator({ locale }: Props) {
 
         {/* Presets & Block Size */}
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={isRu ? 'Сценарии дрейфа' : 'Drift scenarios'}>
             {presets.map((p) => (
               <button
                 key={p.id}
                 type="button"
+                aria-pressed={preset === p.id}
                 onClick={() => applyPreset(p.id)}
-                className={`cursor-pointer rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium transition ${
+                className={`cursor-pointer rounded-full border px-3 py-1 font-mono text-xs font-medium transition ${
                   preset === p.id
                     ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-page)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {p.label}
@@ -270,7 +308,7 @@ export default function KvBlockHashSimulator({ locale }: Props) {
             ))}
           </div>
 
-          <div className="flex items-center gap-1.5 font-mono text-[11px]">
+          <div className="flex items-center gap-1.5 font-mono text-xs">
             <span className="text-[var(--text-muted)]">
               {engine === 'vllm' ? 'block_size:' : 'page_size:'}
             </span>
@@ -282,111 +320,165 @@ export default function KvBlockHashSimulator({ locale }: Props) {
                 onClick={() => setBlockSize(bs)}
                 className={`rounded border px-2 py-0.5 font-semibold transition ${
                   engine === 'sglang'
-                    ? 'cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-muted)] opacity-45'
+                    ? 'cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-muted)] opacity-50'
                     : blockSize === bs
                       ? 'cursor-pointer border-[var(--color-hit)] bg-[var(--color-hit-soft)] text-[var(--color-hit)]'
-                      : 'cursor-pointer border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                      : 'cursor-pointer border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {bs}
               </button>
             ))}
             {engine === 'sglang' && (
-              <span className="ml-1 text-[10px] text-[var(--text-muted)]">(--page-size 1)</span>
+              <span className="ml-1 text-[11px] text-[var(--text-muted)]">(--page-size 1)</span>
             )}
           </div>
         </div>
 
-        {/* Prompt Segment Ribbon with Live Mutation Pin */}
-        <div className="mt-4">
-          <div className="relative mb-1.5 h-5 font-mono text-xs">
-            <div
-              className="absolute top-0 -translate-x-1/2 whitespace-nowrap font-bold text-[var(--color-drift)] transition-all duration-200"
-              style={{ left: `${Math.min(94, Math.max(6, pinPct))}%` }}
-            >
-              ▼ {tenantB ? 'salt ≠' : `tok #${mutatedTokenIdx}`}
-            </div>
-          </div>
-          <div className="flex w-full overflow-hidden rounded-md bg-[var(--bg-subtle)] font-mono text-xs font-semibold">
-            <div className="flex w-[25%] items-center justify-center border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-[var(--text-secondary)]">
-              <span className="hidden sm:inline">SYSTEM (0–15)</span>
-              <span className="sm:hidden">SYS</span>
-            </div>
-            <div className="flex w-[37.5%] items-center justify-center border-r border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-1.5 text-[var(--text-secondary)]">
-              <span className="hidden sm:inline">TOOLS (16–39)</span>
-              <span className="sm:hidden">TOOLS</span>
-            </div>
-            <div className="flex w-[25%] items-center justify-center border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 text-[var(--text-secondary)]">
-              <span className="hidden sm:inline">CONTEXT (40–55)</span>
-              <span className="sm:hidden">CTX</span>
-            </div>
-            <div className="flex w-[12.5%] items-center justify-center bg-[var(--color-write-soft)] px-2 py-1.5 text-[var(--color-write)]">
-              <span className="hidden sm:inline">USER</span>
-              <span className="sm:hidden">USR</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Compact Tabular Telemetry Strip */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-y border-[var(--border-subtle)] py-2.5 font-mono text-xs tabular-nums">
-          <div>
-            <span className="text-[var(--text-muted)]">{isRu ? 'Hit rate: ' : 'Hit rate: '}</span>
+        {/* Plain-Language "What Changed (Request A -> Request B)" Diff Banner */}
+        <div
+          className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 font-mono text-xs"
+          style={{
+            borderColor: isCleanTail ? 'var(--color-hit)' : 'var(--color-drift)',
+            backgroundColor: isCleanTail ? 'var(--color-hit-soft)' : 'var(--color-drift-soft)',
+          }}
+        >
+          <div className="flex flex-wrap items-center gap-2 text-[var(--text-primary)]">
             <span
-              className="text-sm font-bold"
+              className="rounded px-1.5 py-0.5 text-[11px] font-bold uppercase"
               style={{
-                color:
-                  sim.hitRatePct >= 70
-                    ? 'var(--color-hit)'
-                    : sim.hitRatePct > 0
-                      ? 'var(--color-write)'
-                      : 'var(--color-drift)',
+                backgroundColor: 'var(--bg-surface)',
+                color: isCleanTail ? 'var(--color-hit)' : 'var(--color-drift)',
               }}
             >
-              {sim.hitRatePct}%
+              {tenantB
+                ? 'SALT ≠'
+                : isCleanTail
+                  ? isRu
+                    ? '✓ ТОЛЬКО ХВОСТ'
+                    : '✓ TAIL ONLY'
+                  : isRu
+                    ? `✕ ДРЕЙФ @ ТОК #${mutatedTokenIdx}`
+                    : `✕ DRIFT @ TOK #${mutatedTokenIdx}`}
             </span>
+            {tenantB ? (
+              <span>
+                {isRu
+                  ? 'Токены 0–63 идентичны, но cache_salt сменился (tenant_a → tenant_b) → корневой хэш H₀ расходится.'
+                  : 'Tokens 0–63 are identical, but cache_salt changed (tenant_a → tenant_b) → root hash H₀ diverges.'}
+              </span>
+            ) : (
+              <span>
+                {isRu ? 'Запрос A → B: ' : 'Req A → B: '}
+                <code className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 text-[var(--text-secondary)]">
+                  {sim.mutatedOld}
+                </code>
+                <span className="mx-1 font-bold text-[var(--text-muted)]">→</span>
+                <code
+                  className="rounded bg-[var(--bg-surface)] px-1.5 py-0.5 font-bold"
+                  style={{ color: isCleanTail ? 'var(--color-write)' : 'var(--color-drift)' }}
+                >
+                  {sim.mutatedNew}
+                </code>
+                <span className="ml-2 text-[var(--text-secondary)]">
+                  ({sim.mutatedSegment?.toUpperCase()} · B{sim.mutatedBlockIdx})
+                </span>
+              </span>
+            )}
           </div>
-          <div>
-            <span className="text-[var(--text-muted)]">{isRu ? 'Кэш / Пересчёт: ' : 'Cached / Recomputed: '}</span>
-            <span className="font-bold text-[var(--color-hit)]">{sim.activeCached}</span>
-            <span className="text-[var(--text-muted)]"> / </span>
-            <span className="font-bold text-[var(--color-drift)]">{sim.recomputed}</span>
-            <span className="text-[var(--text-muted)]"> tok</span>
-          </div>
-          <div>
-            <span className="text-[var(--text-muted)]">{isRu ? 'Потеря на хвосте блока: ' : 'Block tail loss: '}</span>
-            <span className="font-bold text-[var(--color-evict)]">
-              {engine === 'vllm' ? `${sim.unalignedTail} tok` : '0 tok'}
-            </span>
-          </div>
-          <div className="text-[11px] text-[var(--text-muted)]">salt={sim.saltB}</div>
+          <span
+            className="font-bold tabular-nums"
+            style={{ color: sim.hitRatePct >= 70 ? 'var(--color-hit)' : 'var(--color-drift)' }}
+          >
+            {sim.hitRatePct}% {isRu ? 'из кэша' : 'cached'} ({sim.activeCached}/{sim.totalTokens} tok)
+          </span>
         </div>
 
-        {/* Main View */}
+        {/* Live-Colored 4-Segment Prompt Map */}
+        <div className="mt-3 flex w-full overflow-hidden rounded-lg border border-[var(--border-subtle)] font-mono text-[11px] font-semibold">
+          {SEGMENTS.map((seg) => {
+            const hasMut = !tenantB && mutatedTokenIdx !== null && mutatedTokenIdx >= seg.start && mutatedTokenIdx <= seg.end;
+            const isCachedSeg = !tenantB && seg.end < sim.activeCached;
+            const isUserTail = seg.id === 'user' && isCleanTail;
+            const bg = isCachedSeg
+              ? 'var(--color-hit-soft)'
+              : isUserTail
+                ? 'var(--color-write-soft)'
+                : 'var(--color-drift-soft)';
+            const fg = isCachedSeg
+              ? 'var(--color-hit)'
+              : isUserTail
+                ? 'var(--color-write)'
+                : 'var(--color-drift)';
+
+            return (
+              <div
+                key={seg.id}
+                style={{ width: `${seg.widthPct}%`, backgroundColor: bg, color: fg }}
+                className="flex items-center justify-center gap-1 border-r border-[var(--border-subtle)] px-1.5 py-1.5 last:border-r-0"
+              >
+                <span className="truncate">{seg.label}</span>
+                {hasMut && (
+                  <span className="rounded bg-[var(--bg-surface)] px-1 text-[10px] font-bold">
+                    #{mutatedTokenIdx}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Main Engine View */}
         {engine === 'vllm' ? (
           <div className="mt-4">
-            <div className="mb-2.5 text-[11px] text-[var(--text-secondary)]">
-              {isRu
-                ? 'Кликните по любому блоку, чтобы изменить 1 токен и проследить каскад стрелок Hᵢ → Hᵢ₊₁:'
-                : 'Click any block to change 1 token and watch the chained hash arrows Hᵢ → Hᵢ₊₁ cascade-invalidate:'}
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+              <span>
+                {isRu
+                  ? 'Кликните по любому блоку, чтобы сдвинуть изменение 1 токена и увидеть каскад Hᵢ → Hᵢ₊₁:'
+                  : 'Click any block to move the 1-token edit and watch the Hᵢ → Hᵢ₊₁ hash chain snap:'}
+              </span>
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                salt={sim.saltB} · {isRu ? `потеря на хвосте: ${sim.unalignedTail} ток` : `tail loss: ${sim.unalignedTail} tok`}
+              </span>
             </div>
+
             <div
-              className={`grid gap-2.5 ${
-                sim.blocks.length === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'
+              className={`grid gap-3 ${
+                sim.blocks.length === 2
+                  ? 'grid-cols-1 sm:grid-cols-2'
+                  : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
               }`}
             >
               {sim.blocks.map((blk) => {
                 const isHit = blk.status === 'hit';
                 const isWrite = blk.status === 'write';
-                const color = isHit
+                const accentColor = isHit
                   ? 'var(--color-hit)'
                   : isWrite
                     ? 'var(--color-write)'
                     : 'var(--color-drift)';
-                const bg = isHit
+                const badgeBg = isHit
                   ? 'var(--color-hit-soft)'
                   : isWrite
                     ? 'var(--color-write-soft)'
                     : 'var(--color-drift-soft)';
+                const statusLabel = isHit
+                  ? '✓ HIT'
+                  : isWrite
+                    ? isRu
+                      ? '✎ ХВОСТ'
+                      : '✎ TAIL'
+                    : blk.isFirstBreak
+                      ? isRu
+                        ? '✕ СДВИГ!'
+                        : '✕ DRIFT!'
+                      : isRu
+                        ? '✕ КАСКАД'
+                        : '✕ CASCADE';
+
+                const localMutIdx = blk.hasMutation && mutatedTokenIdx !== null ? mutatedTokenIdx - blk.start : -1;
+                const previewStart = localMutIdx >= 0 ? Math.max(0, localMutIdx - 1) : 0;
+                const previewEnd = Math.min(blk.tokensA.length, previewStart + 5);
 
                 return (
                   <button
@@ -397,23 +489,75 @@ export default function KvBlockHashSimulator({ locale }: Props) {
                       setPreset('custom');
                       setMutatedTokenIdx(blk.start + 1);
                     }}
-                    className="w-full cursor-pointer rounded-md px-3 py-2.5 text-left transition hover:opacity-90"
-                    style={{ backgroundColor: bg }}
+                    className="group relative flex w-full cursor-pointer flex-col justify-between rounded-lg border bg-[var(--bg-surface)] p-3 text-left transition hover:brightness-105"
+                    style={{
+                      borderColor: blk.isFirstBreak ? accentColor : 'var(--border-strong)',
+                      borderLeftWidth: '4px',
+                      borderLeftColor: accentColor,
+                    }}
                   >
-                    <div className="flex items-center justify-between font-mono text-xs font-bold">
-                      <span className="text-[var(--text-primary)]">
-                        B{blk.index} [{blk.start}–{blk.end - 1}]
-                      </span>
-                      <span style={{ color }}>
-                        {isHit ? 'HIT' : isWrite ? 'TAIL' : blk.isFirstBreak ? 'DRIFT!' : 'MISS'}
-                      </span>
+                    {/* Card Header */}
+                    <div>
+                      <div className="flex items-center justify-between gap-1.5 font-mono text-xs">
+                        <span className="font-bold text-[var(--text-primary)]">
+                          B{blk.index}{' '}
+                          <span className="font-normal text-[var(--text-muted)]">
+                            [{blk.start}–{blk.end - 1}]
+                          </span>
+                        </span>
+                        <span
+                          className="rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide"
+                          style={{ backgroundColor: badgeBg, color: accentColor }}
+                        >
+                          {statusLabel}
+                        </span>
+                      </div>
+
+                      {/* Actual Readable Token Preview inside the Block */}
+                      <div className="mt-2 flex flex-wrap items-center gap-1 rounded bg-[var(--bg-subtle)] px-2 py-1.5 font-mono text-[11px] leading-snug">
+                        <span className="mr-0.5 text-[10px] font-bold text-[var(--text-muted)]">
+                          {segLabelShort(blk.segment)}:
+                        </span>
+                        {blk.tokensA.slice(previewStart, previewEnd).map((tokA, offset) => {
+                          const tokIdx = previewStart + offset;
+                          const tokB = blk.tokensB[tokIdx];
+                          const changed = tokA !== tokB;
+                          if (changed) {
+                            return (
+                              <span
+                                key={tokIdx}
+                                className="inline-flex items-center gap-1 rounded px-1 py-0.5 font-bold"
+                                style={{ backgroundColor: badgeBg, color: accentColor }}
+                              >
+                                <span className="line-through opacity-75">{tokA}</span>
+                                <span>→</span>
+                                <span>{tokB}</span>
+                              </span>
+                            );
+                          }
+                          return (
+                            <span key={tokIdx} className="text-[var(--text-secondary)]">
+                              {tokA}
+                            </span>
+                          );
+                        })}
+                        {previewEnd < blk.tokensA.length && (
+                          <span className="text-[var(--text-muted)]">…</span>
+                        )}
+                      </div>
                     </div>
-                    <div className="mt-1.5 font-mono text-xs leading-snug text-[var(--text-secondary)] tabular-nums">
-                      <div>A: 0x{blk.hashA}</div>
-                      <div style={{ color }}>B: 0x{blk.hashB}</div>
-                    </div>
-                    <div className="mt-1 font-mono text-xs text-[var(--text-muted)]">
-                      {blk.index === 0 ? 'H₀(root, salt)' : `H${blk.index - 1} → H${blk.index}`}
+
+                    {/* Crisp Hash Comparison Footer */}
+                    <div className="mt-2.5 border-t border-[var(--border-subtle)] pt-2 font-mono text-[11px] leading-relaxed tabular-nums">
+                      <div className="flex items-center justify-between text-[var(--text-secondary)]">
+                        <span>A: 0x{blk.hashA}</span>
+                        <span className="text-[10px] text-[var(--text-muted)]">
+                          {blk.index === 0 ? 'H₀(root, salt)' : `H${blk.index - 1} → H${blk.index}`}
+                        </span>
+                      </div>
+                      <div className="font-bold" style={{ color: accentColor }}>
+                        B: 0x{blk.hashB} {isHit ? '=' : '≠'}
+                      </div>
                     </div>
                   </button>
                 );
@@ -422,62 +566,73 @@ export default function KvBlockHashSimulator({ locale }: Props) {
           </div>
         ) : (
           <div className="mt-4">
-            <svg viewBox="0 0 680 170" className="w-full h-auto" role="img" aria-label="RadixAttention tree">
-              <rect x="10" y="62" width="76" height="42" rx="6" fill="var(--bg-surface)" stroke="var(--border-subtle)" strokeWidth="1.4" />
-              <text x="48" y="81" textAnchor="middle" fill="var(--text-primary)" fontSize="10.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+            <svg viewBox="0 0 680 180" className="w-full h-auto" role="img" aria-label="RadixAttention tree">
+              <rect
+                x="10"
+                y="66"
+                width="80"
+                height="46"
+                rx="7"
+                fill="var(--bg-surface)"
+                stroke="var(--border-strong)"
+                strokeWidth="1.5"
+              />
+              <text x="50" y="86" textAnchor="middle" fill="var(--text-primary)" fontSize="11" fontWeight="700" fontFamily="JetBrains Mono, monospace">
                 ROOT
               </text>
-              <text x="48" y="96" textAnchor="middle" fill="var(--text-muted)" fontSize="9" fontFamily="JetBrains Mono, monospace">
+              <text x="50" y="102" textAnchor="middle" fill="var(--text-muted)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
                 {sim.saltB}
               </text>
 
-              <line x1="86" y1="83" x2="136" y2="83" stroke="var(--color-hit)" strokeWidth="2" />
+              <line x1="90" y1="89" x2="136" y2="89" stroke="var(--color-hit)" strokeWidth="2.2" />
               <rect
                 x="136"
-                y="54"
-                width="218"
-                height="58"
+                y="56"
+                width="224"
+                height="66"
                 rx="8"
-                fill={sim.radixMatchedTokens > 0 ? 'var(--color-hit-soft)' : 'var(--color-drift-soft)'}
+                fill="var(--bg-surface)"
                 stroke={sim.radixMatchedTokens > 0 ? 'var(--color-hit)' : 'var(--color-drift)'}
-                strokeWidth="1.6"
+                strokeWidth="2"
               />
-              <text x="245" y="77" textAnchor="middle" fill="var(--text-primary)" fontSize="11" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+              <text x="248" y="81" textAnchor="middle" fill="var(--text-primary)" fontSize="11.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
                 {isRu ? 'Общий ствол Radix' : 'Shared Radix Trunk'}
               </text>
               <text
-                x="245"
-                y="97"
+                x="248"
+                y="104"
                 textAnchor="middle"
                 fill={sim.radixMatchedTokens > 0 ? 'var(--color-hit)' : 'var(--color-drift)'}
-                fontSize="10.5"
+                fontSize="11"
                 fontWeight="700"
                 fontFamily="JetBrains Mono, monospace"
               >
                 {sim.radixMatchedTokens} / {sim.totalTokens} tok ({sim.hitRatePct}%)
               </text>
 
-              <path d="M 354 73 C 396 73, 396 34, 440 34" fill="none" stroke="var(--color-hit)" strokeWidth="1.8" />
-              <rect x="440" y="12" width="228" height="44" rx="7" fill="var(--bg-surface)" stroke="var(--color-hit)" strokeWidth="1.4" />
-              <text x="554" y="31" textAnchor="middle" fill="var(--text-primary)" fontSize="10.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+              <path d="M 360 76 C 400 76, 400 36, 442 36" fill="none" stroke="var(--color-hit)" strokeWidth="2" />
+              <rect x="442" y="12" width="228" height="48" rx="7" fill="var(--bg-surface)" stroke="var(--color-hit)" strokeWidth="1.6" />
+              <text x="556" y="32" textAnchor="middle" fill="var(--text-primary)" fontSize="11" fontWeight="700" fontFamily="JetBrains Mono, monospace">
                 {isRu ? 'Запрос A (базовый)' : 'Request A (baseline)'}
               </text>
-              <text x="554" y="46" textAnchor="middle" fill="var(--text-secondary)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
+              <text x="556" y="49" textAnchor="middle" fill="var(--text-secondary)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
                 {isRu ? 'токены' : 'tokens'} [{sim.radixMatchedTokens}..{sim.totalTokens - 1}]
               </text>
 
-              <path d="M 354 93 C 396 93, 396 132, 440 132" fill="none" stroke="var(--color-drift)" strokeWidth="1.8" />
-              <rect x="440" y="110" width="228" height="44" rx="7" fill="var(--color-drift-soft)" stroke="var(--color-drift)" strokeWidth="1.4" />
-              <text x="554" y="129" textAnchor="middle" fill="var(--text-primary)" fontSize="10.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+              <path d="M 360 102 C 400 102, 400 142, 442 142" fill="none" stroke="var(--color-drift)" strokeWidth="2" />
+              <rect x="442" y="118" width="228" height="48" rx="7" fill="var(--bg-surface)" stroke="var(--color-drift)" strokeWidth="1.6" />
+              <text x="556" y="138" textAnchor="middle" fill="var(--text-primary)" fontSize="11" fontWeight="700" fontFamily="JetBrains Mono, monospace">
                 {isRu ? 'Запрос B (пересчёт)' : 'Request B (recomputed)'}
               </text>
-              <text x="554" y="144" textAnchor="middle" fill="var(--color-drift)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
-                {sim.recomputed} {isRu ? `ток. холодный prefill (vLLM: +${sim.unalignedTail} хвост)` : `tok cold prefill (vLLM: +${sim.unalignedTail} tail)`}
+              <text x="556" y="155" textAnchor="middle" fill="var(--color-drift)" fontSize="9.5" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+                {sim.recomputed}{' '}
+                {isRu ? `ток. cold (vLLM: +${sim.unalignedTail} хвост)` : `tok cold (vLLM: +${sim.unalignedTail} tail)`}
               </text>
             </svg>
           </div>
         )}
       </div>
+
       <figcaption className="mt-2.5 font-mono text-xs leading-relaxed text-[var(--text-muted)]">
         {isRu
           ? 'Рисунок 2.1 — Детерминированная симуляция цепочки хэшей vLLM V1 (H₀ = Hash(root, T₀, cache_salt), далее Hᵢ = Hash(Hᵢ₋₁, Tᵢ)) и токенного совпадения в SGLang RadixAttention при --page-size 1 (в проде с --page-size 16/64 под FA3/FP8/HiCache SGLang также выравнивается по page_size).'

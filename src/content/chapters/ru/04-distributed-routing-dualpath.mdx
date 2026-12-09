@@ -16,7 +16,7 @@ import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
 import RoutingEvictionSimulator from '@/components/simulators/RoutingEvictionSimulator';
-import DualPathDiagram from '@/components/editorial/DualPathDiagram.astro';
+import DualPathInteractive from '@/components/editorial/DualPathInteractive';
 
 <DecisionSummary
   locale="ru"
@@ -96,7 +96,7 @@ import DualPathDiagram from '@/components/editorial/DualPathDiagram.astro';
 - **Путь A:** загрузить KV-блоки запроса напрямую из хранилища через **Storage NIC prefill-узла**.
 - **Путь B:** загрузить KV-блоки запроса через простаивающий **Storage NIC decode-узла**, а затем перебросить их на prefill-GPU по высокоскоростной **RDMA-фабрике вычислений** (InfiniBand / RoCE). На потоке запросов выбор пути по очередям выравнивает загрузку сетевых карт хранилища.
 
-<DualPathDiagram locale="ru" />
+<DualPathInteractive client:visible locale="ru" />
 
 <MarginNote locale="ru" label="Когда PD-дизагрегация оправдана">
 На кластере из 2–4 GPU дизагрегация обычно избыточна: начните с chunked prefill + APC и роутинга с учётом очереди. PD-дизагрегация и DualPath окупаются на многоузловых кластерах, где длинный prefill заметно ломает SLO по задержке генерации (ITL).

@@ -39,6 +39,8 @@ const l4Rdma = mod.calcRoofline('l4', 'qwen3-8b-bf16', 'rdma-400g', 16384, 6);
 assert(l4Rdma.effGBps === 24, `L4 PCIe Gen4 cap (RDMA): expected 24 GB/s, got ${l4Rdma.effGBps}`);
 const qwen32b = mod.ROOFLINE_MODELS.find((m) => m.id === 'qwen3-32b-bf16');
 assert(qwen32b?.attnDim === 8192, `Qwen3-32B attnDim: expected 8192, got ${qwen32b?.attnDim}`);
+const qwen35Hybrid = mod.calcRoofline('h100', 'qwen35-397b-hybrid', 'dram-pcie', 32768, 6);
+assert(qwen35Hybrid.offloadWins && Math.abs(qwen35Hybrid.kvGiB - 0.9375) < 1e-3, `Qwen3.5-397B-A17B hybrid @ 32K: expected offloadWins & 0.9375 GiB, got ${qwen35Hybrid.kvGiB}`);
 
 // 2. Routing Simulator checks
 for (const policy of ['round-robin', 'sticky-session', 'prefix-pure', 'prefix-queue']) {
