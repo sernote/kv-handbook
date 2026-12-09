@@ -178,23 +178,18 @@ const renderedChapters = await Promise.all(
           <!-- Magazine Chapter Opener -->
           <header class="mb-9">
             <div class="flex items-baseline justify-between gap-4">
-              <div class="flex items-center gap-3 font-mono text-xs">
-                <span class="font-editorial text-4xl font-light leading-none text-[var(--text-muted)]">
-                  {String(chapter.data.partNumber).padStart(2, '0')}
-                </span>
-                <span class="tracking-widest uppercase text-[var(--text-muted)]">
+              <div class="flex items-center gap-2.5 font-mono text-xs">
+                <span class="font-semibold tracking-widest uppercase text-[var(--text-muted)]">
                   {dict.ui.partPrefix} {chapter.data.partNumber}
                 </span>
-                <span class="text-[var(--border-subtle)]">·</span>
-                <span
-                  class={
-                    chapter.data.status === 'complete'
-                      ? 'font-semibold text-[var(--color-hit)]'
-                      : 'text-[var(--text-muted)]'
-                  }
-                >
-                  {dict.status[chapter.data.status]}
-                </span>
+                {chapter.data.status !== 'complete' && (
+                  <>
+                    <span class="text-[var(--border-subtle)]">·</span>
+                    <span class="text-[var(--text-muted)]">
+                      {dict.status[chapter.data.status]}
+                    </span>
+                  </>
+                )}
               </div>
 
               <a

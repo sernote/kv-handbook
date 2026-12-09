@@ -106,9 +106,11 @@ const syncedDate = manifest.synced_at.slice(0, 10);
           <span class="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 font-mono font-semibold text-[var(--text-primary)]">
             {dict.ui.partPrefix} {partNumber}
           </span>
-          <span class="rounded-full bg-[var(--color-write-soft)] px-2.5 py-0.5 font-medium text-[var(--color-write)]">
-            {dict.status[status]}
-          </span>
+          {status !== 'complete' && (
+            <span class="rounded-full bg-[var(--color-write-soft)] px-2.5 py-0.5 font-medium text-[var(--color-write)]">
+              {dict.status[status]}
+            </span>
+          )}
           {simulators.map((sim) => (
             <span class="rounded-full bg-[var(--color-hit-soft)] px-2.5 py-0.5 font-medium text-[var(--color-hit)]">
               {dict.editorial.simulatorPlanned}: {sim}
