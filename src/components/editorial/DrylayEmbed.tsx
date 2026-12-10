@@ -46,14 +46,14 @@ const DRYLAY_CASES: Record<string, CaseSpec> = {
     labelBEn: 'B: Timestamp at start',
     labelBRu: 'B: Timestamp в начале',
     bIsBad: true,
-    narrativeAEn: 'Variant A: static prefix keeps 70% of prompt tokens in HBM across LLM-1..3 — TTFT p95 stays at 0.28 s and peak pool load at 54%.',
-    narrativeARu: 'Вариант A: статичный префикс держит 70% промпта в HBM на LLM-1..3 — TTFT p95 остаётся 0,28 с при пике пула 54%.',
-    narrativeBEn: 'Variant B: a per-request timestamp at token #1 drops cache hits to 0%, pushes TTFT p95 to 2.57 s (+819%), and saturates the pool at 97%.',
-    narrativeBRu: 'Вариант B: динамический timestamp в начале роняет кэш до 0%, поднимает TTFT p95 до 2,57 с (+819%) и загоняет пул в 97%.',
+    narrativeAEn: 'Variant A: static prefix keeps 70% cached across LLM-1..3 — TTFT\u00A0p95 stays at 0.28\u00A0s and peak pool load at 54%.',
+    narrativeARu: 'Вариант A: статичный префикс держит 70% в кэше на LLM-1..3 — TTFT\u00A0p95 0,28\u00A0с при пике пула 54%.',
+    narrativeBEn: 'Variant B: a timestamp at token #1 drops cache hits to 0%, pushes TTFT\u00A0p95 to 2.57\u00A0s (+819%), and saturates the pool at 97%.',
+    narrativeBRu: 'Вариант B: timestamp в начале роняет кэш до 0%, поднимает TTFT\u00A0p95 до 2,57\u00A0с (+819%) и загоняет пул в 97%.',
     metrics: [
       { labelEn: 'Prompt from cache', labelRu: 'Промпт из кэша', aEn: '70%', aRu: '70%', bEn: '0%', bRu: '0%', deltaEn: '−100%', deltaRu: '−100%', tone: 'drift' },
       { labelEn: 'TTFT p95', labelRu: 'TTFT p95', aEn: '0.28 s', aRu: '0,28 с', bEn: '2.57 s', bRu: '2,57 с', deltaEn: '+819%', deltaRu: '+819%', tone: 'drift' },
-      { labelEn: 'Peak pool load', labelRu: 'Пик нагрузки пула', aEn: '54%', aRu: '54%', bEn: '97%', bRu: '97%', deltaEn: '+81%', deltaRu: '+81%', tone: 'drift' },
+      { labelEn: 'Peak pool load', labelRu: 'Пик пула', aEn: '54%', aRu: '54%', bEn: '97%', bRu: '97%', deltaEn: '+81%', deltaRu: '+81%', tone: 'drift' },
       { labelEn: '$ per hour', labelRu: '$ в час', aEn: '$15.00', aRu: '$15,00', bEn: '$15.00', bRu: '$15,00', deltaEn: '0%', deltaRu: '0%', tone: 'neutral' },
     ],
   },
@@ -63,14 +63,14 @@ const DRYLAY_CASES: Record<string, CaseSpec> = {
     labelBEn: 'B: Session affinity',
     labelBRu: 'B: Session affinity',
     bIsBad: false,
-    narrativeAEn: 'Variant A: round-robin scatters 6 agent turns across all 3 nodes — peak pool hits 100% and success drops to 61%.',
-    narrativeARu: 'Вариант A: round-robin раскидывает 6 ходов агента по 3 узлам — пул упирается в 100%, а успешность падает до 61%.',
-    narrativeBEn: 'Variant B: keeping all 6 steps on one warm node lifts cache hits from 62% to 86%, cuts TTFT p95 by 80%, and restores 100% success.',
-    narrativeBRu: 'Вариант B: удержание 6 ходов на одном тёплом узле поднимает кэш с 62% до 86%, режет TTFT p95 на 80% и возвращает 100% успешности.',
+    narrativeAEn: 'Variant A: round-robin scatters 6 agent turns across 3 nodes — peak load hits 100% and success drops to 61%.',
+    narrativeARu: 'Вариант A: round-robin раскидывает 6 ходов агента по 3 узлам — пул упирается в 100%, успешность падает до 61%.',
+    narrativeBEn: 'Variant B: pinning 6 steps to one warm node lifts cache hits to 86%, cuts TTFT\u00A0p95 by 80%, and restores 100% success.',
+    narrativeBRu: 'Вариант B: удержание 6 ходов на одном узле поднимает кэш до 86%, режет TTFT\u00A0p95 на 80% и даёт 100% успешности.',
     metrics: [
       { labelEn: 'Prompt from cache', labelRu: 'Промпт из кэша', aEn: '62%', aRu: '62%', bEn: '86%', bRu: '86%', deltaEn: '+38%', deltaRu: '+38%', tone: 'hit' },
-      { labelEn: 'TTFT p95', labelRu: 'TTFT p95', aEn: 'baseline', aRu: 'база', bEn: '−80%', bRu: '−80%', deltaEn: '−80%', deltaRu: '−80%', tone: 'hit' },
-      { labelEn: 'Peak pool load', labelRu: 'Пик нагрузки пула', aEn: '100%', aRu: '100%', bEn: '69%', bRu: '69%', deltaEn: '−31%', deltaRu: '−31%', tone: 'hit' },
+      { labelEn: 'TTFT p95', labelRu: 'TTFT p95', aEn: '1.00×', aRu: '1,00×', bEn: '0.20×', bRu: '0,20×', deltaEn: '−80%', deltaRu: '−80%', tone: 'hit' },
+      { labelEn: 'Peak pool load', labelRu: 'Пик пула', aEn: '100%', aRu: '100%', bEn: '69%', bRu: '69%', deltaEn: '−31%', deltaRu: '−31%', tone: 'hit' },
       { labelEn: 'Success rate', labelRu: 'Успешных', aEn: '61%', aRu: '61%', bEn: '100%', bRu: '100%', deltaEn: '+63%', deltaRu: '+63%', tone: 'hit' },
     ],
   },
@@ -82,8 +82,8 @@ const DRYLAY_CASES: Record<string, CaseSpec> = {
     bIsBad: true,
     narrativeAEn: 'Variant A: stable prefix across the 6-step agent keeps 88% of input cached on the external API — $255/hr.',
     narrativeARu: 'Вариант A: стабильный префикс на 6 шагах агента держит 88% входа в кэше внешнего API — $255/ч.',
-    narrativeBEn: 'Variant B: a dynamic header busts prefix caching to 1%, tripling hourly API spend from $255 to $811 (+218%) and pushing TTFT p95 to 13.0 s.',
-    narrativeBRu: 'Вариант B: динамический заголовок роняет кэш до 1%, утраивая часовой счёт API с $255 до $811 (+218%) и поднимая TTFT p95 до 13,0 с.',
+    narrativeBEn: 'Variant B: a dynamic header busts cache to 1%, tripling API spend ($255 → $811/hr) and pushing TTFT\u00A0p95 to 13.0\u00A0s.',
+    narrativeBRu: 'Вариант B: динамический заголовок роняет кэш до 1%, утраивая счёт ($255 → $811/ч) и поднимая TTFT\u00A0p95 до 13,0\u00A0с.',
     metrics: [
       { labelEn: 'Prompt from cache', labelRu: 'Промпт из кэша', aEn: '88%', aRu: '88%', bEn: '1%', bRu: '1%', deltaEn: '−99%', deltaRu: '−99%', tone: 'drift' },
       { labelEn: '$ per hour', labelRu: '$ в час', aEn: '$255', aRu: '$255', bEn: '$811', bRu: '$811', deltaEn: '+218%', deltaRu: '+218%', tone: 'drift' },
@@ -97,14 +97,14 @@ const DRYLAY_CASES: Record<string, CaseSpec> = {
     labelBEn: 'B: Owned 24/7 GPU',
     labelBRu: 'B: Своя 24/7 GPU',
     bIsBad: true,
-    narrativeAEn: 'Variant A: elastic pay-per-token API scales down automatically during 15% overnight traffic — averaging $3.22/hr.',
+    narrativeAEn: 'Variant A: elastic pay-per-token API scales down during 15% overnight traffic — averaging $3.22/hr.',
     narrativeARu: 'Вариант A: внешний API масштабируется вниз на 15% ночного трафика — средние расходы $3,22/ч.',
-    narrativeBEn: 'Variant B: an always-on GPU cuts TTFT p95 by 70%, but overnight idle drags 24h utilization to 18% — costing $5.00/hr (+55%).',
-    narrativeBRu: 'Вариант B: своя 24/7 GPU режет TTFT p95 на 70%, но ночной простой роняет суточную загрузку до 18% — $5,00/ч (+55%).',
+    narrativeBEn: 'Variant B: an owned GPU cuts TTFT\u00A0p95 by 70%, but overnight idle drags 24h utilization to 18% ($5.00/hr, +55%).',
+    narrativeBRu: 'Вариант B: своя 24/7 GPU режет TTFT\u00A0p95 на 70%, но ночной простой роняет загрузку до 18% ($5,00/ч, +55%).',
     metrics: [
-      { labelEn: '$ per hour (24h avg)', labelRu: '$ в час (ср. 24ч)', aEn: '$3.22', aRu: '$3,22', bEn: '$5.00', bRu: '$5,00', deltaEn: '+55%', deltaRu: '+55%', tone: 'drift' },
-      { labelEn: 'TTFT p95', labelRu: 'TTFT p95', aEn: 'API base', aRu: 'база API', bEn: '−70%', bRu: '−70%', deltaEn: '−70%', deltaRu: '−70%', tone: 'hit' },
-      { labelEn: 'Avg GPU utilization', labelRu: 'Загрузка GPU (24ч)', aEn: 'elastic', aRu: 'по токен.', bEn: '18%', bRu: '18%', deltaEn: 'night idle', deltaRu: 'простой', tone: 'drift' },
+      { labelEn: '$ per hour (24h)', labelRu: '$ в час (24ч)', aEn: '$3.22', aRu: '$3,22', bEn: '$5.00', bRu: '$5,00', deltaEn: '+55%', deltaRu: '+55%', tone: 'drift' },
+      { labelEn: 'TTFT p95', labelRu: 'TTFT p95', aEn: '1.00×', aRu: '1,00×', bEn: '0.30×', bRu: '0,30×', deltaEn: '−70%', deltaRu: '−70%', tone: 'hit' },
+      { labelEn: 'GPU utilization', labelRu: 'Загрузка GPU', aEn: 'elastic', aRu: 'эластично', bEn: '18%', bRu: '18%', deltaEn: 'night idle', deltaRu: 'простой', tone: 'drift' },
     ],
   },
 };
@@ -185,7 +185,7 @@ function CaseTopologySvg({
           const d = `M 240 98 C 266 98, 268 ${cy}, 296 ${cy}`;
           const nodeAccent = n.active ? accent : 'var(--border-strong)';
           return (
-            <g key={n.id} style={{ opacity: n.active ? 1 : 0.35, transition: 'opacity 250ms ease' }}>
+            <g key={n.id} style={{ opacity: n.active ? 1 : 0.5, transition: 'opacity 250ms ease' }}>
               <path
                 d={d}
                 fill="none"
@@ -216,26 +216,26 @@ function CaseTopologySvg({
 
   if (slug === 'agent-api-cache') {
     const accent = isB ? 'var(--color-drift)' : 'var(--color-hit)';
-    const pathApi = 'M 252 94 C 276 94, 278 52, 304 52';
-    const pathTools = 'M 252 102 C 276 102, 278 144, 304 144';
+    const pathApi = 'M 260 94 C 282 94, 282 52, 304 52';
+    const pathTools = 'M 260 102 C 282 102, 282 144, 304 144';
     return (
       <svg viewBox="0 0 440 196" className="w-full h-auto select-none" role="img" aria-label={slug}>
-        <rect x={8} y={74} width={92} height={48} rx={7} fill="var(--bg-surface)" stroke="var(--border-strong)" strokeWidth="1.2" />
-        <text x={54} y={95} textAnchor="middle" fill="var(--text-primary)" fontSize="10" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+        <rect x={8} y={74} width={86} height={48} rx={7} fill="var(--bg-surface)" stroke="var(--border-strong)" strokeWidth="1.2" />
+        <text x={51} y={95} textAnchor="middle" fill="var(--text-primary)" fontSize="10" fontFamily="JetBrains Mono, monospace" fontWeight="700">
           {isRu ? 'Шлюз' : 'Gateway'}
         </text>
-        <text x={54} y={110} textAnchor="middle" fill="var(--text-muted)" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+        <text x={51} y={110} textAnchor="middle" fill="var(--text-muted)" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
           2.1 rps
         </text>
 
-        <line x1={100} y1={98} x2={144} y2={98} stroke={accent} strokeWidth="1.6" />
+        <line x1={94} y1={98} x2={134} y2={98} stroke={accent} strokeWidth="1.6" />
 
-        <rect x={146} y={70} width={106} height={56} rx={7} fill="var(--bg-surface)" stroke={accent} strokeWidth="1.5" />
-        <text x={199} y={93} textAnchor="middle" fill="var(--text-primary)" fontSize="10" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+        <rect x={136} y={70} width={124} height={56} rx={7} fill="var(--bg-surface)" stroke={accent} strokeWidth="1.5" />
+        <text x={198} y={93} textAnchor="middle" fill="var(--text-primary)" fontSize="10" fontFamily="JetBrains Mono, monospace" fontWeight="700">
           {isRu ? 'Агент (6 ходов)' : 'Agent (6 steps)'}
         </text>
-        <text x={199} y={111} textAnchor="middle" fill={accent} fontSize="8.5" fontFamily="JetBrains Mono, monospace" fontWeight="600">
-          {isB ? (isRu ? 'динамич. шапка' : 'dynamic header') : isRu ? 'стабильный префикс' : 'stable prefix'}
+        <text x={198} y={111} textAnchor="middle" fill={accent} fontSize="8.5" fontFamily="JetBrains Mono, monospace" fontWeight="600">
+          {isB ? (isRu ? 'сброс префикса' : 'prefix bust') : isRu ? 'стабильный кэш' : 'warm prefix'}
         </text>
 
         {/* To External API */}
@@ -274,7 +274,7 @@ function CaseTopologySvg({
   // api-vs-gpu-day
   const accent = isB ? 'var(--color-drift)' : 'var(--color-hit)';
   const pathTop = 'M 218 98 C 248 98, 250 52, 286 52';
-  const pathBot = 'M 218 98 C 248 98, 250 144, 286 144';
+  const pathBot = 'M 218 98 C 248 98, 250 146, 286 146';
   const activePath = isB ? pathBot : pathTop;
   return (
     <svg viewBox="0 0 440 196" className="w-full h-auto select-none" role="img" aria-label={slug}>
@@ -296,32 +296,32 @@ function CaseTopologySvg({
 
       {/* Top: External API */}
       <path d={pathTop} fill="none" stroke={!isB ? 'var(--color-hit)' : 'var(--border-strong)'} strokeWidth={!isB ? '1.8' : '1.1'} strokeDasharray={isB ? '3 3' : undefined} />
-      <g style={{ opacity: !isB ? 1 : 0.4, transition: 'opacity 250ms ease' }}>
-        <rect x={288} y={22} width={144} height={60} rx={7} fill="var(--bg-surface)" stroke={!isB ? 'var(--color-hit)' : 'var(--border-strong)'} strokeWidth={!isB ? '1.6' : '1'} />
-        <text x={300} y={42} fill="var(--text-primary)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+      <g style={{ opacity: !isB ? 1 : 0.48, transition: 'opacity 250ms ease' }}>
+        <rect x={288} y={20} width={144} height={60} rx={7} fill="var(--bg-surface)" stroke={!isB ? 'var(--color-hit)' : 'var(--border-strong)'} strokeWidth={!isB ? '1.6' : '1'} />
+        <text x={300} y={40} fill="var(--text-primary)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
           {isRu ? 'Внешний API' : 'External API'}
         </text>
-        <text x={422} y={42} textAnchor="end" fill="var(--color-hit)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+        <text x={422} y={40} textAnchor="end" fill="var(--color-hit)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
           $3.22/h
         </text>
-        <text x={300} y={62} fill="var(--text-muted)" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+        <text x={300} y={60} fill="var(--text-muted)" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
           {isRu ? 'оплата за токены' : 'elastic pay-per-tok'}
         </text>
       </g>
 
       {/* Bottom: Owned 24/7 GPU */}
       <path d={pathBot} fill="none" stroke={isB ? 'var(--color-drift)' : 'var(--border-strong)'} strokeWidth={isB ? '1.8' : '1.1'} strokeDasharray={!isB ? '3 3' : undefined} />
-      <g style={{ opacity: isB ? 1 : 0.4, transition: 'opacity 250ms ease' }}>
-        <rect x={288} y={114} width={144} height={60} rx={7} fill="var(--bg-surface)" stroke={isB ? 'var(--color-drift)' : 'var(--border-strong)'} strokeWidth={isB ? '1.6' : '1'} />
-        <text x={300} y={134} fill="var(--text-primary)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+      <g style={{ opacity: isB ? 1 : 0.48, transition: 'opacity 250ms ease' }}>
+        <rect x={288} y={114} width={144} height={66} rx={7} fill="var(--bg-surface)" stroke={isB ? 'var(--color-drift)' : 'var(--border-strong)'} strokeWidth={isB ? '1.6' : '1'} />
+        <text x={300} y={133} fill="var(--text-primary)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
           {isRu ? 'Своя 24/7 GPU' : 'Owned 24/7 GPU'}
         </text>
-        <text x={422} y={134} textAnchor="end" fill="var(--color-drift)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+        <text x={422} y={133} textAnchor="end" fill="var(--color-drift)" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
           $5.00/h
         </text>
-        <KvMicroSlots x={300} y={145} filled={2} color="var(--color-drift)" />
-        <text x={422} y={152} textAnchor="end" fill="var(--text-muted)" fontSize="8" fontFamily="JetBrains Mono, monospace">
-          18% util
+        <KvMicroSlots x={300} y={144} filled={2} color="var(--color-drift)" />
+        <text x={300} y={168} fill="var(--text-muted)" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+          {isRu ? 'загрузка: 18%' : 'avg util: 18%'}
         </text>
       </g>
 
@@ -406,7 +406,7 @@ export default function DrylayEmbed({
       narrative={narrative}
       caption={
         <>
-          {isRu ? 'Смоделировано в ' : 'Modeled in '}
+          {isRu ? 'Источник модели: ' : 'Source model: '}
           <a
             href={editorHref}
             target="_blank"
@@ -416,71 +416,73 @@ export default function DrylayEmbed({
             Drylay (drylay.tech)
           </a>
           {isRu
-            ? ' — откройте полный стенд, чтобы менять RPS, длину контекста и топологию кластера.'
-            : ' — open the full sandbox to tune RPS, context length, and cluster topology.'}
+            ? ' — интерактивная настройка RPS, контекста и топологии.'
+            : ' — interactive tuning of RPS, context length, and topology.'}
         </>
       }
     >
-      <div className="grid items-center gap-6 lg:grid-cols-[1.12fr_0.88fr]">
+      <div className="grid items-center gap-6 pb-2 lg:grid-cols-[1.12fr_0.88fr]">
         {/* Left: Native Drylay-inspired animated topology */}
         <div>
           <CaseTopologySvg slug={slug} variant={variant} isRu={isRu} animate={animate} />
         </div>
 
-        {/* Right: Crisp A→B Delta Table + Direct Drylay CTA */}
-        <div className="flex flex-col gap-4">
+        {/* Right: Lightweight Hairline A→B Grid + Flush Drylay CTA */}
+        <div className="flex flex-col gap-3.5">
           {spec && (
-            <table className="!my-0 w-full border-collapse font-mono text-xs tabular-nums">
-              <thead>
-                <tr className="border-b border-[var(--border-subtle)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-                  <th className="py-1.5 pr-2 text-left font-medium">{isRu ? 'Метрика' : 'Metric'}</th>
-                  <th className={`px-2 py-1.5 text-right font-medium ${variant === 'A' ? 'text-[var(--text-primary)]' : ''}`}>A</th>
-                  <th className={`px-2 py-1.5 text-right font-medium ${variant === 'B' ? 'text-[var(--text-primary)]' : ''}`}>B</th>
-                  <th className="py-1.5 pl-2 text-right font-medium">Δ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {spec.metrics.map((m) => {
-                  const deltaColor =
-                    m.tone === 'hit'
-                      ? 'text-[var(--color-hit)]'
-                      : m.tone === 'drift'
-                        ? 'text-[var(--color-drift)]'
-                        : 'text-[var(--text-muted)]';
-                  return (
-                    <tr key={m.labelEn} className="border-b border-[var(--border-subtle)]/60">
-                      <td className="py-2 pr-2 font-sans text-xs text-[var(--text-secondary)]">
-                        {isRu ? m.labelRu : m.labelEn}
-                      </td>
-                      <td className={`px-2 py-2 text-right ${variant === 'A' ? 'font-bold text-[var(--text-primary)]' : 'text-[var(--text-muted)]'}`}>
-                        {isRu ? m.aRu : m.aEn}
-                      </td>
-                      <td className={`px-2 py-2 text-right ${variant === 'B' ? 'font-bold text-[var(--text-primary)]' : 'text-[var(--text-muted)]'}`}>
-                        {isRu ? m.bRu : m.bEn}
-                      </td>
-                      <td className={`py-2 pl-2 text-right font-semibold ${deltaColor}`}>
-                        {isRu ? m.deltaRu : m.deltaEn}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div className="font-mono text-xs tabular-nums">
+              <div className="grid grid-cols-[1fr_auto_auto_auto] items-baseline gap-x-4 border-b border-[var(--border-subtle)] pb-1.5 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                <span>{isRu ? 'Метрика' : 'Metric'}</span>
+                <span className={`text-right ${variant === 'A' ? 'font-semibold text-[var(--text-primary)]' : ''}`}>A</span>
+                <span className={`text-right ${variant === 'B' ? 'font-semibold text-[var(--text-primary)]' : ''}`}>B</span>
+                <span className="text-right">Δ</span>
+              </div>
+              {spec.metrics.map((m) => {
+                const deltaColor =
+                  m.tone === 'hit'
+                    ? 'text-[var(--color-hit)]'
+                    : m.tone === 'drift'
+                      ? 'text-[var(--color-drift)]'
+                      : 'text-[var(--text-muted)]';
+                return (
+                  <div
+                    key={m.labelEn}
+                    className="grid grid-cols-[1fr_auto_auto_auto] items-baseline gap-x-4 border-b border-[var(--border-subtle)]/55 py-2"
+                  >
+                    <span className="font-sans text-xs text-[var(--text-secondary)]">
+                      {isRu ? m.labelRu : m.labelEn}
+                    </span>
+                    <span
+                      className={`whitespace-nowrap text-right ${
+                        variant === 'A' ? 'font-bold text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {isRu ? m.aRu : m.aEn}
+                    </span>
+                    <span
+                      className={`whitespace-nowrap text-right ${
+                        variant === 'B' ? 'font-bold text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {isRu ? m.bRu : m.bEn}
+                    </span>
+                    <span className={`whitespace-nowrap text-right font-semibold ${deltaColor}`}>
+                      {isRu ? m.deltaRu : m.deltaEn}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <span className="font-mono text-[11px] text-[var(--text-muted)]">
-              {isRu ? 'Системная модель · Drylay' : 'System model · Drylay'}
-            </span>
-            <a
-              href={editorHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono text-xs font-semibold text-[var(--text-primary)] no-underline transition hover:border-[var(--color-hit)] hover:text-[var(--color-hit)]"
-            >
-              {isRu ? 'Открыть полную модель в Drylay ↗' : 'Open full simulation in Drylay ↗'}
-            </a>
-          </div>
+          <a
+            href={editorHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 font-mono text-xs font-semibold text-[var(--text-primary)] no-underline transition hover:border-[var(--color-hit)] hover:text-[var(--color-hit)]"
+          >
+            {isRu ? 'Открыть полную модель в Drylay ↗' : 'Open full simulation in Drylay ↗'}
+          </a>
         </div>
       </div>
     </FigureStage>
