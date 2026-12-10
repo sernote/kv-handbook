@@ -56,7 +56,7 @@ Three production patterns avoid `AP-4` without bloating tool selection:
 + "messages": [...history, { "role": "user", "content": f"[{now_iso}] {user_msg}" }]
 ```
 
-The opposite extreme hurts just as much: a **static yet bloated catalog of 200–300 MCP tools** (`30–60K` tokens on every request) preserves the hash, but devours KV slots across the cluster and accelerates cross-session LRU thrashing even at 100% tool-prefix hit rate. Enforce a `tools` token budget and TPM cap at the gateway, and move rare schemas behind `search_tools` or deferred loading.
+The opposite extreme hurts just as much: a **static yet bloated catalog of 200–300 MCP tools** (`30–60K` tokens on every request) preserves the hash, but devours KV slots across the cluster and accelerates cross-session LRU thrashing even at 100% tool-prefix hit rate. Enforce a hard token budget on the `tools` block at the gateway and apply the deferred-loading or role-toolset patterns above.
 
 ## Mid-Conversation Reasoning & Effort Changes (AP-15)
 
@@ -99,7 +99,7 @@ When a coding agent approaches the context limit, **how** you compact determines
 | **Cline / OpenCode / Warp** | Tool-list canonicalization + explicit cache breakpoints | Audit dynamic environment metadata (`cwd`, git branch, timestamps) for `AP-1`/`AP-6` |
 
 <Callout locale="en" type="tip" title="Cache is currency, not a religion (when 55–65% hit beats 95%)">
-On inexpensive fast models, intentionally rebuilding a clean fact-based working context every turn while keeping <code>system + tools</code> cached (<strong>55–65% hit rate</strong>) is not an anti-pattern if it prevents long-horizon agent drift. One derailed trajectory with retries costs far more than a 30% missed prefill discount — always optimize <strong>cost per solved task</strong>, not raw hit rate.
+Even when teams track hit rate as a primary metric (as in the table above), cache remains a currency, not a goal in itself. In production agent systems on inexpensive fast models, intentionally rebuilding a clean fact-based working context every turn while keeping <code>system + tools</code> cached (<strong>55–65% hit rate</strong>) is not an anti-pattern if it prevents long-horizon drift. One derailed trajectory with retries costs far more than a ~30% input-bill delta — always optimize <strong>cost per solved task</strong>, not raw hit rate.
 </Callout>
 
 <MarginNote locale="en" label="Tail recitation trick (Manus)">
