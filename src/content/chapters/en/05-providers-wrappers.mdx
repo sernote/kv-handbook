@@ -33,6 +33,10 @@ Managed LLM APIs fall into two operational modes — and several flagship provid
 - **Automatic (implicit) caching:** the provider hashes the prefix automatically with no extra request syntax (OpenAI automatic mode, DeepSeek disk-backed cache, Gemini 4 and Interactions API, xAI; Mistral also documents `prompt_cache_key` for routing affinity). Usually no write surcharge, but shorter/best-effort TTL and strict minimum length (e.g., **1,024 tokens** on OpenAI GPT-5.6+).
 - **Explicit caching:** you place explicit breakpoints or create cache objects (`cache_control` breakpoints — and top-level `cache_control` for automatic placement — on Anthropic; `prompt_cache_options.ttl` (`30m` `1.25×`, `12h` `2.5×`) / `prompt_cache_breakpoint` on OpenAI GPT-5.6+ Responses, distinct from legacy `prompt_cache_retention: "24h"` on pre-5.6 models; `cachePoint` on Bedrock Converse or `cache_control` on native Claude `InvokeModel`; Context Caching objects with storage billing on supported Gemini `generateContent` models). Read multipliers also vary by model (e.g., Anthropic Opus/Sonnet 5.5 use `0.05×`, Haiku 5.5 uses `0.1×`, Fable 5.2 uses `0.025×`).
 
+<Callout locale="en" type="note" title="What you can — and cannot — control in cloud APIs and CLIs">
+Closed frontier APIs do not let you read, offload, hard-<code>pin</code>, or manually evict raw KV tensors in vendor HBM (unlike self-hosted vLLM/SGLang, which expose <code>cache_salt</code> and <code>reset_prefix_cache</code>). Across cloud APIs and CLIs you have <strong>five real levers</strong>: (1) explicit breakpoints (<code>cache_control</code>, <code>prompt_cache_breakpoint</code>, <code>cachePoint</code>), (2) TTL-managed cache objects (<code>cachedContents</code> CRUD in Gemini REST/CLI), (3) paid TTL windows (<code>5m</code>/<code>1h</code> on Anthropic, <code>30m</code>/<code>12h</code> on OpenAI GPT-5.6+), (4) routing affinity (<code>prompt_cache_key</code>), and (5) traffic pre-warming with a minimal <code>max_tokens=1</code> request before a burst.
+</Callout>
+
 <ProviderMatrixWidget client:visible locale="en" />
 
 ## Wrappers, Gateways & Proxy Traps

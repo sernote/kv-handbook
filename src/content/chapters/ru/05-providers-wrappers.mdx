@@ -33,6 +33,10 @@ import UsageJsonAuditor from '@/components/widgets/UsageJsonAuditor';
 - **Автоматическое (неявное, `implicit`) кэширование:** провайдер сам хэширует начало промпта без специальных маркеров (авторежим OpenAI, дисковый кэш DeepSeek, Gemini 4 и Interactions API, xAI; Mistral также документирует `prompt_cache_key` для routing affinity). Обычно без наценки за запись, но с коротким TTL по best effort и строгим порогом длины (например, **1 024 токена** на OpenAI GPT-5.6+).
 - **Явное (`explicit`) кэширование:** вы сами расставляете контрольные точки или создаёте объекты кэша (`cache_control` — включая верхнеуровневый `cache_control` для авторасстановки — у Anthropic; `prompt_cache_options.ttl` (`30m` `1,25×`, `12h` `2,5×`) / `prompt_cache_breakpoint` в OpenAI GPT-5.6+ Responses — отдельно от legacy `prompt_cache_retention: "24h"` на моделях до 5.6; `cachePoint` в Bedrock Converse или `cache_control` в нативном Claude `InvokeModel`; объекты Context Caching с оплатой хранения в поддерживаемых моделях Gemini `generateContent`). Множитель чтения тоже зависит от модели (например, у Anthropic Opus/Sonnet 5.5 это `0,05×`, у Haiku 5.5 — `0,1×`, у Fable 5.2 — `0,025×`).
 
+<Callout locale="ru" type="note" title="Что можно и чего нельзя контролировать в облачных API и CLI">
+В закрытых фронтирных API нельзя читать, выгружать, жёстко закреплять (<code>pin</code>) или вручную сбрасывать сырые KV-тензоры в HBM вендора (в отличие от self-hosted vLLM/SGLang, где доступны <code>cache_salt</code> и <code>reset_prefix_cache</code>). Через API и CLI есть <strong>пять реальных рычагов</strong>: (1) явные контрольные точки (<code>cache_control</code>, <code>prompt_cache_breakpoint</code>, <code>cachePoint</code>), (2) CRUD-объекты кэша с управлением TTL (<code>cachedContents</code> в Gemini REST/CLI), (3) платные окна TTL (<code>5m</code>/<code>1h</code> у Anthropic, <code>30m</code>/<code>12h</code> у OpenAI GPT-5.6+), (4) routing affinity (<code>prompt_cache_key</code>) и (5) прогрев коротким запросом <code>max_tokens=1</code> перед волной трафика.
+</Callout>
+
 <ProviderMatrixWidget client:visible locale="ru" />
 
 ## Ловушки обёрток, шлюзов и прокси

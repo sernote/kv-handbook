@@ -56,6 +56,8 @@ Three production patterns avoid `AP-4` without bloating tool selection:
 + "messages": [...history, { "role": "user", "content": f"[{now_iso}] {user_msg}" }]
 ```
 
+The opposite extreme hurts just as much: a **static yet bloated catalog of 200–300 MCP tools** (`30–60K` tokens on every request) preserves the hash, but devours KV slots across the cluster and accelerates cross-session LRU thrashing even at 100% tool-prefix hit rate. Enforce a `tools` token budget and TPM cap at the gateway, and move rare schemas behind `search_tools` or deferred loading.
+
 ## Mid-Conversation Reasoning & Effort Changes (AP-15)
 
 Teams often try to save cost by routing simple agent steps to `low` effort and hard steps to `high` effort. Toggling top-level `reasoning.effort` or `thinking.budget_tokens` mid-conversation rewrites the request configuration prefix and breaks the cache (`AP-15`; Simulator #5 models full-prefix invalidation as on OpenAI and Claude models that render thinking config ahead of tools/system, whereas models with independent system/tool breakpoints can still retain the static header). On Anthropic <Cite id="anthropic-cache" locale="en" />, also watch the **20-content-block lookback limit** in long tool loops: once a moving breakpoint sits 20+ blocks past the last write, it can miss an otherwise unchanged prefix.
@@ -95,6 +97,10 @@ When a coding agent approaches the context limit, **how** you compact determines
 | **Manus** | Append-only context + logit/state-machine tool masking + filesystem pointers + tail recitation | Treat KV-cache hit rate as a primary production agent metric |
 | **Aider** | `--cache-prompts` + stable repository map placement | Keep repo map stable at the top; append file diffs at the tail |
 | **Cline / OpenCode / Warp** | Tool-list canonicalization + explicit cache breakpoints | Audit dynamic environment metadata (`cwd`, git branch, timestamps) for `AP-1`/`AP-6` |
+
+<Callout locale="en" type="tip" title="Cache is currency, not a religion (when 55–65% hit beats 95%)">
+On inexpensive fast models, intentionally rebuilding a clean fact-based working context every turn while keeping <code>system + tools</code> cached (<strong>55–65% hit rate</strong>) is not an anti-pattern if it prevents long-horizon agent drift. One derailed trajectory with retries costs far more than a 30% missed prefill discount — always optimize <strong>cost per solved task</strong>, not raw hit rate.
+</Callout>
 
 <MarginNote locale="en" label="Tail recitation trick (Manus)">
 Instead of updating a plan or checklist inside the system prompt (which breaks the prefix on every turn), append a short updated TODO summary at the <strong>very end</strong> of the conversation. The model still attends strongly to the tail while the static prefix stays cached across turns.
