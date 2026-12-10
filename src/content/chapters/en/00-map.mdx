@@ -15,7 +15,6 @@ sectionIds: ["mystery-zero-cached", "two-axes-kv-vs-prefix", "five-cache-planes"
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
-import TwoAxesExplorer from '@/components/editorial/TwoAxesExplorer';
 
 <DecisionSummary
   locale="en"
@@ -45,8 +44,6 @@ Much of the confusion in LLM infrastructure comes from treating **KV Cache** and
 
 - **Axis 1 — KV Cache (within one request):** the attention memory mechanism that avoids recomputing Key and Value projections for tokens $1 \dots t-1$ during decode. It governs *what* we store, compress (`MLA`, `GQA`, `FP8`), page (`PagedAttention`), offload (`MFlashKV` 4 KiB NVMe, CPU DRAM), and transfer (`NIXL`, `DualPath`).
 - **Axis 2 — Prefix & Modular Reuse (across requests and turns):** the policy that keeps those KV tensors alive after Request A finishes so Request B can skip redundant prefill (via vLLM hash chains, SGLang radix trees, `CacheBlend`, cache-aware routers, or managed provider APIs).
-
-<TwoAxesExplorer client:visible locale="en" />
 
 Every application-level surprise traces back to KV physics (why did an Anthropic cache expire? finite HBM/DRAM budget; why did a hybrid Mamba model miss? recurrent SSM state boundaries), and every infrastructure innovation (`MFlashKV`, `DualPath`, `llm-d`) exists to make cross-turn reuse cheaper and faster.
 

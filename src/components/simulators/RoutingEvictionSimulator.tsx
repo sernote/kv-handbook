@@ -301,7 +301,7 @@ export default function RoutingEvictionSimulator({ locale }: Props) {
             }}
             title={isRu ? 'Перейти к худшему запросу p99' : 'Jump to worst p99 request'}
           >
-            p99: {sim.p99.toLocaleString(numLocale)} {isRu ? 'мс' : 'ms'} ↗ (#{sim.worstReqIdx})
+            p99: {sim.p99.toLocaleString(numLocale)} {isRu ? 'мс' : 'ms'} · → #{sim.worstReqIdx}
           </button>
         </>
       }
@@ -452,7 +452,7 @@ export default function RoutingEvictionSimulator({ locale }: Props) {
                 stroke={isOverloaded ? 'var(--color-drift)' : 'var(--border-subtle)'}
                 strokeWidth={isOverloaded ? '1.6' : '1'}
               />
-              {rep.queuePrefixes.slice(0, 9).map((qp, qi) => {
+              {rep.queuePrefixes.slice(0, qLen > 9 ? 7 : 9).map((qp, qi) => {
                 const sqSize = replicas === 8 ? 9 : 11;
                 const qx = queueStartX + 6 + qi * (sqSize + 2.5);
                 const qy = cy - sqSize / 2;
@@ -469,6 +469,18 @@ export default function RoutingEvictionSimulator({ locale }: Props) {
                   />
                 );
               })}
+              {qLen > 9 && (
+                <text
+                  x={queueStartX + 6 + 7 * ((replicas === 8 ? 9 : 11) + 2.5) + 3}
+                  y={cy + 3.5}
+                  fill="var(--color-drift)"
+                  fontSize="9.5"
+                  fontFamily="JetBrains Mono, monospace"
+                  fontWeight="700"
+                >
+                  +{qLen - 7}
+                </text>
+              )}
               <text
                 x={queueStartX + 160}
                 y={cy + 3.5}

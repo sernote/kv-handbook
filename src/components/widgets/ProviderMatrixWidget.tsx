@@ -10,11 +10,14 @@ interface Props {
 type PlaneFilter = 'all' | 'provider_prompt' | 'wrapper' | 'engine_kv';
 type ModeFilter = 'all' | 'implicit' | 'explicit' | 'both';
 
+const CORE_IDS = new Set(['openai', 'anthropic', 'gemini', 'deepseek', 'vllm', 'sglang']);
+
 export default function ProviderMatrixWidget({ locale }: Props) {
   const isRu = locale === 'ru';
   const [query, setQuery] = useState('');
   const [plane, setPlane] = useState<PlaneFilter>('all');
   const [mode, setMode] = useState<ModeFilter>('all');
+  const [expanded, setExpanded] = useState(false);
 
   const modeLabel = (m: string) => {
     if (m === 'engine') return isRu ? 'движок' : 'engine';
@@ -50,6 +53,10 @@ export default function ProviderMatrixWidget({ locale }: Props) {
       );
     });
   }, [query, plane, mode, isRu]);
+
+  const hasActiveFilter = query.trim() !== '' || plane !== 'all' || mode !== 'all';
+  const isCollapsed = !expanded && !hasActiveFilter;
+  const visibleRows = isCollapsed ? filtered.filter((p) => CORE_IDS.has(p.id)) : filtered;
 
   return (
     <figure id="sim-providers" className="wide-breakout my-10">
@@ -131,7 +138,7 @@ export default function ProviderMatrixWidget({ locale }: Props) {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
-              {filtered.map((p) => (
+              {visibleRows.map((p) => (
                 <tr key={p.id} className="align-top hover:bg-[var(--bg-subtle)]/50">
                   <td className="py-2.5 pr-3">
                     <a
@@ -210,11 +217,33 @@ export default function ProviderMatrixWidget({ locale }: Props) {
           </table>
         </div>
 
+        {!hasActiveFilter && filtered.length > CORE_IDS.size && (
+          <div className="mt-3 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setExpanded((e) => !e)}
+              className="w-full cursor-pointer rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 font-mono text-xs font-semibold text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            >
+              {expanded
+                ? isRu
+                  ? `Свернуть до ${CORE_IDS.size} основных ▴`
+                  : `Collapse to top ${CORE_IDS.size} ▴`
+                : isRu
+                  ? `Показать все ${providersData.providers.length} провайдеров и движков ▾`
+                  : `Show all ${providersData.providers.length} providers & engines ▾`}
+            </button>
+          </div>
+        )}
+
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3 font-mono text-xs text-[var(--text-muted)]">
           <span>
-            {isRu
-              ? `Показано ${filtered.length} из ${providersData.providers.length}`
-              : `Showing ${filtered.length} of ${providersData.providers.length}`}
+            {isCollapsed
+              ? isRu
+                ? `Показано ${visibleRows.length} из ${providersData.providers.length} (основные)`
+                : `Showing ${visibleRows.length} of ${providersData.providers.length} (core)`
+              : isRu
+                ? `Показано ${filtered.length} из ${providersData.providers.length}`
+                : `Showing ${filtered.length} of ${providersData.providers.length}`}
           </span>
           <span>
             {isRu

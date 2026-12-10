@@ -322,13 +322,21 @@ export default function OffloadRooflineSimulator({ locale }: Props) {
           </text>
         ))}
 
-        {/* Crossover Marker directly on chart */}
+        {/* Crossover Marker directly on chart (label pinned to top, clear of Recompute curve) */}
         {crossX !== null && crossY !== null && (
           <g>
             <line x1={crossX} y1={padT} x2={crossX} y2={H - padB} stroke="var(--color-hit)" strokeWidth="1.1" strokeDasharray="4 3" opacity="0.65" />
             <circle cx={crossX} cy={crossY} r={4.5} fill="var(--color-hit)" stroke="var(--bg-page)" strokeWidth="1.5" />
-            <text x={crossX + 6} y={Math.max(padT + 14, crossY - 8)} fill="var(--color-hit)" fontSize="10" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-              ≈{(crossTok! / 1024).toFixed(1)}K
+            <text
+              x={crossX > W - padR - 64 ? crossX - 6 : crossX + 6}
+              y={padT + 11}
+              textAnchor={crossX > W - padR - 64 ? 'end' : 'start'}
+              fill="var(--color-hit)"
+              fontSize="10"
+              fontFamily="JetBrains Mono, monospace"
+              fontWeight="700"
+            >
+              ≈{(crossTok! / 1024).toLocaleString(numLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}K
             </text>
           </g>
         )}
@@ -359,17 +367,48 @@ export default function OffloadRooflineSimulator({ locale }: Props) {
           {isRu ? 'Чтение KV' : 'KV Restore'}
         </text>
 
-        {/* Draggable Vertical Cursor + DeltaBracket */}
+        {/* Draggable Vertical Cursor + Visible Thumb Handle + DeltaBracket */}
         <line
           x1={xPos(prefixTokens)}
           y1={padT}
           x2={xPos(prefixTokens)}
           y2={H - padB}
           stroke="var(--text-primary)"
-          strokeWidth="1.3"
+          strokeWidth="1.4"
           strokeDasharray="3 2"
-          opacity="0.7"
+          opacity="0.75"
         />
+        {(() => {
+          const cx = xPos(prefixTokens);
+          const pillW = 62;
+          const pillX = Math.max(padL, Math.min(W - padR - pillW, cx - pillW / 2));
+          const pillY = H - padB - 22;
+          return (
+            <g className="cursor-ew-resize">
+              <rect
+                x={pillX}
+                y={pillY}
+                width={pillW}
+                height={18}
+                rx={9}
+                fill="var(--text-primary)"
+                stroke="var(--bg-page)"
+                strokeWidth="1.2"
+              />
+              <text
+                x={pillX + pillW / 2}
+                y={pillY + 12.5}
+                textAnchor="middle"
+                fill="var(--bg-page)"
+                fontSize="9.5"
+                fontFamily="JetBrains Mono, monospace"
+                fontWeight="700"
+              >
+                {`◄ ${prefixK}K ►`}
+              </text>
+            </g>
+          );
+        })()}
         <circle cx={xPos(prefixTokens)} cy={yPos(metrics.recomputeMs)} r={5} fill="var(--color-write)" stroke="var(--bg-page)" strokeWidth="1.6" />
         <circle cx={xPos(prefixTokens)} cy={yPos(metrics.restoreMs)} r={5} fill="var(--color-evict)" stroke="var(--bg-page)" strokeWidth="1.6" />
 

@@ -153,9 +153,9 @@ function CaseTopologySvg({
           { id: 'Node-3', y: 134, active: !isB, filled: isB ? 2 : 4, sub: isB ? 'standby' : 'cold miss' },
         ]
       : [
-          { id: 'LLM-1', y: 14, active: true, filled: isB ? 1 : 7, sub: isB ? 'hit 0% · 97%' : 'hit 66% · 54%' },
-          { id: 'LLM-2', y: 74, active: true, filled: isB ? 1 : 7, sub: isB ? 'hit 0% · 97%' : 'hit 68% · 54%' },
-          { id: 'LLM-3', y: 134, active: true, filled: isB ? 1 : 7, sub: isB ? 'hit 0% · 97%' : 'hit 67% · 54%' },
+          { id: 'LLM-1', y: 14, active: true, filled: isB ? 1 : 7, sub: isB ? (isRu ? '0% hit · загр. 97%' : '0% hit · 97% load') : isRu ? '66% hit · загр. 54%' : '66% hit · 54% load' },
+          { id: 'LLM-2', y: 74, active: true, filled: isB ? 1 : 7, sub: isB ? (isRu ? '0% hit · загр. 97%' : '0% hit · 97% load') : isRu ? '68% hit · загр. 54%' : '68% hit · 54% load' },
+          { id: 'LLM-3', y: 134, active: true, filled: isB ? 1 : 7, sub: isB ? (isRu ? '0% hit · загр. 97%' : '0% hit · 97% load') : isRu ? '67% hit · загр. 54%' : '67% hit · 54% load' },
         ];
 
     return (
@@ -207,6 +207,11 @@ function CaseTopologySvg({
                 {n.sub}
               </text>
               <KvMicroSlots x={310} y={n.y + 28} filled={n.filled} color={nodeAccent} />
+              {i === 0 && (
+                <text x={422} y={n.y + 37} textAnchor="end" fill="var(--text-muted)" fontSize="7.5" fontFamily="JetBrains Mono, monospace">
+                  KV
+                </text>
+              )}
             </g>
           );
         })}

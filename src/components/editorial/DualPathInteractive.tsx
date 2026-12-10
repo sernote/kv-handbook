@@ -217,7 +217,7 @@ export default function DualPathInteractive({ locale }: Props) {
         />
         <text
           x={217}
-          y={166}
+          y={136}
           textAnchor="middle"
           fill={usesPathB ? 'var(--color-hit)' : 'var(--text-muted)'}
           fontSize="9.5"
@@ -330,7 +330,10 @@ export default function DualPathInteractive({ locale }: Props) {
             markerEnd={usesPathB ? 'url(#dp2-arrow-hit)' : 'url(#dp2-arrow-muted)'}
           />
         ) : (
-          <line x1={502} y1={62} x2={566} y2={106} stroke="var(--text-muted)" strokeWidth="1.4" markerEnd="url(#dp2-arrow-muted)" />
+          <g>
+            <line x1={502} y1={62} x2={566} y2={96} stroke="var(--text-muted)" strokeWidth="1.4" markerEnd="url(#dp2-arrow-muted)" />
+            <line x1={566} y1={118} x2={508} y2={152} stroke="var(--text-muted)" strokeWidth="1.4" markerEnd="url(#dp2-arrow-muted)" />
+          </g>
         )}
 
         <rect x={570} y={62} width={176} height={90} rx={8} fill="var(--bg-surface)" stroke={usesPathB ? 'var(--color-hit)' : 'var(--border-strong)'} strokeWidth="1.3" />

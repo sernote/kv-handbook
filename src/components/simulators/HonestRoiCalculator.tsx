@@ -7,6 +7,15 @@ interface Props {
   locale: Locale;
 }
 
+function ruReads(n: number): string {
+  const abs = Math.abs(n) % 100;
+  const last = abs % 10;
+  if (abs >= 11 && abs <= 19) return 'чтений';
+  if (last === 1) return 'чтение';
+  if (last >= 2 && last <= 4) return 'чтения';
+  return 'чтений';
+}
+
 export default function HonestRoiCalculator({ locale }: Props) {
   const isRu = locale === 'ru';
   const numLocale = isRu ? 'ru-RU' : 'en-US';
@@ -116,7 +125,9 @@ export default function HonestRoiCalculator({ locale }: Props) {
       }
       settingsToggle={
         <span className="font-mono text-xs text-[var(--text-muted)]">
-          N_min = {roi.nMinReads} {isRu ? 'чтений' : 'reads'}
+          {isRu
+            ? `Окупаемость: ${roi.nMinReads} ${ruReads(roi.nMinReads)} (N_min)`
+            : `Break-even: ${roi.nMinReads} ${roi.nMinReads === 1 ? 'read' : 'reads'} (N_min)`}
         </span>
       }
       narrative={narrative}
@@ -214,12 +225,20 @@ export default function HonestRoiCalculator({ locale }: Props) {
           </div>
 
           <div className="rounded-lg bg-[var(--bg-subtle)] p-3.5">
-            <div className="font-mono text-xs text-[var(--text-muted)]">{isRu ? 'Эффект в месяц' : 'Monthly Net Delta'}</div>
+            <div className="font-mono text-xs text-[var(--text-muted)]">
+              {roi.monthlyDeltaUsd >= 0
+                ? isRu
+                  ? 'Экономия в месяц'
+                  : 'Monthly Savings'
+                : isRu
+                  ? 'Переплата в месяц'
+                  : 'Monthly Extra Cost'}
+            </div>
             <div
               className="mt-1 font-mono text-2xl font-bold tabular-nums"
               style={{ color: roi.monthlyDeltaUsd >= 0 ? 'var(--color-hit)' : 'var(--color-drift)' }}
             >
-              {roi.monthlyDeltaUsd >= 0 ? '−$' : '+$'}
+              {roi.monthlyDeltaUsd >= 0 ? '$' : '+$'}
               {Math.abs(roi.monthlyDeltaUsd).toLocaleString(numLocale, { maximumFractionDigits: 0 })}
             </div>
             <div className="mt-1 font-mono text-xs text-[var(--text-secondary)] tabular-nums">

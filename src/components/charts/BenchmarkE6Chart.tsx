@@ -89,7 +89,7 @@ export default function BenchmarkE6Chart({ locale }: Props) {
                 : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            FP8 vs BF16 KV (+69.2%)
+            {isRu ? 'FP8 vs BF16 KV (+69,2%)' : 'FP8 vs BF16 KV (+69.2%)'}
           </button>
         </>
       }
@@ -158,6 +158,36 @@ export default function BenchmarkE6Chart({ locale }: Props) {
                 );
               })}
 
+              {/* 576-token hybrid block threshold line between 560 (i=0) and 576 (i=1) */}
+              {(() => {
+                const slotW = plotW / sweep.length;
+                const threshX = padL + slotW;
+                return (
+                  <g>
+                    <line
+                      x1={threshX}
+                      y1={padT - 4}
+                      x2={threshX}
+                      y2={H - padB}
+                      stroke="var(--color-hit)"
+                      strokeWidth="1.2"
+                      strokeDasharray="4 3"
+                      opacity="0.65"
+                    />
+                    <text
+                      x={threshX + 5}
+                      y={padT + 8}
+                      fill="var(--color-hit)"
+                      fontSize="9.5"
+                      fontFamily="JetBrains Mono, monospace"
+                      fontWeight="600"
+                    >
+                      {isRu ? '≥ 576 ток (1 бл.)' : '≥ 576 tok (1 blk)'}
+                    </text>
+                  </g>
+                );
+              })()}
+
               {sweep.map((row, i) => {
                 const slotW = plotW / sweep.length;
                 const barW = Math.min(34, slotW * 0.28);
@@ -177,30 +207,41 @@ export default function BenchmarkE6Chart({ locale }: Props) {
                     onMouseEnter={() => setSelectedHybridIdx(i)}
                     onClick={() => setSelectedHybridIdx(i)}
                   >
-                    {isSel && (
-                      <rect
-                        x={xCold - 6}
-                        y={padT}
-                        width={barW * 2 + 18}
-                        height={plotH + 2}
-                        rx="6"
-                        fill="var(--bg-subtle)"
-                        opacity="0.65"
-                      />
-                    )}
-                    <rect x={xCold} y={yCold} width={barW} height={Math.max(2, H - padB - yCold)} rx="3" fill="var(--color-write)" opacity={isSel ? '1' : '0.82'} />
-                    <rect x={xWarm} y={yWarm} width={barW} height={Math.max(2, H - padB - yWarm)} rx="3" fill={warmColor} opacity={isSel ? '1' : '0.86'} />
+                    <rect x={xCold} y={yCold} width={barW} height={Math.max(2, H - padB - yCold)} rx="3" fill="var(--color-write)" opacity={isSel ? '1' : '0.72'} />
+                    <rect x={xWarm} y={yWarm} width={barW} height={Math.max(2, H - padB - yWarm)} rx="3" fill={warmColor} opacity={isSel ? '1' : '0.78'} />
+                    <text
+                      x={xCold + barW / 2}
+                      y={yCold - 6}
+                      textAnchor="middle"
+                      fill="var(--color-write)"
+                      fontSize="9.5"
+                      fontWeight="600"
+                      fontFamily="JetBrains Mono, monospace"
+                      opacity={isSel ? '1' : '0.8'}
+                    >
+                      {row.cold_ttft_ms.toFixed(0)}
+                    </text>
                     <text
                       x={xWarm + barW / 2}
                       y={yWarm - 6}
                       textAnchor="middle"
                       fill={warmColor}
-                      fontSize="10.5"
+                      fontSize="9.5"
                       fontWeight="700"
                       fontFamily="JetBrains Mono, monospace"
                     >
-                      {row.warm_p50_ms.toFixed(0)}
+                      {`${row.warm_p50_ms.toFixed(0)}${isRu ? 'мс' : 'ms'}`}
                     </text>
+                    {isSel && (
+                      <line
+                        x1={xCold}
+                        y1={H - padB + 3}
+                        x2={xWarm + barW}
+                        y2={H - padB + 3}
+                        stroke={warmColor}
+                        strokeWidth="2"
+                      />
+                    )}
                     <text
                       x={centerX}
                       y={H - 32}
@@ -243,7 +284,7 @@ export default function BenchmarkE6Chart({ locale }: Props) {
                 <thead>
                   <tr className="border-y border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-left">
                     <th className="px-2.5 py-2">{isRu ? 'Общий префикс' : 'Shared prefix'}</th>
-                    <th className="px-2.5 py-2">{isRu ? '⌊S / 576⌋ (расч.)' : '⌊S / 576⌋ (est.)'}</th>
+                    <th className="px-2.5 py-2">{isRu ? 'Полных блоков (÷576)' : 'Full blocks (÷576)'}</th>
                     <th className="px-2.5 py-2">{isRu ? 'Холодный' : 'Cold'}</th>
                     <th className="px-2.5 py-2">{isRu ? 'Тёплый p50 / p95' : 'Warm p50 / p95'}</th>
                   </tr>

@@ -341,6 +341,28 @@ export default function AgentLoopSimulator({ locale }: Props) {
           : 'Figure 6.1 — Top: per-turn cost or tokens; bottom: all 3 cumulative dollar curves simultaneously ($3/$0.30/$3.75/$15 per 1M tokens). Checkpoint /compact bills $0.039 for its turn-9 summary call.'
       }
     >
+      {/* Compact 1-line color legend for stacked bars */}
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-[var(--text-secondary)]">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-xs bg-[var(--color-hit)]" />
+          {isRu ? 'Кэш (0,1×)' : 'Cached (0.1×)'}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-xs bg-[var(--color-write)]" />
+          {isRu ? 'Новая запись (1,25×)' : 'Normal write (1.25×)'}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-xs bg-[var(--color-drift)]" />
+          {isRu ? 'Сброс префикса' : 'Prefix break'}
+        </span>
+        {barUnit === 'usd' && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-xs bg-[var(--text-muted)] opacity-60" />
+            Output
+          </span>
+        )}
+      </div>
+
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="w-full h-auto select-none"
@@ -365,7 +387,11 @@ export default function AgentLoopSimulator({ locale }: Props) {
             <g key={tick}>
               <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--border-subtle)" strokeWidth="1" strokeDasharray={tick === 0 ? undefined : '3 3'} />
               <text x={padL - 8} y={y + 3.5} textAnchor="end" fill="var(--text-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
-                {barUnit === 'usd' ? `$${tick.toFixed(2)}` : tick === 0 ? '0' : `${tick / 1000}K`}
+                {barUnit === 'usd'
+                  ? `$${tick.toLocaleString(numLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                  : tick === 0
+                    ? '0'
+                    : `${tick / 1000}K`}
               </text>
             </g>
           );
@@ -463,7 +489,7 @@ export default function AgentLoopSimulator({ locale }: Props) {
             <g key={tick}>
               <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--border-subtle)" strokeWidth="1" strokeDasharray={tick === 0 ? undefined : '3 3'} />
               <text x={padL - 8} y={y + 3.5} textAnchor="end" fill="var(--text-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
-                ${tick.toFixed(1)}
+                ${tick.toLocaleString(numLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
               </text>
             </g>
           );

@@ -66,7 +66,7 @@ export default function PrefixClinicWidget({ locale }: Props) {
                   : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {isRu ? `Шаг ${s.step}` : `Step ${s.step}`}
+              {isRu ? `Шаг ${idx + 1}` : `Step ${idx + 1}`}
             </button>
           ))}
         </>
@@ -155,7 +155,7 @@ export default function PrefixClinicWidget({ locale }: Props) {
             <div className="mb-1.5 font-mono text-xs font-bold text-[var(--text-primary)]">
               {isRu ? 'Запрос A (org_acme)' : 'Request A (org_acme)'}
             </div>
-            <pre className="!m-0 !border-0 !bg-transparent !p-0 overflow-x-auto font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
+            <pre className="!m-0 !border-0 !bg-transparent !p-0 whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
               <code>
                 {analysis.snippetLinesA.map((line, idx) => (
                   <div
@@ -181,7 +181,7 @@ export default function PrefixClinicWidget({ locale }: Props) {
                   : 'prefix drift'}
               )
             </div>
-            <pre className="!m-0 !border-0 !bg-transparent !p-0 overflow-x-auto font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
+            <pre className="!m-0 !border-0 !bg-transparent !p-0 whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
               <code>
                 {analysis.snippetLinesB.map((line, idx) => {
                   const isDiff = idx === analysis.diffLineIdxInSnippet;

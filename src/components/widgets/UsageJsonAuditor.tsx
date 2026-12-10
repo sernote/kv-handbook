@@ -76,7 +76,7 @@ export default function UsageJsonAuditor({ locale }: Props) {
           </label>
           <textarea
             id="usage-json-input"
-            rows={8}
+            rows={10}
             spellCheck={false}
             value={rawJson}
             onChange={(e) => {
@@ -202,7 +202,7 @@ export default function UsageJsonAuditor({ locale }: Props) {
             </div>
             <div>
               <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-                {isRu ? 'Цена входа (ориентир)' : 'Eff. Input Mult.'}
+                {isRu ? 'Цена входа (при 0,1×)' : 'Eff. Input (at 0.1× read)'}
               </div>
               <div className="mt-0.5 text-sm font-semibold text-[var(--text-primary)]">
                 {audit.effectiveInputMult !== null

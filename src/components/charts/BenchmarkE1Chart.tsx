@@ -153,7 +153,7 @@ export default function BenchmarkE1Chart({ locale }: Props) {
                     onChange={(e) => setShowBs32(e.target.checked)}
                     className="accent-[var(--color-evict)]"
                   />
-                  {isRu ? 'Наложение bs=32' : 'bs=32 overlay'}
+                  {isRu ? 'Наложение bs=32 (≈ совпадает на кратных 32)' : 'bs=32 overlay (overlaps on 32-aligned)'}
                 </label>
               </div>
 
@@ -239,25 +239,31 @@ export default function BenchmarkE1Chart({ locale }: Props) {
                 opacity="0.6"
               />
 
-              {/* Optional bs=32 dashed overlays */}
+              {/* Optional bs=32 dashed overlays + open markers */}
               {showBs32 && (
                 <>
                   <polyline
                     fill="none"
-                    stroke="var(--color-write)"
-                    strokeWidth="1.4"
-                    strokeDasharray="4 4"
-                    opacity="0.6"
+                    stroke="var(--color-evict)"
+                    strokeWidth="1.6"
+                    strokeDasharray="5 4"
+                    opacity="0.85"
                     points={toPolyline(bs32, 'cold_ttft_ms')}
                   />
                   <polyline
                     fill="none"
-                    stroke="var(--color-hit)"
-                    strokeWidth="1.4"
-                    strokeDasharray="4 4"
-                    opacity="0.6"
+                    stroke="var(--color-evict)"
+                    strokeWidth="1.6"
+                    strokeDasharray="5 4"
+                    opacity="0.85"
                     points={toPolyline(bs32, 'warm_p50_ms')}
                   />
+                  {bs32.map((r, i) => (
+                    <g key={`bs32-${r.prefix_tokens}`}>
+                      <circle cx={xPos(i)} cy={yPos(r.cold_ttft_ms)} r={6.5} fill="none" stroke="var(--color-evict)" strokeWidth="1.4" opacity="0.8" />
+                      <circle cx={xPos(i)} cy={yPos(r.warm_p50_ms)} r={6.5} fill="none" stroke="var(--color-evict)" strokeWidth="1.4" opacity="0.8" />
+                    </g>
+                  ))}
                 </>
               )}
 
@@ -375,10 +381,10 @@ export default function BenchmarkE1Chart({ locale }: Props) {
               </span>
             </div>
 
-            {tail16 && tail32 && (
+            {showBs32 && tail16 && tail32 && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--bg-subtle)]/70 px-4 py-2.5 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
                 <span>
-                  {isRu ? 'Невыровненный хвост (4 127 ток): ' : 'Unaligned tail probe (4,127 tok): '}
+                  {isRu ? 'Зонд невыровненного хвоста (4 127 ток, не кратно 16/32): ' : 'Unaligned tail probe (4,127 tok, non-multiple of 16/32): '}
                   <strong>bs=16</strong> → {tail16.expected_tail_loss_tokens} {isRu ? 'ток потерь' : 'tok lost'} ({fmtMs(tail16.warm_p50_ms)}) ·{' '}
                   <strong>bs=32</strong> → {tail32.expected_tail_loss_tokens} {isRu ? 'ток потерь' : 'tok lost'} ({fmtMs(tail32.warm_p50_ms)})
                 </span>

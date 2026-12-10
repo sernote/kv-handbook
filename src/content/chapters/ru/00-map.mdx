@@ -15,7 +15,6 @@ sectionIds: ["mystery-zero-cached", "two-axes-kv-vs-prefix", "five-cache-planes"
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
-import TwoAxesExplorer from '@/components/editorial/TwoAxesExplorer';
 
 <DecisionSummary
   locale="ru"
@@ -45,8 +44,6 @@ import TwoAxesExplorer from '@/components/editorial/TwoAxesExplorer';
 
 - **Ось 1. KV-кэш внутри одного запроса.** Память механизма внимания, которая не даёт модели на каждом шаге генерации $t$ заново считать проекции $K$ и $V$ для токенов $1 \dots t-1$. Здесь решается, *что* мы храним, как сжимаем (`MLA`, `GQA`, `FP8`), раскладываем по блокам (`PagedAttention`), выгружаем на диск или в RAM (`MFlashKV`, CPU DRAM) и пересылаем между узлами (`NIXL`, `DualPath`).
 - **Ось 2. Переиспользование префикса между запросами.** Политика, которая оставляет эти KV-тензоры в памяти после завершения запроса A, чтобы запрос B пропустил повторный prefill. За это отвечают хэш-цепочки vLLM, радикс-дерево SGLang, модульная склейка `CacheBlend`, кэш-роутеры и API провайдеров.
-
-<TwoAxesExplorer client:visible locale="ru" />
 
 Оба уровня жёстко связаны. Когда у Anthropic внезапно «протухает» кэш, причина лежит внизу, в конечном объёме HBM/DRAM. Когда ломается префикс-кэш у гибридной модели Mamba, дело в границах рекуррентного состояния SSM. А инфраструктурные проекты вроде `MFlashKV`, `DualPath` и `llm-d` существуют ради одной прикладной цели: удешевить и ускорить повторное чтение длинного контекста.
 

@@ -147,7 +147,7 @@ export default function HeroKvInteractive({ locale }: Props) {
   });
 
   const W = 640;
-  const H = 304;
+  const H = 286;
   const xStart = 64;
   const xEnd = 624;
 
@@ -202,7 +202,7 @@ export default function HeroKvInteractive({ locale }: Props) {
                     ? isDanger
                       ? 'border-[var(--color-drift)] opacity-100'
                       : 'border-[var(--color-hit)] opacity-100'
-                    : 'border-[var(--border-subtle)] opacity-50 hover:opacity-85'
+                    : 'border-[var(--border-subtle)] opacity-75 hover:opacity-100'
                 }`}
               >
                 <div className="flex items-center gap-2 font-mono text-[11px] font-semibold">
@@ -337,7 +337,7 @@ export default function HeroKvInteractive({ locale }: Props) {
                     fontFamily="JetBrains Mono, monospace"
                     fontWeight="700"
                   >
-                    {`B${b} · H${b}`}
+                    {beat >= 2 ? `B${b} · H${b}` : `B${b}`}
                   </text>
                   <text
                     x={bx + bw / 2}
@@ -406,63 +406,65 @@ export default function HeroKvInteractive({ locale }: Props) {
               </text>
             </g>
 
-            {/* 5. Offload Memory Hierarchy Shelves (illuminated on Beat 05) */}
-            <g style={{ opacity: isOffload ? 1 : 0.26, transition: 'opacity 300ms ease' }}>
-              <line
-                x1={xStart + 65}
-                y1={170}
-                x2={xStart + 65}
-                y2={220}
-                stroke={isOffload ? 'var(--color-evict)' : 'var(--border-strong)'}
-                strokeWidth="1.5"
-                strokeDasharray="3 3"
-              />
-              {isOffload && isPlaying && (
-                <circle r={4} fill="var(--color-evict)">
-                  <animateMotion dur="1.4s" repeatCount="indefinite" path={`M ${xStart + 65} 172 L ${xStart + 65} 220`} />
-                  <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="1.4s" repeatCount="indefinite" />
-                </circle>
-              )}
-              {[
-                { x: xStart, w: 176, title: 'DRAM · Mooncake', sub: 'PCIe Gen5 · async DMA' },
-                { x: xStart + 192, w: 176, title: 'NVMe · MFlashKV', sub: '4 KiB SSD pages · FP8' },
-                { x: xStart + 384, w: 176, title: 'RDMA · DualPath', sub: 'PE + DE NICs · 50/50' },
-              ].map((shelf) => (
-                <g key={shelf.title}>
-                  <rect
-                    x={shelf.x}
-                    y={222}
-                    width={shelf.w}
-                    height={56}
-                    rx={7}
-                    fill="var(--bg-surface)"
-                    stroke={isOffload ? 'var(--color-evict)' : 'var(--border-strong)'}
-                    strokeWidth={isOffload ? '1.6' : '1'}
-                  />
-                  <text
-                    x={shelf.x + shelf.w / 2}
-                    y={246}
-                    textAnchor="middle"
-                    fill="var(--text-primary)"
-                    fontSize="11"
-                    fontFamily="JetBrains Mono, monospace"
-                    fontWeight="700"
-                  >
+            {/* 5. Offload Memory Hierarchy Shelves (rendered cleanly on Beat 05 only) */}
+            {isOffload && (
+              <g style={{ transition: 'opacity 250ms ease' }}>
+                <line
+                  x1={xStart + 65}
+                  y1={170}
+                  x2={xStart + 65}
+                  y2={214}
+                  stroke="var(--color-evict)"
+                  strokeWidth="1.5"
+                  strokeDasharray="3 3"
+                />
+                {isPlaying && (
+                  <circle r={4} fill="var(--color-evict)">
+                    <animateMotion dur="1.4s" repeatCount="indefinite" path={`M ${xStart + 65} 172 L ${xStart + 65} 214`} />
+                    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="1.4s" repeatCount="indefinite" />
+                  </circle>
+                )}
+                {[
+                  { x: xStart, w: 176, title: 'DRAM · Mooncake', sub: 'PCIe Gen5 · async DMA' },
+                  { x: xStart + 192, w: 176, title: 'NVMe · MFlashKV', sub: '4 KiB SSD pages · FP8' },
+                  { x: xStart + 384, w: 176, title: 'RDMA · DualPath', sub: 'PE + DE NICs · 50/50' },
+                ].map((shelf) => (
+                  <g key={shelf.title}>
+                    <rect
+                      x={shelf.x}
+                      y={216}
+                      width={shelf.w}
+                      height={56}
+                      rx={7}
+                      fill="var(--bg-surface)"
+                      stroke="var(--color-evict)"
+                      strokeWidth="1.6"
+                    />
+                    <text
+                      x={shelf.x + shelf.w / 2}
+                      y={240}
+                      textAnchor="middle"
+                      fill="var(--text-primary)"
+                      fontSize="11"
+                      fontFamily="JetBrains Mono, monospace"
+                      fontWeight="700"
+                    >
                     {shelf.title}
                   </text>
-                  <text
-                    x={shelf.x + shelf.w / 2}
-                    y={264}
-                    textAnchor="middle"
-                    fill="var(--text-muted)"
-                    fontSize="9.5"
-                    fontFamily="IBM Plex Sans, sans-serif"
-                  >
-                    {shelf.sub}
-                  </text>
-                </g>
-              ))}
-            </g>
+                    <text
+                      x={shelf.x + shelf.w / 2}
+                      y={258}
+                      textAnchor="middle"
+                      fill="var(--text-muted)"
+                      fontSize="9.5"
+                      fontFamily="IBM Plex Sans, sans-serif"
+                    >
+                      {shelf.sub}
+                    </text>
+                  </g>
+                ))}
+              </g>
+            )}
           </svg>
 
           {/* Mobile-only synced single-sentence caption */}
