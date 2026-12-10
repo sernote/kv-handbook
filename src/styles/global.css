@@ -91,8 +91,7 @@ body {
 .prose-editorial > ol,
 .prose-editorial > h2,
 .prose-editorial > h3,
-.prose-editorial > blockquote,
-.prose-editorial > pre {
+.prose-editorial > blockquote {
   max-width: 68ch;
 }
 
@@ -164,6 +163,24 @@ body {
   margin: 1.5rem 0;
   font-size: 0.86rem;
   line-height: 1.65;
+}
+
+.prose-editorial pre.astro-code {
+  background-color: var(--bg-surface) !important;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html.dark .astro-code,
+html.dark .astro-code span {
+  color: var(--shiki-dark) !important;
+  background-color: transparent !important;
+  font-style: var(--shiki-dark-font-style) !important;
+  font-weight: var(--shiki-dark-font-weight) !important;
+  text-decoration: var(--shiki-dark-text-decoration) !important;
+}
+
+html.dark .prose-editorial pre.astro-code {
+  background-color: var(--bg-surface) !important;
 }
 
 .prose-editorial blockquote {
