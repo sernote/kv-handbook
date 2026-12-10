@@ -9,7 +9,7 @@ status: "complete"
 readingPaths: ["infra"]
 simulators: []
 experiments: ["E6: FP8 KV & Hybrid Block Cliff (Live)"]
-sectionIds: ["kv-memory-math", "attention-evolution", "hybrid-mamba-swa", "quantization-multimodal"]
+sectionIds: ["what-is-cached", "kv-memory-math", "attention-evolution", "hybrid-mamba-swa", "quantization-multimodal"]
 ---
 
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
@@ -25,6 +25,16 @@ import BenchmarkE6Chart from '@/components/charts/BenchmarkE6Chart';
   risk="Hybrid DeltaNet/Mamba models enforce large aligned block grids (576 tokens on Qwen3.5-4B in vLLM 0.35.0): prefixes shorter than one block get 0% cache reuse."
   takeaway="Inspect KV bytes per token and resolved hybrid block_size before picking a model for long-context or multi-turn agent workloads."
 />
+
+## What Is Actually Cached — and Why Old Tokens Are Not Recomputed
+
+A common question from engineers entering this space: *"What actually sits in the cache — the model's previous answer? And when I send `cached prefix + new message`, doesn't the network still run the entire prompt through its weights again?"*
+
+A KV cache stores **neither** finished answer text **nor** raw embeddings — it stores the intermediate per-layer Key ($K$) and Value ($V$) tensors produced after projecting the prefix tokens through $W_K$ and $W_V$. Those earlier tokens never need recomputation because of the **causal attention mask**: in an autoregressive decoder, token $i$ attends only to tokens $1 \dots i$ and never depends on future tokens. Appending 100 new tokens cannot change a single number in the $K, V$ tensors of the preceding 10,000 tokens. Only the **new suffix** runs through $W_Q, W_K, W_V$, and FFN layers; in attention, its queries $Q_{\text{new}}$ simply attend over the concatenated $[K_{\text{cached}}, K_{\text{new}}]$ and $[V_{\text{cached}}, V_{\text{new}}]$.
+
+<Callout locale="en" type="note" title="Myth: a cache hit is completely free">
+Even a 100% HBM prefix hit is not zero-cost: (1) attention over the new suffix $S_{\text{new}}$ still reads the entire cached prefix $S_{\text{prefix}}$ from HBM ($O(S_{\text{new}} \cdot S_{\text{prefix}})$); (2) every generated decode step still streams the full accumulated KV cache out of HBM. A bloated 200K cache therefore still consumes slots and slows decode even at 100% prefix hit.
+</Callout>
 
 ## Prefill vs Decode & KV Memory Arithmetic
 
@@ -50,6 +60,10 @@ The practical impact shows up immediately when you compare real 2026 architectur
 | `deepseek-ai/DeepSeek-V4.1-Flash` <Cite id="deepseek-v41" locale="en" /> | **CED + CSA2** (40L, 4 shared KV source L `[2,8,14,20]` + SWA-128) | **FP4** (E2M1) | `0.87 KiB/tok` (`890 B`) | **0.027 GiB** (`28 MiB`) |
 
 *\*For 3:1 hybrids (`Kimi-K3.1-Pro`, `Qwen4-35B-A3B`, `GLM-5.3-Flash`), the figure reflects the main growing KV path across ~1/4 full/sparse-attention layers (sparse indexer keys add ~0.7–6 KiB/tok depending on compression); the remaining ~3/4 linear layers (KDA / Gated DeltaNet) keep a constant $O(1)$ recurrent state per request. On `DeepSeek-V4.1-Flash`, the global KV footprint (`890 B/tok`, official technical report) combines 4 shared `kv_source_layer_ids`, the Causal Encoder-Decoder (CED) layout, and native FP4 (E2M1) KV quantization — over 200× smaller than classic GQA.*
+
+<Callout locale="en" type="tip" title="Why long-context caching is not a temporary hotfix">
+Skepticism on modest local hardware is understandable: dense BF16 GQA caches blow up VRAM quickly. That is precisely why 2026 architectures already redesigned KV storage — the table above shows a <strong>>200× reduction</strong> (<code>5.875 GiB → 0.625 GiB → 28 MiB</code> at 32K) via 3:1 linear hybrids and cross-layer FP4 KV. Yet the prefill compute for 100K–250K input tokens has not vanished: prefix caching and state checkpoints remain a permanent layer of the stack, just 50–200× lighter.
+</Callout>
 
 ## MHA → GQA/MQA → MLA → Sparse Attention
 

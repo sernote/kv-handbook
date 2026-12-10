@@ -9,7 +9,7 @@ status: "complete"
 readingPaths: ["infra"]
 simulators: ["Multi-Replica Routing & Eviction Cliff Simulator"]
 experiments: []
-sectionIds: ["replica-fragmentation", "router-state-dynamo", "production-routing-gate", "pd-disaggregation-dualpath"]
+sectionIds: ["replica-fragmentation", "router-state-dynamo", "production-routing-gate", "pd-disaggregation-dualpath", "pd-scale-playbook"]
 ---
 
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
@@ -109,6 +109,15 @@ In long-context agentic workloads with high external KV hit rates, however, clas
 - **Path B:** load the request's KV blocks through an idle **Decode Storage NIC**, then forward them to the Prefill GPU over the high-bandwidth **RDMA compute fabric** (InfiniBand / RoCE). Across a stream of requests, choosing Path A or Path B based on live queue load balances aggregate storage-NIC utilization.
 
 <DualPathInteractive client:visible locale="en" />
+
+## Production Scale Playbook: 165:1 Traffic, PD Triggers & Mixed-Pool Isolation
+
+At cluster scale (dozens to hundreds of H200 / B300 GPUs), inference economics look completely different from a single-node benchmark. Live agentic fleets routinely hit **`26:1`–`165:1`** input-to-output token ratios: decode is almost free, budget burns on prefill, and every percentage point of cache hit rate saves dozens of GPUs. PD disaggregation looks obvious on paper at `165:1`, yet rolling it out on live mixed traffic comes down to four concrete operational decisions:
+
+1. **When to actually turn on PD disaggregation:** do not switch for elegance alone — wait until three triggers hold together: sustained `input:output > 15–20:1`, client `p99` ITL violations even with `chunked prefill` enabled, and at least ≥ 2 nodes (8–16+ GPUs) over fast RDMA/NVLink so you can run an asymmetric `P:D` ratio (e.g., `3:1` or `4:1`) with failover headroom.
+2. **Separating agentic vs chat traffic (and where to route long inputs):** never mix short interactive chat (`2K in / 500 out`, strict ITL SLO) and 200K agents in one shared pool. Split traffic at the **L7 gateway / EPP router** by product class and prompt length (`prompt_tokens`): short requests (`< 8–16K`) stay on a low-overhead co-located pool without RDMA KV-transfer latency, while long inputs (`> 16–32K`) route to dedicated prefill nodes (in heterogeneous fleets, high-FLOP B200/B300 prefill nodes transferring KV over NIXL/RDMA to H200 decode nodes).
+3. **Quotas so one agent never starves the pool:** cap products not only on RPM/TPM, but on **active KV tokens in slots (`max_concurrent_kv_tokens`)**. Enforce a hard context ceiling paired with `/compact` (compacting at 64K–128K is almost always cheaper than holding a 250K tail that evicts dozens of neighboring warm sessions) and separate priority queues.
+4. **Migrating live revenue traffic without breaking it:** never flip the whole cluster at once. Carve out one prefill-heavy agent class into a canary PD pool while keeping revenue chat on the proven co-located pool, verify through the `Routing Outcome Gate` (`p99` TTFT + `p99` ITL + stream aborts + failover recovery), and only then rebalance the `P:D` ratio.
 
 <MarginNote locale="en" label="When PD disaggregation pays off">
 Do not jump to PD disaggregation on a 2–4 GPU cluster. Start with single-node chunked prefill + APC, then add queue-weighted prefix routing. PD disaggregation and DualPath pay off once long-prefill interference demonstrably breaks decode ITL SLOs at multi-node scale.
