@@ -47,12 +47,20 @@ On hybrid architectures (Sliding Window Attention or Mamba/DeltaNet, covered in 
 
 ## Interactive Lab: Break & Inspect the Prefix
 
-Use Simulator #1 below to compare block hash chains against radix trees. Try three quick scenarios:
-1. Click **AP-1: Timestamp** — watch a single change at token 3 turn the entire downstream chain coral (`0%` hit).
-2. Switch between `block_size = 8`, `16`, and `32` on **AP-3: Space / BPE** — notice how larger blocks increase unaligned tail loss in vLLM, while **SGLang (RadixAttention)** matches down to the exact diverging token.
-3. Click **`cache_salt` (Tenant B)** — identical tokens, `0%` cross-tenant reuse.
+Back to our 15-turn agent service from Part 0 whose `cached_tokens` stayed pinned at zero. Before touching the controls below, test your intuition: two 64-token requests differ by a single token, with vLLM `block_size = 16`. **How many tokens stay cached if the edit lands on token #15? What if it moves one token right, to #16?** Make your prediction, drag the marker in the lab, then test `AP-1: Timestamp` and `cache_salt`.
 
 <KvBlockHashSimulator client:visible locale="en" />
+
+<details class="predict-reveal">
+<summary>Check your prediction (3 key scenarios)</summary>
+<div class="reveal-body">
+
+1. **Token #15 vs #16 (`block_size = 16`):** an edit at token `#15` breaks Block `B0`, so vLLM caches **`0 / 64`** tokens (while SGLang at `ps=1` salvages 15). Stepping one token right to `#16` immediately unlocks all of Block `B0` (**`16 / 64`**, `25%`).
+2. **AP-1: Timestamp:** a single change at token 3 turns the entire downstream hash chain coral (`0%` hit).
+3. **`cache_salt` (Tenant B):** identical tokens byte-for-byte, `0%` cross-tenant reuse.
+
+</div>
+</details>
 
 <DrylayEmbed
   client:visible
@@ -92,7 +100,7 @@ We ran **Experiment E1** (`notebooks/e1_vllm_apc_block_sweep.py`) on a single **
 
 Three concrete observations from the measured curves:
 1. **Offline single-token call latency stays nearly flat on warm hits while cold prefill climbs steeply:** E1 times synchronous `LLM.generate(max_tokens=1)` end-to-end (including a ~73 ms host/IPC floor, not streaming server TTFT). At 16K tokens (`block_size = 16`), cold latency is **5,790.5 ms** vs warm **96.9 ms** `p50` (`97.5 ms` `p95`, **59.8× speedup**). From 1K to 4K, cold prefill scales nearly linearly (GEMM-bound at ~0.29 ms/tok); quadratic attention visibly bends the curve between 8K and 16K (~0.35 ms/tok).
-2. **`block_size = 16` vs `32`:** on aligned 16K prefixes, `block_size = 32` is ~1.8 ms faster on warm reads (`95.1 ms` vs `96.9 ms`), while the sequential second pass (`bs = 32`) ran 7–11% slower on cold prefill (`6,185 ms` vs `5,790 ms`) due to 72W L4 thermal throttling — do not read `65.0×` as a `bs = 32` win. On the unaligned `4,127`-token probe (`4,096 + 31`), `block_size = 16` recomputes 15 tail tokens (`78.4 ms`) while `block_size = 32` recomputes 31 tail tokens (`78.7 ms`); keep `block_size = 16` as the default.
+2. **`block_size = 16` vs `32` — and a classic benchmarking trap caught in our own L4 run:** on aligned 16K prefixes, `block_size = 32` is ~1.8 ms faster on warm reads (`95.1 ms` vs `96.9 ms`), yet on paper it showed a tempting `65.0×` vs `59.8×` speedup. Checking the cold baseline broke the illusion: the sequential second pass (`bs = 32`) ran 7–11% slower on cold prefill (`6,185 ms` vs `5,790 ms`) due to 72W L4 thermal throttling. On the unaligned `4,127`-token probe (`4,096 + 31`), `block_size = 16` recomputes 15 tail tokens (`78.4 ms`) while `block_size = 32` recomputes 31 tail tokens (`78.7 ms`); keep `block_size = 16` as the default.
 3. **Mid-prefix drift scales linearly with position:** changing **one single token** at 0% of a warmed 4K prefix (`78.2 ms` warm) immediately jumps TTFT back to **1,239.3 ms** (full cold baseline `1,231.5 ms`). Moving that single change to 50% cuts it to **712.0 ms**; moving it to 95% brings it down to **124.2 ms**. Every dynamic token pushed *later* directly buys back prefill latency.
 
 ## Tokenization, Chat Templates & Serialization Drift (AP-2 / AP-3)

@@ -74,15 +74,14 @@ Attention design over the past three years has largely been a campaign against t
 
 ## Hybrid & Recurrent Models (SWA, Mamba, Linear Attention)
 
-Hybrid architectures — combining linear/recurrent layers (Mamba or Gated DeltaNet) with periodic full-attention layers, or mixing Sliding Window Attention (SWA) with global attention — slash long-context memory, but introduce a major prefix-caching trap.
+In **Experiment E6** (`notebooks/e6_fp8_hybrid_kv.py`) on a single **NVIDIA L4 (24 GB)** running **vLLM `0.35.0`** (`Qwen/Qwen3.5-4B`, CUDA Graphs, measuring single-token offline `LLM.generate(max_tokens=1)` latency), we grew the shared prefix by 560 tokens — from **2,304** to **2,864**. Warm latency jumped **2.6× slower** (**47.2 ms → 121.9 ms**). Earlier in the same sweep, adding just 16 shared tokens (**560 → 576**) had cut latency nearly **3×** (**116.9 ms → 46.1 ms**). Why?
 
-Unlike pure attention KV blocks, **recurrent SSM/DeltaNet states cannot be sliced arbitrarily at every 16 tokens**. In vLLM V1, the Hybrid KV Cache Manager <Cite id="vllm-apc" locale="en" /> groups layers into separate `KVCacheGroups` and aligns `scheduler_block_size` to a much larger common unit so recurrent checkpoints stay consistent across groups (unless sub-block shared-prefix checkpoints such as `--enable-mamba-shared-prefix-checkpoint` are enabled).
+The answer lies in hybrid architectures that combine linear/recurrent layers (Mamba or Gated DeltaNet) with periodic full-attention or Sliding Window Attention (SWA) layers. Unlike pure attention KV blocks, **recurrent SSM/DeltaNet states cannot be sliced arbitrarily at every 16 tokens**. In vLLM V1, the Hybrid KV Cache Manager <Cite id="vllm-apc" locale="en" /> groups layers into separate `KVCacheGroups` and aligns `scheduler_block_size` to a much larger common unit so recurrent checkpoints stay consistent across groups (unless sub-block shared-prefix checkpoints such as `--enable-mamba-shared-prefix-checkpoint` are enabled).
 
-We measured this exact behavior live in **Experiment E6** (`notebooks/e6_fp8_hybrid_kv.py`) on a single **NVIDIA L4 (24 GB)** with **vLLM `0.35.0`** (`enforce_eager=False`, CUDA Graphs, measuring single-token offline `LLM.generate(max_tokens=1)` call latency):
-- On **`Qwen/Qwen3.5-4B`** (hybrid Gated DeltaNet + Attention), vLLM V1 resolved **`cache_config.block_size = 576` tokens** (not 16).
-- At **560 shared prefix tokens** (16 tokens short of one full block — even though `560 + 32` suffix = `592` tokens can populate one block on a cold call, changing the 32-token suffix leaves **0 shared full 576-token blocks**), warm call latency stayed at **116.9 ms** vs **115.4 ms** cold (**0.99×**).
-- Adding 16 shared tokens to reach **576 tokens** unlocked block 0 immediately: warm latency dropped to **46.1 ms** (**2.87×**), holding flat at **46.4 ms** (2 blocks) and **47.2 ms** (4 blocks, **8.12×**).
-- On an unaligned **2,864-token** prefix (`4 × 576 + 560`), recomputing the 560-token unaligned tail jumped warm latency from **47.2 ms** back up to **121.9 ms** (+2.6×).
+On `Qwen/Qwen3.5-4B`, vLLM V1 resolved **`cache_config.block_size = 576` tokens** instead of 16 — explaining every point on the curve:
+- **560 shared tokens** (16 tokens short of one full block — even though `560 + 32` suffix = `592` tokens can populate one block on a cold call, changing the suffix leaves **0 shared full 576-token blocks**): warm call latency stayed at **116.9 ms** vs **115.4 ms** cold (**0.99×**).
+- **576 shared tokens:** block 0 unlocked immediately — warm latency dropped to **46.1 ms** (**2.87×**) and held flat at **46.4 ms** (2 blocks) and **47.2 ms** (4 blocks, **8.12×**).
+- **2,864 shared tokens** (`4 × 576 + 560`): recomputing the 560-token unaligned tail jumped warm latency from **47.2 ms** back up to **121.9 ms** (+2.6×).
 
 <BenchmarkE6Chart client:visible locale="en" />
 

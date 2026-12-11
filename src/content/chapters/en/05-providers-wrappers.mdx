@@ -59,7 +59,7 @@ Compare finished task cost on the same model and dataset: standard API with meas
 
 ## The Usage Evidence Contract
 
-Every audit fails if telemetry cannot distinguish **zero cache hits** from **missing data**. Enforce four rules in your usage normalizer:
+Even after fixing the prompt, engine, and router on our agent service, a broken usage denominator or stripped `prompt_tokens_details` field can still make a healthy 90% cache look like `0%` on a dashboard — or hide a broken one. Enforce four rules in your usage normalizer:
 1. **Separate inclusive from additive denominators:**
    - **Inclusive (`OpenAI` <Cite id="openai-cache" locale="en" />, `Gemini` <Cite id="gemini-cache" locale="en" />, `DeepSeek`):** `prompt_tokens_details.cached_tokens` (OpenAI Chat), `input_tokens_details.cached_tokens` (OpenAI Responses), `usageMetadata.cachedContentTokenCount` (Gemini `generateContent`), `usage.total_cached_tokens` (Gemini Interactions), and `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens` (DeepSeek, summing to total prompt tokens) all partition total input tokens. When OpenAI reports paid writes (`cache_write_tokens` where exposed), ordinary input = total input − cached reads − cache writes.
    - **Additive (`Anthropic` <Cite id="anthropic-cache" locale="en" />):** `cache_read_input_tokens` and `cache_creation_input_tokens` are reported *on top of* uncached `input_tokens`. Total input = `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`.

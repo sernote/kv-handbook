@@ -38,6 +38,8 @@ Take a simple worked example. A route sends **4,000 input tokens** (3,600 cached
 
 A 90% cache hit rate produced a **36% total cost reduction**. If output grows to 2,500 tokens (common for reasoning models), the same 90% hit rate yields only **~19% total savings**. That is why this handbook treats **effective cost** and **end-to-end latency**, not raw hit rate, as the ground truth.
 
+Across all eight parts, we will follow one recurring **15-turn agent service** and watch how the same engineering decision changes meaning at each layer of the stack: from `cached_tokens = 0` caused by a timestamp and KV block boundaries, through storage offload, multi-replica queues, usage telemetry, and compaction, all the way to the final bill.
+
 ## Two Axes: KV Cache vs Prefix Reuse
 
 Much of the confusion in LLM infrastructure comes from treating **KV Cache** and **Prefix Caching** as synonyms — or studying them in two disconnected worlds. They are two orthogonal axes of the same physical object:

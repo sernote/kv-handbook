@@ -28,7 +28,7 @@ import OffloadRooflineSimulator from '@/components/simulators/OffloadRooflineSim
 
 ## The Recompute vs Transfer Roofline
 
-Once a prefix is evicted from GPU HBM, keeping it in host DRAM, local NVMe, or a cluster KV store gives you a second chance to skip prefill. That option is not free. **Finding a cached block is only half the battle** — the engine still has to locate it, schedule the transfer, move the bytes back onto the GPU, and wait until the tensor is ready.
+Once our agent service keeps its prefix intact in Part 2, it hits the next wall: GPU HBM fills up and evicts older blocks. Keeping evicted KV in host DRAM, local NVMe, or a cluster KV store gives you a second chance to skip prefill. That option is not free. **Finding a cached block is only half the battle** — the engine still has to locate it, schedule the transfer, move the bytes back onto the GPU, and wait until the tensor is ready.
 
 Some of that work can overlap asynchronously with other requests. What governs user-visible TTFT is therefore the **remaining latency on the critical path**, not the sum of every timer in a debug log. Every offload decision compares two concrete paths:
 - **Restore path:** wait for storage lookup + interconnect transfer (`PCIe`, `NVMe`, `RDMA`, or `S3`) + HBM copy.
@@ -39,12 +39,20 @@ Three practical consequences follow immediately:
 2. **What decides offload vs recompute is KV bytes per prefill FLOP, not bytes per token.** Because restore races against recompute ($\approx M_{\text{KV}} / (2 \cdot N_{\text{active}})$), a heavier model with expensive prefill like `Qwen3-32B` (`~4.1 KB/GFLOP`) is roughly 2.2× *more* offload-friendly than `Qwen3-8B BF16` (`~9.2 KB/GFLOP`). At fixed compute, FP8 KV (`~4.6 KB/GFLOP`), hybrid MLA (`Kimi-K3.1-Pro`, `~0.13 KB/GFLOP`), and cross-layer FP4 KV (`DeepSeek-V4.1-Flash`, `~0.06 KB/GFLOP` — where even S3 beats cold prefill) push the crossover overwhelmingly in favor of offloading.
 3. **Never ignore the write path.** If you only look at successful cache loads, you miss the CPU, DRAM, PCIe, and network bandwidth spent saving blocks that nobody reads again.
 
+Test your intuition below: **`1× NVIDIA H100 SXM`**, **`Qwen3-8B BF16`**, **`16K`** prefix, **`S3 (2.5 GB/s)`**. If that cached prefix is read **20 times** instead of once, does S3 offload finally pay off — or do losses grow worse? Make a prediction, then slide `R` from `1×` to `20×`.
+
 <OffloadRooflineSimulator client:visible locale="en" />
 
-Try three quick experiments in Simulator #2 above:
-1. Keep **1× NVIDIA H100 SXM** + **Qwen3-8B · GQA BF16** + **Object Store / S3 (2.5 GB/s)** at **16K tokens**: recompute (`~632 ms`) beats S3 restore (`~991 ms`).
-2. Switch the model to **Kimi-K3.1-Pro · Hybrid MLA+KDA BF16 (27 KiB/tok · DP-attn rank)** (modeled per DP-attention H100 rank; or test **Qwen4-35B-A3B** on L4 and **DeepSeek-V4.1-Flash** even against S3) and the tier to **Host CPU DRAM (PCIe Gen4/Gen5)** at **32K tokens**: offload wins cleanly across the curve.
-3. Drag **Reads per write (R)** down to `1×` or `2×`: watch the net balance (`R × (T_recompute − T_read) − T_write`) drop as write-once churn eats back the read savings.
+<details class="predict-reveal">
+<summary>Check your prediction (3 key scenarios)</summary>
+<div class="reveal-body">
+
+1. **`1× H100` + `Qwen3-8B BF16` + `S3 (2.5 GB/s)` at `16K`:** recompute (`~632 ms`) beats S3 restore (`~991 ms`). Because every read is slower than recomputing, raising `R` from `1×` to `20×` deepens the net balance `R × (T_recompute − T_read) − T_write` from **`−1.76 s`** down to **`−8.59 s`**.
+2. **Switch the model to `Kimi-K3.1-Pro` (`27 KiB/tok`) or `DeepSeek-V4.1-Flash` and the tier to `Host CPU DRAM` (`32K`):** offload wins cleanly across the entire curve.
+3. **Drag `R` down to `1×` on fast DRAM:** even when restore beats recompute, write-once churn can eat back the gain — keep this equation in mind, because Part 7 solves the exact same balance in dollars.
+
+</div>
+</details>
 
 ## Case Study: MiniMax MFlashKV (Storage–Model Co-Design)
 

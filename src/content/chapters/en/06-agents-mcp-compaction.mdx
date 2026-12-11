@@ -62,9 +62,21 @@ The opposite extreme hurts just as much: a **static yet bloated catalog of 200�
 
 Teams often try to save cost by routing simple agent steps to `low` effort and hard steps to `high` effort. Toggling top-level `reasoning.effort` or `thinking.budget_tokens` mid-conversation rewrites the request configuration prefix and breaks the cache (`AP-15`; Simulator #5 models full-prefix invalidation as on OpenAI and Claude models that render thinking config ahead of tools/system, whereas models with independent system/tool breakpoints can still retain the static header). On Anthropic <Cite id="anthropic-cache" locale="en" />, also watch the **20-content-block lookback limit** in long tool loops: once a moving breakpoint sits 20+ blocks past the last write, it can miss an otherwise unchanged prefix.
 
-<Callout locale="en" type="warning" title="AP-15: Use native mid-conversation effort updates where supported">
-Hold top-level effort constant inside a cached conversation. On standard single-agent <code>gpt-6</code> / <code>gpt-6-astra</code> / <code>gpt-6-sol</code> / <code>gpt-6-luna</code> / <code>gpt-6.1-sol</code> routes, append a <code>configuration_update</code> input item (never in <code>pro mode</code>; during stateless compaction, preserve the returned compaction item and any following <code>configuration_update</code> in order). On supported Claude 5 / 5.1 / 5.2 / 5.5 models, append a <code>role: system</code> message with empty <code>content</code> and <code>output_config.effort</code> using the <code>mid-conversation-output-config-2026-07-01</code> beta header (on <code>claude-sonnet-5-5</code> and <code>claude-haiku-5-5</code>, vary effort only under <code>adaptive thinking</code> — never under <code>between_tools</code> or <code>disabled</code> thinking; note that compacting away that system message reverts later turns to the top-level or model default effort).
+<Callout locale="en" type="warning" title="AP-15: Keep top-level effort fixed inside a cached conversation">
+Hold top-level <code>reasoning.effort</code> / <code>thinking.budget_tokens</code> constant across the session. When a step genuinely needs a different reasoning budget, switch it only through the provider's native in-conversation mechanism that leaves the static prefix untouched — and make sure history compaction does not drop that override message and silently revert later turns.
 </Callout>
+
+<details class="predict-reveal">
+<summary>Vendor-specific AP-15 wire details (OpenAI / Anthropic)</summary>
+<div class="reveal-body">
+
+- **OpenAI (standard single-agent mode, `gpt-6` / `gpt-6.1` families):** append a `configuration_update` input item (never in `pro mode`; during stateless compaction, preserve the returned compaction item and any following `configuration_update` in order).
+- **Anthropic (supported Claude 5.x models):** append a `role: system` message with empty `content` and `output_config.effort`, passing the `mid-conversation-output-config-2026-07-01` beta header (on `claude-sonnet-5-5` and `claude-haiku-5-5`, vary effort only under `adaptive thinking` — never under `between_tools` or `disabled`).
+
+</div>
+</details>
+
+Test your intuition first: our agent runs **`15` turns**. You have three options: keep the full history (**Append-Only**), trim old turns on every step (**Rolling Window** — 19% fewer input tokens!), or summarize once at turn 9 (**Checkpoint `/compact`**). **Which strategy produces the lowest total bill?** Make a prediction and switch tabs below.
 
 <AgentLoopSimulator client:visible locale="en" />
 
@@ -78,10 +90,16 @@ Hold top-level effort constant inside a cached conversation. On standard single-
   summaryRu="Переключите A → B в правой панели: потеря префикс-кэша роняет долю кэша с 88% до 1% и поднимает часовой счёт API с $255 до $811 (+218%)."
 />
 
-Try three concrete checks in Simulator #5 above:
-1. Start on **Append-Only** (**`$0.306`**, **`90%`** cached read share) and switch to **Rolling Window**: even when the `12K` static prefix stays warm, rewriting `9K` of history on turns `7–15` lifts trajectory cost to **`$0.518`** (**`1.70×`**) despite 19% fewer total input tokens.
-2. Switch to **Checkpoint `/compact`**: compacting once at turn 9 preserves the `12K` static prefix (`87%` read share) and cuts cost sharply versus rolling-window (**`$0.331`** vs `$0.518`). Because the simulator bills the `$0.039` summary generation call upfront, checkpoint compaction beats raw append-only (`$0.306`) only on longer sessions or near the context ceiling.
-3. On **Append-Only**, toggle **MCP Tool Drift (AP-4)** and **Effort Toggle (AP-15)**: just 5 mid-loop resets push cost to **`$0.689`** (**`2.25×`**, `60%` read share) at the exact same output token count.
+<details class="predict-reveal">
+<summary>Check your prediction (3 key scenarios)</summary>
+<div class="reveal-body">
+
+1. **Append-Only (`$0.306`, `90%` read share) vs Rolling Window (`$0.518`, `1.70×`):** even with the `12K` static prefix intact, rewriting `9K` of history on turns `7–15` makes the “shorter” prompt **70% more expensive** despite 19% fewer input tokens.
+2. **Checkpoint `/compact` (`$0.331`, `87%` read share):** compacting once at turn 9 beats rolling-window sharply (`$0.331` vs `$0.518`), while billing the `$0.039` summary call upfront means it overtakes raw append-only (`$0.306`) only on longer sessions or near the context ceiling.
+3. **MCP Tool Drift (`AP-4`) + Effort Toggle (`AP-15`) on Append-Only:** just 5 mid-loop resets push cost to **`$0.689`** (**`2.25×`**, `60%` read share) at the exact same output count.
+
+</div>
+</details>
 
 ## Cache-Preserving Compaction & Real AI Harness Architectures
 
