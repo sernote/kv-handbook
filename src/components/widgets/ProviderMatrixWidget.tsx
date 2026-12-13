@@ -1,257 +1,163 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import { ArrowUpRight, Check, ChevronDown, Minus } from 'lucide-react';
 import type { Locale } from '@/i18n';
 import providersData from '@/data/providers.json';
 import manifest from '@/data/synced/manifest.json';
+import FigureStage, { Choices } from '@/components/figures/FigureStage';
+import { CatalogSearch, NoMatches } from './CatalogTools';
 
-interface Props {
-  locale: Locale;
-}
+type Plane = 'all' | 'provider_prompt' | 'wrapper' | 'engine_kv';
+type Mode = 'all' | 'implicit' | 'explicit' | 'both';
+const core = new Set(['openai', 'anthropic', 'gemini', 'deepseek', 'vllm', 'sglang']);
+const providers = providersData.providers;
 
-type PlaneFilter = 'all' | 'provider_prompt' | 'wrapper' | 'engine_kv';
-type ModeFilter = 'all' | 'implicit' | 'explicit' | 'both';
-
-const CORE_IDS = new Set(['openai', 'anthropic', 'gemini', 'deepseek', 'vllm', 'sglang']);
-
-export default function ProviderMatrixWidget({ locale }: Props) {
-  const isRu = locale === 'ru';
+export default function ProviderMatrixWidget({ locale }: { locale: Locale }) {
+  const ru = locale === 'ru';
   const [query, setQuery] = useState('');
-  const [plane, setPlane] = useState<PlaneFilter>('all');
-  const [mode, setMode] = useState<ModeFilter>('all');
-  const [expanded, setExpanded] = useState(false);
-
-  const modeLabel = (m: string) => {
-    if (m === 'engine') return isRu ? 'движок' : 'engine';
-    if (!isRu) return m;
-    if (m === 'implicit') return 'авто';
-    if (m === 'explicit') return 'явный';
-    return 'оба';
+  const [plane, setPlane] = useState<Plane>('all');
+  const [mode, setMode] = useState<Mode>('all');
+  const [all, setAll] = useState(false);
+  const [notes, setNotes] = useState(false);
+  const anywhere = ru ? 'Все' : 'All';
+  const auto = ru ? 'Авто' : 'Implicit';
+  const explicit = ru ? 'Явный' : 'Explicit';
+  const both = ru ? 'Оба' : 'Both';
+  const planes: [Plane, string][] = [
+    ['all', anywhere],
+    ['provider_prompt', ru ? 'Провайдеры' : 'Providers'],
+    ['wrapper', ru ? 'Шлюзы и SDK' : 'Gateways & SDKs'],
+    ['engine_kv', ru ? 'Движки' : 'Engines'],
+  ];
+  const q = query.toLowerCase().trim();
+  const filtered = plane !== 'all' || mode !== 'all' || !!q;
+  const visible = providers.filter((p) => {
+    if (!filtered && !all && !core.has(p.id)) return false;
+    if (plane !== 'all' && p.plane !== plane) return false;
+    if (mode !== 'all' && p.mode !== mode && p.mode !== 'both') return false;
+    const words =
+      p.mode === 'both'
+        ? [both, auto, explicit, 'implicit', 'explicit']
+        : [p.mode === 'implicit' ? auto : p.mode === 'explicit' ? explicit : 'KV'];
+    return (
+      !q ||
+      [p.name, p.id, p.mode, p.plane, planes.find(([v]) => v === p.plane)?.[1], p.notes_en, p.notes_ru, ...words]
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
+    );
+  });
+  const reset = () => {
+    setPlane('all');
+    setMode('all');
+    setQuery('');
+    setAll(false);
+    setNotes(false);
   };
-
-  const planeLabel = (pl: string) => {
-    if (pl === 'provider_prompt') return isRu ? 'провайдер' : 'provider';
-    if (pl === 'wrapper') return isRu ? 'обёртка / шлюз' : 'wrapper / gateway';
-    return isRu ? 'движок KV' : 'engine KV';
-  };
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return providersData.providers.filter((p) => {
-      if (plane !== 'all' && p.plane !== plane) return false;
-      if (mode === 'implicit' && p.mode !== 'implicit' && p.mode !== 'both') return false;
-      if (mode === 'explicit' && p.mode !== 'explicit' && p.mode !== 'both') return false;
-      if (mode === 'both' && p.mode !== 'both') return false;
-      if (!q) return true;
-      const notes = isRu ? p.notes_ru : p.notes_en;
-      return (
-        p.name.toLowerCase().includes(q) ||
-        p.id.toLowerCase().includes(q) ||
-        p.mode.toLowerCase().includes(q) ||
-        p.plane.toLowerCase().includes(q) ||
-        modeLabel(p.mode).toLowerCase().includes(q) ||
-        planeLabel(p.plane).toLowerCase().includes(q) ||
-        notes.toLowerCase().includes(q)
-      );
-    });
-  }, [query, plane, mode, isRu]);
-
-  const hasActiveFilter = query.trim() !== '' || plane !== 'all' || mode !== 'all';
-  const isCollapsed = !expanded && !hasActiveFilter;
-  const visibleRows = isCollapsed ? filtered.filter((p) => CORE_IDS.has(p.id)) : filtered;
-
   return (
-    <figure id="sim-providers" className="wide-breakout my-10">
-      <div className="figure-canvas overflow-hidden rounded-xl border border-[var(--border-subtle)] p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
-          <div>
-            <div className="font-mono text-xs font-bold tracking-wider uppercase text-[var(--color-evict)]">
-              {isRu ? 'Виджет № 4 · Рисунок 5.1' : 'Widget #4 · Figure 5.1'}
-            </div>
-            <div className="mt-0.5 font-editorial text-lg font-bold text-[var(--text-primary)]">
-              {isRu
-                ? `Версионированная матрица провайдеров, шлюзов и движков (${providersData.providers.length})`
-                : `Versioned Provider, Wrapper & Engine Matrix (${providersData.providers.length})`}
-            </div>
-          </div>
-          <span className="font-mono text-xs text-[var(--text-muted)]">
-            {isRu ? `Снимок от: ${manifest.synced_at.slice(0, 10)}` : `Snapshot: ${manifest.synced_at.slice(0, 10)}`}
-          </span>
-        </div>
-
-        {/* Filters */}
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={isRu ? 'Поиск провайдера, поля или режима…' : 'Filter provider, field, or mode…'}
-            aria-label={isRu ? 'Поиск по матрице провайдеров' : 'Search provider matrix'}
-            className="min-w-[200px] flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+    <FigureStage
+      locale={locale}
+      id="sim-providers"
+      label={ru ? 'Справочник' : 'Directory'}
+      title={ru ? 'Какие режимы кэширования доступны?' : 'Which cache modes are available?'}
+      settingsToggle={
+        <span className="fig-label">
+          {ru ? 'Снимок' : 'Snapshot'} · {manifest.synced_at.slice(0, 10)}
+        </span>
+      }
+      tabs={
+        <Choices<Plane>
+          label={ru ? 'Слой' : 'Layer'}
+          value={plane}
+          items={planes}
+          onSelect={(p) => {
+            setPlane(p);
+            if (p === 'engine_kv') setMode('all');
+          }}
+        />
+      }
+      caption={
+        ru
+          ? 'Режимы относятся к API. Строка KV обозначает локальный кэш движка. Раскройте строку, чтобы проверить ограничения для конкретной модели и дату сверки с документацией.'
+          : 'Modes apply to APIs. KV identifies an inference engine’s local cache. Expand a row for model restrictions, review date and official documentation.'
+      }
+    >
+      <CatalogSearch
+        locale={locale}
+        query={query}
+        onInput={setQuery}
+        count={visible.length}
+        total={providers.length}
+        hint={ru ? 'Имя, режим, поле usage' : 'Name, parameter or usage field'}
+      />
+      <div className="directory-tools">
+        {plane !== 'engine_kv' && (
+          <Choices<Mode>
+            label={ru ? 'Режим' : 'Mode'}
+            value={mode}
+            items={[
+              ['all', ru ? 'Любой режим' : 'Any mode'],
+              ['implicit', auto],
+              ['explicit', explicit],
+              ['both', both],
+            ]}
+            onSelect={setMode}
           />
-
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={isRu ? 'Фильтр по слою' : 'Filter by plane'}>
-            {(['all', 'provider_prompt', 'wrapper', 'engine_kv'] as PlaneFilter[]).map((pl) => (
-              <button
-                key={pl}
-                type="button"
-                aria-pressed={plane === pl}
-                onClick={() => setPlane(pl)}
-                className={`cursor-pointer rounded-full border px-3 py-1.5 font-mono text-xs font-medium transition ${
-                  plane === pl
-                    ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-page)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {pl === 'all' ? (isRu ? 'Все слои' : 'All planes') : planeLabel(pl)}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={isRu ? 'Фильтр по режиму' : 'Filter by mode'}>
-            {(['all', 'implicit', 'explicit', 'both'] as ModeFilter[]).map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={mode === m}
-                onClick={() => setMode(m)}
-                className={`cursor-pointer rounded-full border px-3 py-1.5 font-mono text-xs font-medium transition ${
-                  mode === m
-                    ? 'border-[var(--color-evict)] bg-[var(--color-evict-soft)] text-[var(--color-evict)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {m === 'all' ? (isRu ? 'Все режимы' : 'All modes') : modeLabel(m)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Table */}
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b border-[var(--border-strong)] font-mono text-[var(--text-muted)]">
-                <th className="py-2 pr-3 font-semibold">{isRu ? 'Провайдер / инструмент' : 'Provider / Surface'}</th>
-                <th className="hidden py-2 px-2 font-semibold md:table-cell">{isRu ? 'Слой' : 'Plane'}</th>
-                <th className="hidden py-2 px-2 font-semibold md:table-cell">{isRu ? 'Режим' : 'Mode'}</th>
-                <th className="py-2 px-2 font-semibold">{isRu ? 'Ключевые контракты и ограничения' : 'Key Contracts & Caveats'}</th>
-                <th className="py-2 pl-2 font-semibold whitespace-nowrap">{isRu ? 'Проверено' : 'Reviewed'}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
-              {visibleRows.map((p) => (
-                <tr key={p.id} className="align-top hover:bg-[var(--bg-subtle)]/50">
-                  <td className="py-2.5 pr-3">
-                    <a
-                      href={p.official_doc_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-semibold text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-2 hover:text-[var(--color-evict)]"
-                    >
-                      {p.name}
-                    </a>
-                    <div className="mt-1 flex flex-wrap gap-1 md:hidden">
-                      <span className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-xs text-[var(--text-secondary)]">
-                        {planeLabel(p.plane)}
-                      </span>
-                      <span
-                        className="rounded px-1.5 py-0.5 font-mono text-xs font-medium"
-                        style={{
-                          backgroundColor:
-                            p.mode === 'explicit'
-                              ? 'var(--color-write-soft)'
-                              : p.mode === 'implicit'
-                                ? 'var(--color-hit-soft)'
-                                : 'var(--color-evict-soft)',
-                          color:
-                            p.mode === 'explicit'
-                              ? 'var(--color-write)'
-                              : p.mode === 'implicit'
-                                ? 'var(--color-hit)'
-                                : 'var(--color-evict)',
-                        }}
-                      >
-                        {modeLabel(p.mode)}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="hidden py-2.5 px-2 font-mono text-[var(--text-secondary)] whitespace-nowrap md:table-cell">
-                    {planeLabel(p.plane)}
-                  </td>
-                  <td className="hidden py-2.5 px-2 font-mono whitespace-nowrap md:table-cell">
-                    <span
-                      className="rounded px-2 py-0.5 font-medium"
-                      style={{
-                        backgroundColor:
-                          p.mode === 'explicit'
-                            ? 'var(--color-write-soft)'
-                            : p.mode === 'implicit'
-                              ? 'var(--color-hit-soft)'
-                              : 'var(--color-evict-soft)',
-                        color:
-                          p.mode === 'explicit'
-                            ? 'var(--color-write)'
-                            : p.mode === 'implicit'
-                              ? 'var(--color-hit)'
-                              : 'var(--color-evict)',
-                      }}
-                    >
-                      {modeLabel(p.mode)}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-2 text-[var(--text-secondary)] leading-relaxed min-w-[220px]">
-                    {isRu ? p.notes_ru : p.notes_en}
-                  </td>
-                  <td className="py-2.5 pl-2 font-mono text-[var(--text-muted)] whitespace-nowrap tabular-nums">
-                    {p.last_reviewed}
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="py-6 text-center font-mono text-[var(--text-muted)]">
-                    {isRu ? 'Нет совпадений по текущему фильтру.' : 'No providers match the current filter.'}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {!hasActiveFilter && filtered.length > CORE_IDS.size && (
-          <div className="mt-3 flex justify-center">
-            <button
-              type="button"
-              onClick={() => setExpanded((e) => !e)}
-              className="w-full cursor-pointer rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 font-mono text-xs font-semibold text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-            >
-              {expanded
-                ? isRu
-                  ? `Свернуть до ${CORE_IDS.size} основных ▴`
-                  : `Collapse to top ${CORE_IDS.size} ▴`
-                : isRu
-                  ? `Показать все ${providersData.providers.length} провайдеров и движков ▾`
-                  : `Show all ${providersData.providers.length} providers & engines ▾`}
-            </button>
-          </div>
         )}
-
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3 font-mono text-xs text-[var(--text-muted)]">
-          <span>
-            {isCollapsed
-              ? isRu
-                ? `Показано ${visibleRows.length} из ${providersData.providers.length} (основные)`
-                : `Showing ${visibleRows.length} of ${providersData.providers.length} (core)`
-              : isRu
-                ? `Показано ${filtered.length} из ${providersData.providers.length}`
-                : `Showing ${filtered.length} of ${providersData.providers.length}`}
-          </span>
-          <span>
-            {isRu
-              ? 'Сверяйте дату проверки в каждой строке с актуальными доками вендора'
-              : 'Verify each row’s last_reviewed date against official vendor docs'}
-          </span>
-        </div>
+        <button type="button" aria-pressed={notes} onClick={() => setNotes(!notes)}>
+          {notes ? (ru ? 'Свернуть описания' : 'Collapse notes') : ru ? 'Раскрыть описания' : 'Expand notes'}
+        </button>
       </div>
-    </figure>
+      <div className="directory-head">
+        <span>{ru ? 'Система' : 'System'}</span>
+        <span>{auto}</span>
+        <span>{explicit}</span>
+      </div>
+      {visible.map((p) => (
+        <details className="provider-item" key={p.id} open={notes || (!!q && visible.length === 1)}>
+          <summary>
+            <span>{p.name}</span>
+            {p.mode === 'engine' ? (
+              <span className="engine-mode">KV</span>
+            ) : (
+              (['implicit', 'explicit'] as const).map((m) => {
+                const yes = p.mode === m || p.mode === 'both';
+                return (
+                  <span key={m} className="mode-flag" data-yes={yes}>
+                    <span className="sr-only">
+                      {m === 'implicit' ? auto : explicit} {yes ? (ru ? 'да' : 'yes') : ru ? 'нет' : 'no'}
+                    </span>
+                    {yes ? <Check size={17} strokeWidth={2.5} /> : <Minus size={14} />}
+                  </span>
+                );
+              })
+            )}
+            <ChevronDown size={17} />
+          </summary>
+          <div className="directory-note">
+            <div>{ru ? p.notes_ru : p.notes_en}</div>
+            <div>
+              <span>
+                {planes.find(([v]) => v === p.plane)?.[1]} · {ru ? 'Проверено' : 'Reviewed'} {p.last_reviewed}
+              </span>
+              <a href={p.official_doc_url} target="_blank" rel="noopener noreferrer">
+                {ru ? 'Документация' : 'Documentation'} <ArrowUpRight size={14} />
+              </a>
+            </div>
+          </div>
+        </details>
+      ))}
+      {!visible.length && <NoMatches locale={locale} reset={reset} />}
+      {visible.length > 0 && !filtered && (
+        <button type="button" className="directory-more" onClick={() => setAll(!all)}>
+          {all
+            ? ru
+              ? 'Оставить только основные'
+              : 'Show core entries only'
+            : ru
+              ? 'Показать все ' + providers.length
+              : 'Show all ' + providers.length}
+        </button>
+      )}
+    </FigureStage>
   );
 }

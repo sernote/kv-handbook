@@ -1,0 +1,80 @@
+/* Print the current examples, including the color of every token and cost segment. */
+@page {
+  margin: 16mm 15mm 19mm;
+  @bottom-left {
+    content: "Prefix & KV Caching";
+    color: #404655;
+    font: 500 9pt "Inter Variable", sans-serif;
+  }
+  @bottom-right {
+    content: counter(page) "   /   " counter(pages);
+    color: #264bed;
+    font: 500 9pt "JetBrains Mono Variable", monospace;
+  }
+}
+
+html:root {
+  --bg-page: #fff;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+body { min-height: auto; }
+.skip, .masthead, #book-menu, .toc-rail, .cover-actions, .scene-buttons, .atlas-label button, .atlas-link svg,
+.opener-meta a, .pager, .reference-byline button, .colophon, .citation [role="tooltip"],
+.fig-link, .scrub-buttons, .scrub-marks, .lab input[type="range"], .catalog-search, .directory-tools, .directory-more { display: none; }
+body .shell, .reading-column { width: 100%; max-width: none; }
+.reader, .reader.standalone { display: block; margin-top: 0; }
+h1, h2, h3, h4, summary, .opener, .brief-label, .lab-header, .lab-question, .directory-head { break-after: avoid; }
+p, li { orphans: 3; widows: 3; }
+.prose-editorial > :is(ul, ol) > li { break-inside: avoid; margin-bottom: .55em; }
+.prose-editorial > p + p:last-child { break-before: avoid; }
+tr, pre, blockquote, .opener, .decision, .callout, .margin-note, .katex-display, .lab, .lab-note, .provider-item,
+.ap-item, #references li { break-inside: avoid; }
+
+.cover { grid-template-columns: .95fr 1.05fr; gap: 3%; padding-block: 7mm 10mm; }
+.cover-copy h1 { margin-block: 17px; font-size: 41pt; }
+.cover-copy p { font-size: 12pt; }
+.cover-demo figcaption p { font-size: 9.5pt; min-height: 0; }
+.atlas-label { padding-block: 14px; }
+.atlas-label h2 { font-size: 22pt; }
+.atlas nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.atlas nav a { padding-block: 14px; }
+.atlas nav a:nth-child(even) { border-right: none; }
+.atlas-link { margin-top: 8px; font-size: 11pt; }
+
+.reader:not(.standalone) [data-chapter-section], #references { break-before: page; }
+.reading-column [data-chapter-section], #references { border: none; padding-block: 0; margin: 0; }
+.opener :is(h1,h2), #references h2 { margin-block: 12px; font-size: 25pt; }
+.opener p { font-size: 12pt; }
+.opener nav { display: flex; font-size: 9pt; margin-top: 12px; }
+.opener nav a { font-size: inherit; }
+.opener nav a + a::before { display: inline; }
+.prose-editorial { font-size: 11pt; line-height: 1.49; }
+.prose-editorial > :is(p, ul, ol) { max-width: none; margin-bottom: .8em; }
+.prose-editorial > h2 { max-width: none; font-size: 18pt; margin-top: 1.15em; }
+.prose-editorial > h3 { margin-top: 1.2em; }
+.prose-editorial pre.astro-code { white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; font-size: 9pt; }
+.katex-display, .table-scroll { overflow: visible; margin-block: 1.1em; }
+.table-scroll { container-name: none; }
+.table-scroll table, .table-scroll th { font-size: 9.5pt; line-height: 1.4; overflow-wrap: break-word; hyphens: auto; }
+.table-scroll :is(td, th), .plane-reference .table-scroll :is(td, th) { padding: 7px; }
+.table-scroll :is(code, .katex) { hyphens: none; }
+.callout, .decision, .predict-reveal, .margin-note { margin-block: 14px; }
+.predict-reveal summary, .margin-note summary { padding-block: 10px; }
+.callout, .decision { padding: 14px 18px; }
+.callout, .decision p, .reveal-body { font-size: 10.5pt; }
+.decision dl { display: grid; grid-template-columns: max-content 1fr; gap: 7px 16px; margin-top: 10px; padding-top: 10px; }
+.decision dd, .decision dt { font-size: 10pt; margin: 0; }
+.decision summary, .margin-note summary::after, .predict-reveal summary::after { display: none; }
+:is(.decision details, .margin-note, .predict-reveal)::details-content { content-visibility: visible; }
+
+.lab { zoom: .84; margin-block: 1.4rem; }
+.lab-body { box-shadow: none; border-color: var(--border-strong); padding: 16px 24px; }
+.lab-plot, .lab-tabs, .lab-note { margin-top: 14px; }
+.lab-controls { border: 0; padding-top: 0; margin-top: 10px; }
+.lab figcaption, .lab-note { break-before: avoid; }
+.lab-details:not([open]) { display: none; }
+.ap-item > summary, .provider-item > summary { padding-block: 9px; }
+#references li { padding-block: 10px; }
+#references li a { font-size: 11pt; margin-block: 4px; }
+#references li p { font-size: 10pt; line-height: 1.48; }

@@ -12,6 +12,9 @@ experiments: []
 sectionIds: ["mystery-zero-cached", "two-axes-kv-vs-prefix", "five-cache-planes", "applicability-gate", "reading-paths"]
 ---
 
+import CachePlanes from '@/components/figures/CachePlanes';
+import ReusePath from '@/components/figures/ReusePath';
+import BillComparison from '@/components/charts/BillComparison';
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
@@ -28,17 +31,19 @@ import MarginNote from '@/components/editorial/MarginNote.astro';
 
 Most teams run into the same two surprises on their first caching rollout:
 
-1. **Caching is “enabled”, yet `cached_tokens` stays at `0`.** A dynamic timestamp in the system header, an unsorted JSON tool list, or a trailing whitespace difference across templates silently invalidates the entire suffix — and a round-robin load balancer routes consecutive turns to cold replicas that hold no cached prefix at all.
-2. **Input hit rate reaches 90%, yet the monthly bill drops by only ~18–20%.** The dashboard looks green, but **output tokens cost 4×–5× more than input tokens** and are never cached — and paid cache writes (1.25×) on rapidly churning prefixes eat back the read discount.
+1. **Why does `cached_tokens` stay at zero with caching enabled?** Check whether the requests start identically. A timestamp in the system prompt, a different tool order or whitespace in the template can change the prefix. Even identical requests can land on different replicas with separate caches.
+2. **Why does a 90% input hit rate cut the bill by only 18–20%?** A prefix hit saves input work. The model still charges full price for generating the answer. Paid writes can also eat into the savings when the prefix changes frequently.
 
 Take a simple worked example. A route sends **4,000 input tokens** (3,600 cached at 90% hit rate, 400 uncached) and generates **1,000 output tokens** on a model priced at \$2 / \$0.20 / \$10 per 1M tokens (ordinary input / cache read / output).
 
-- **Without caching:** `4,000 × $2 + 1,000 × $10 = $0.0080 + $0.0100 = $0.0180` per request.
-- **With 90% input hit rate (assuming no-surcharge `1.0×` cache writes):** `(3,600 × $0.20 + 400 × $2) + 1,000 × $10 = $0.00152 + $0.0100 = $0.01152` per request.
+- **Without caching** the input and output cost `(4,000 × $2 + 1,000 × $10) / 1,000,000 = $0.018`.
+- **With caching** and no write premium the cost is `(3,600 × $0.20 + 400 × $2 + 1,000 × $10) / 1,000,000 = $0.01152`.
 
-A 90% cache hit rate produced a **36% total cost reduction**. If output grows to 2,500 tokens (common for reasoning models), the same 90% hit rate yields only **~19% total savings**. That is why this handbook treats **effective cost** and **end-to-end latency**, not raw hit rate, as the ground truth.
+<BillComparison client:visible locale="en" />
 
-Across all eight parts, we will follow one recurring **15-turn agent service** and watch how the same engineering decision changes meaning at each layer of the stack: from `cached_tokens = 0` caused by a timestamp and KV block boundaries, through storage offload, multi-replica queues, usage telemetry, and compaction, all the way to the final bill.
+With a 1,000-token reply we save **36%**. Switch to 2,500 output tokens. The same `$0.00648` saved per request now accounts for **19.6%** of the bill.
+
+We will follow an **agent over 15 turns** to see how caching affects response time and cost. We will trace where prefixes diverge, which blocks are available, how a queue on one replica affects latency and what appears on the bill.
 
 ## Two Axes: KV Cache vs Prefix Reuse
 
@@ -47,11 +52,19 @@ Much of the confusion in LLM infrastructure comes from treating **KV Cache** and
 - **Axis 1 — KV Cache (within one request):** the attention memory mechanism that avoids recomputing Key and Value projections for tokens $1 \dots t-1$ during decode. It governs *what* we store, compress (`MLA`, `GQA`, `FP8`), page (`PagedAttention`), offload (`MFlashKV` 4 KiB NVMe, CPU DRAM), and transfer (`NIXL`, `DualPath`).
 - **Axis 2 — Prefix & Modular Reuse (across requests and turns):** the policy that keeps those KV tensors alive after Request A finishes so Request B can skip redundant prefill (via vLLM hash chains, SGLang radix trees, `CacheBlend`, cache-aware routers, or managed provider APIs).
 
-Every application-level surprise traces back to KV physics (why did an Anthropic cache expire? finite HBM/DRAM budget; why did a hybrid Mamba model miss? recurrent SSM state boundaries), and every infrastructure innovation (`MFlashKV`, `DualPath`, `llm-d`) exists to make cross-turn reuse cheaper and faster.
+<ReusePath client:visible locale="en" />
+
+To reuse KV across requests, the matching prefix must still be available where the next request runs. A zero read count alone cannot tell you whether the input changed, the TTL expired or the request landed on another replica.
 
 ## The Five Cache Planes
 
 Before diagnosing a miss, auditing a codebase, or comparing vendors, state explicitly which cache planes are in scope. Running multiple planes at once is normal; **merging them in telemetry is a bug**.
+
+<CachePlanes locale="en" client:visible />
+
+<details class="predict-reveal plane-reference">
+<summary>Compare metrics, tools and failure modes for all five layers</summary>
+<div class="reveal-body">
 
 | Plane | What is reused | Typical stack | Primary metric | Classic failure mode |
 |---|---|---|---|---|
@@ -60,6 +73,9 @@ Before diagnosing a miss, auditing a codebase, or comparing vendors, state expli
 | `provider_prompt` | Vendor-managed prefix KV | OpenAI, Anthropic, Gemini, Bedrock, DeepSeek | `cached_tokens`, `cache_read_input_tokens` | Paid-write churn, wrapper fallback, usage denominator bugs |
 | `gateway_response` | Exact full HTTP/LLM response | LiteLLM, Cloudflare AI Gateway, Mastra | Response hit rate | Counted as prefix hit; stale answers |
 | `semantic_response` | Similar prior response (embeddings) | Vector cache, semantic routers | Cosine threshold hit rate | False-positive semantic collisions, latency overhead |
+
+</div>
+</details>
 
 <Callout locale="en" type="warning" title="Do not confuse semantic routing with KV routing">
 Tools such as <code>vLLM Semantic Router</code> solve semantic intent routing and response caching — they are <strong>not</strong> prefix-aware KV routers like <code>vllm-router</code>, <code>llm-d</code>, or NVIDIA Dynamo. Mixing planes in dashboards hides real prefill waste.

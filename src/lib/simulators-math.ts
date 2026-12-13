@@ -173,6 +173,7 @@ export interface RoutingReplicaFrame {
   inFlightPrefix: string | null;
   queuePrefixes: string[];
   lruPrefixes: string[];
+  readyPrefixes: string[];
   evictedHere: string[];
 }
 
@@ -385,6 +386,7 @@ export function runRoutingSim(
         inFlightPrefix: busyUntil[r] > t ? inFlightPrefix[r] : null,
         queuePrefixes: queue[r].map((qItem) => qItem.prefix),
         lruPrefixes: lru[r].map((e) => e.prefix),
+        readyPrefixes: lru[r].filter((e) => e.readyAtMs <= t).map((e) => e.prefix),
         evictedHere: [...stepEvictions[r]],
       })),
       runningHitRatePct: completedCount > 0 ? Math.round((totalHits / completedCount) * 100) : 0,

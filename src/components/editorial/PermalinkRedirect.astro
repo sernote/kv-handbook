@@ -47,10 +47,10 @@ const ogImageUrl = new URL(ogImage, siteBase).toString();
       window.location.replace(targetPath);
     </script>
   </head>
-  <body style="font-family: system-ui, -apple-system, sans-serif; padding: 2rem; color: #18181b; background: #faf9f6;">
+  <body style="font-family: system-ui, -apple-system, sans-serif; padding: 2rem; color: #151820; background: #fafaf7;">
     <p>
-      {locale === 'ru' ? 'Переход к разделу: ' : 'Redirecting to: '}
-      <a href={targetPath} style="color: #047857; font-weight: 600;">{title}</a>
+      {locale === 'ru' ? 'Открываем раздел ' : 'Opening '}
+      <a href={targetPath} style="color: #264bed; font-weight: 600;">{title}</a>
     </p>
   </body>
 </html>

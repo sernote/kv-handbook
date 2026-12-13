@@ -12,6 +12,7 @@ experiments: []
 sectionIds: ["recompute-vs-transfer", "mflashkv-case-study", "external-kv-ecosystems", "cross-process-hashing"]
 ---
 
+import PagePacking from '@/components/figures/PagePacking';
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
@@ -62,6 +63,8 @@ import OffloadRooflineSimulator from '@/components/simulators/OffloadRooflineSim
 - **Многоуровневое хранение:** HBM держит индекс, начальные sink-блоки, недавнее окно и горячие префиксы для prefill; холодная история хранится на локальном NVMe и подгружается выборочно на этапе sparse decode.
 - **Упреждающая подгрузка на 2 слоя вперёд (lookahead):** в связке с разреженным вниманием (`MSA2`) рантайм предсказывает нужные блоки для слоя $l+2$ и запускает чтение, пока GPU считает слой $l$ — задержка скрывается, если чтение успевает завершиться в вычислительном окне.
 - **GPU-driven async NVMe I/O:** обходит CPU и стек Linux VFS.
+
+<PagePacking locale="ru" client:visible />
 
 <MarginNote locale="ru" label="Почему важна страница 4 KiB на слой">
 4 KiB на 16 токенов — это 256 байт на токен на слой, и такой формат работает именно за счёт общего 256-мерного FP8-вектора для всех query-голов. Выровненные 4 KiB страницы позволяют NVMe SSD отдавать параллельные случайные чтения на скоростях, близких к пиковым IOPS, без лишних байт.

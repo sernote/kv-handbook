@@ -12,6 +12,7 @@ experiments: []
 sectionIds: ["recompute-vs-transfer", "mflashkv-case-study", "external-kv-ecosystems", "cross-process-hashing"]
 ---
 
+import PagePacking from '@/components/figures/PagePacking';
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
@@ -62,6 +63,8 @@ Standard KV offloading treats the model and the SSD as two unrelated layers, whi
 - **Tiered residency:** GPU HBM keeps the index, initial attention-sink blocks, the recent sliding window, and hot prefill prefixes; cold long-context history lives on local NVMe and is fetched selectively during sparse decode.
 - **Two-layer predictive lookahead:** co-designed with sparse attention (`MSA2`), the runtime predicts which cold blocks layer $l+2$ will need and prefetches them while layer $l$ computes — hiding I/O latency whenever the NVMe fetch finishes inside the compute window.
 - **GPU-driven async NVMe I/O:** bypasses CPU scheduling and the Linux VFS stack.
+
+<PagePacking locale="en" client:visible />
 
 <MarginNote locale="en" label="Why 4 KiB per layer matters">
 Dividing 4 KiB by 16 tokens gives 256 bytes per token per layer — achieved specifically because MFlashKV shares one 256-dim FP8 representation across all query heads. Aligned 4 KiB pages let the NVMe SSD serve parallel random reads at near-peak IOPS without wasted bytes.

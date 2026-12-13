@@ -1,49 +1,22 @@
 ---
 import { t, type Locale } from '@/i18n';
-
+import { Lightbulb, AlertTriangle, Info, FlaskConical, CircleAlert } from 'lucide-react';
 interface Props {
   locale: Locale;
   type?: 'note' | 'tip' | 'warning' | 'danger' | 'empirics';
   title?: string;
 }
-
 const { locale, type = 'note', title } = Astro.props;
-const dict = t(locale);
-
-const config = {
-  note: {
-    accent: 'text-[var(--text-primary)]',
-    bg: 'bg-[var(--bg-subtle)]',
-    label: dict.editorial.calloutNote,
-  },
-  tip: {
-    accent: 'text-[var(--color-hit)]',
-    bg: 'bg-[var(--color-hit-soft)]',
-    label: dict.editorial.calloutTip,
-  },
-  warning: {
-    accent: 'text-[var(--color-write)]',
-    bg: 'bg-[var(--color-write-soft)]',
-    label: dict.editorial.calloutWarning,
-  },
-  danger: {
-    accent: 'text-[var(--color-drift)]',
-    bg: 'bg-[var(--color-drift-soft)]',
-    label: dict.editorial.calloutDanger,
-  },
-  empirics: {
-    accent: 'text-[var(--color-evict)]',
-    bg: 'bg-[var(--color-evict-soft)]',
-    label: dict.editorial.calloutEmpirics,
-  },
+const { editorial } = t(locale);
+const { Icon, label } = {
+  note: { Icon: Info, label: editorial.calloutNote },
+  tip: { Icon: Lightbulb, label: editorial.calloutTip },
+  warning: { Icon: AlertTriangle, label: editorial.calloutWarning },
+  danger: { Icon: CircleAlert, label: editorial.calloutDanger },
+  empirics: { Icon: FlaskConical, label: editorial.calloutEmpirics },
 }[type];
 ---
-
-<aside class={`my-6 rounded-lg border border-[var(--border-subtle)] px-5 py-4 text-sm leading-relaxed ${config.bg}`}>
-  <div class={`mb-1.5 font-mono text-xs font-bold tracking-wide uppercase ${config.accent}`}>
-    {title ?? config.label}
-  </div>
-  <div class="text-[var(--text-primary)] [&>p:last-child]:mb-0">
-    <slot />
-  </div>
+<aside class={'callout ' + type}>
+  <strong><Icon size={19} />{title ?? label}</strong>
+  <div><slot /></div>
 </aside>

@@ -1,589 +1,378 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState, type PointerEvent } from 'react';
 import type { Locale } from '@/i18n';
 import {
   PRICE_OUT_PER_1M,
   PRICE_READ_PER_1M,
   PRICE_WRITE_PER_1M,
   simulateAgentLoop,
-  type AgentTurnResult,
   type CompactionPolicy,
+  type AgentTurnResult,
 } from '@/lib/phase3-simulators-math';
-import FigureStage from '@/components/figures/FigureStage';
-import ScrubControls, { type ScrubBookmark } from '@/components/figures/ScrubControls';
-import { useAutoPlayOnView } from '@/components/figures/useAutoPlayOnView';
+import FigureStage, { Choices, Settings, usePlotWidth } from '@/components/figures/FigureStage';
+import ScrubControls, { usePlayback, type ScrubBookmark } from '@/components/figures/ScrubControls';
 
-interface Props {
-  locale: Locale;
+const strategies: CompactionPolicy[] = ['append-only', 'rolling-window', 'checkpoint-compact'];
+const colors = ['blue', 'orange', 'purple'];
+const patterns = [undefined, '7 4', '2 4'];
+const fills = ['blue', 'orange', 'neutral', 'purple'];
+const count = 15;
+
+function amounts(turn: AgentTurnResult, usd: boolean, summaryCost: number) {
+  return usd
+    ? [
+        (turn.cachedRead * PRICE_READ_PER_1M) / 1e6,
+        (turn.uncachedWrite * PRICE_WRITE_PER_1M) / 1e6,
+        (turn.output * PRICE_OUT_PER_1M) / 1e6,
+        turn.reason === 'compact' ? summaryCost : 0,
+      ]
+    : [turn.cachedRead, turn.uncachedWrite];
 }
 
-type BarUnit = 'usd' | 'tokens';
-
-export default function AgentLoopSimulator({ locale }: Props) {
-  const isRu = locale === 'ru';
-  const numLocale = isRu ? 'ru-RU' : 'en-US';
-
-  // Start on the dramatic Turn 7 Rolling Window cliff!
-  const [compaction, setCompaction] = useState<CompactionPolicy>('rolling-window');
-  const [selectedTurn, setSelectedTurn] = useState<number>(7);
-  const [barUnit, setBarUnit] = useState<BarUnit>('usd');
-  const [mcpDrift, setMcpDrift] = useState(false);
-  const [ap15EffortToggle, setAp15EffortToggle] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const stageRef = useRef<HTMLElement | null>(null);
-
-  const { markUserInteracted } = useAutoPlayOnView(stageRef, {
-    onAutoState: (shouldPlay) => setIsPlaying(shouldPlay),
-  });
-
-  // Compute ALL 3 strategies simultaneously for honest side-by-side cumulative dollar curves
-  const allSims = useMemo(() => {
-    const rolling = simulateAgentLoop({ mcpDrift, ap15EffortToggle, compaction: 'rolling-window' });
-    const compact = simulateAgentLoop({ mcpDrift, ap15EffortToggle, compaction: 'checkpoint-compact' });
-    const append = simulateAgentLoop({ mcpDrift, ap15EffortToggle, compaction: 'append-only' });
-
-    const cumCurve = (sim: ReturnType<typeof simulateAgentLoop>, includeSummaryAtTurn9: boolean) => {
-      let acc = 0;
-      return sim.turns.map((t) => {
-        if (includeSummaryAtTurn9 && t.turn === 9) acc += sim.summaryCallCostUsd;
-        acc += t.turnCostUsd;
-        return acc;
-      });
-    };
-
-    return {
-      rolling,
-      compact,
-      append,
-      cumRolling: cumCurve(rolling, false),
-      cumCompact: cumCurve(compact, true),
-      cumAppend: cumCurve(append, false),
-    };
-  }, [mcpDrift, ap15EffortToggle]);
-
-  const sim =
-    compaction === 'rolling-window'
-      ? allSims.rolling
-      : compaction === 'checkpoint-compact'
-        ? allSims.compact
-        : allSims.append;
-
-  const activeTurn = sim.turns[selectedTurn - 1] ?? sim.turns[0];
-  const activeCumUsd =
-    compaction === 'rolling-window'
-      ? allSims.cumRolling[selectedTurn - 1]
-      : compaction === 'checkpoint-compact'
-        ? allSims.cumCompact[selectedTurn - 1]
-        : allSims.cumAppend[selectedTurn - 1];
-
-  // Auto-play turns 1..15 when scrolled into view
-  useEffect(() => {
-    if (!isPlaying) return;
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setIsPlaying(false);
-      return;
-    }
-    const timer = window.setInterval(() => {
-      setSelectedTurn((prev) => (prev >= 15 ? 1 : prev + 1));
-    }, 650);
-    return () => window.clearInterval(timer);
-  }, [isPlaying]);
-
-  const fmtUsd = (v: number, digits = 3) =>
-    `$${v.toLocaleString(numLocale, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
-
-  const reasonLabel = (r: AgentTurnResult['reason']) => {
-    if (r === 'cold') return isRu ? 'холодный старт' : 'cold start';
-    if (r === 'warm') return isRu ? 'тёплое чтение' : 'warm hit';
-    if (r === 'mcp') return isRu ? 'сброс: MCP (AP-4)' : 'break: MCP (AP-4)';
-    if (r === 'ap15') return isRu ? 'сброс: effort (AP-15)' : 'break: effort (AP-15)';
-    if (r === 'rolling') return isRu ? 'сдвиг окна → перезапись 9K' : 'window shift → 9K rewrite';
-    return isRu ? 'чекпоинт /compact' : 'checkpoint /compact';
+export default function AgentLoopSimulator({ locale }: { locale: Locale }) {
+  const ru = locale === 'ru';
+  const [strategy, setStrategy] = useState(1);
+  const [turn, setTurn] = useState(7);
+  const [unit, setUnit] = useState<'usd' | 'tokens'>('usd');
+  const [mcpDrift, setMcp] = useState(false);
+  const [ap15EffortToggle, setEffort] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [ref, width] = usePlotWidth();
+  const { stageRef, playing, pause, toggle } = usePlayback(() => setTurn((t) => (t % count) + 1), 1500);
+  const choose = (t: number) => {
+    pause();
+    setTurn(t);
   };
-
-  // Dual-Scale Synchronized SVG Geometry (Shared X-axis Turns 1..15)
-  const W = 760;
-  const H = 336;
-  const padL = 58;
-  const padR = 112; // room for direct end-of-line dollar labels
-  const plotW = W - padL - padR;
-
-  const topY0 = 22;
-  const topH = 112;
-  const topBottom = topY0 + topH;
-
-  const botY0 = 176;
-  const botH = 122;
-  const botBottom = botY0 + botH;
-
-  const slotW = plotW / 15;
-  const turnCenterX = (turn: number) => padL + (turn - 0.5) * slotW;
-
-  const maxTurnUsd = Math.max(0.06, ...sim.turns.map((t) => t.turnCostUsd)) * 1.12;
-  const maxTurnTok = 36000;
-  const maxCumUsd = Math.max(
-    0.55,
-    allSims.rolling.totalCostUsd,
-    allSims.compact.totalCostUsd,
-    allSims.append.totalCostUsd,
-  ) * 1.08;
-
-  const yTopUsd = (usd: number) => topBottom - (Math.min(usd, maxTurnUsd) / maxTurnUsd) * topH;
-  const yTopTok = (tok: number) => topBottom - (Math.min(tok, maxTurnTok) / maxTurnTok) * topH;
-  const yBotCum = (usd: number) => botBottom - (Math.min(usd, maxCumUsd) / maxCumUsd) * botH;
-
-  const curvePoints = (arr: number[]) =>
-    arr.map((v, i) => `${turnCenterX(i + 1).toFixed(1)},${yBotCum(v).toFixed(1)}`).join(' ');
-
-  const bookmarks: ScrubBookmark[] = [
-    { value: 1, label: 'T1', tone: 'neutral' },
-    { value: 7, label: isRu ? 'T7 сдвиг' : 'T7 shift', tone: 'drift' },
-    { value: 9, label: 'T9 /compact', tone: 'neutral' },
-    { value: 15, label: 'T15', tone: 'hit' },
+  const usd = unit === 'usd';
+  const names = ['Append-only', ru ? 'Скользящее окно' : 'Rolling window', '/compact'];
+  const fmt = (n: number) => n.toLocaleString(locale);
+  const money = (n: number, digits = 3) =>
+    '$' + n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const runs = useMemo(
+    () =>
+      strategies.map((compaction) => {
+        const sim = simulateAgentLoop({ compaction, mcpDrift, ap15EffortToggle });
+        let cost = 0;
+        const cumulative = sim.turns.map((t) => {
+          cost += t.turnCostUsd + (t.reason === 'compact' ? sim.summaryCallCostUsd : 0);
+          return cost;
+        });
+        return { ...sim, cumulative };
+      }),
+    [mcpDrift, ap15EffortToggle],
+  );
+  const run = runs[strategy];
+  const active = run.turns[turn - 1];
+  const labels = [
+    ru ? 'Чтение' : 'Read',
+    ru ? 'Запись' : 'Write',
+    ru ? 'Ответ' : 'Output',
+    ru ? 'Сжатие' : 'Summary',
   ];
+  const parts = amounts(active, usd, run.summaryCallCostUsd);
+  const total = parts.reduce((s, n) => s + n, 0);
+  const marks: ScrubBookmark[] = [{ value: 1, label: ru ? 'Старт' : 'Start' }];
+  if (ap15EffortToggle) marks.push({ value: 4, label: 'Effort', tone: 'drift' });
+  if (mcpDrift) marks.push({ value: 5, label: 'MCP', tone: 'drift' });
+  if (strategy === 1) marks.push({ value: 7, label: ru ? 'Сдвиг окна' : 'Window shift', tone: 'drift' });
+  if (strategy === 2) marks.push({ value: 9, label: '/compact' });
+  marks.push({ value: count, label: ru ? 'Итог' : 'Final' });
+  const story = {
+    cold: ru
+      ? 'Кэш пуст. На первом ходу записываем весь вход, включая базовые 12 000 токенов.'
+      : 'Empty cache. The first turn writes the whole input, including 12,000 base tokens.',
+    warm: ru
+      ? 'История осталась прежней. За полную запись платим только для 1 500 новых токенов.'
+      : 'History stays intact. Only the 1,500 new tokens incur a write charge.',
+    rolling: ru
+      ? 'Из окна выпал старый ход. Первые 12 000 токенов по-прежнему совпадают, но все 9 000 токенов истории приходится записать заново.'
+      : 'The oldest turn drops out. The first 12,000 tokens still match, but the full 9,000-token history must be written again.',
+    compact: ru
+      ? `Перед ходом 9 отдельный вызов за ${money(run.summaryCallCostUsd)} сжал историю до 2 000 токенов. Теперь записываем резюме и 1 500 новых токенов.`
+      : `A separate ${money(run.summaryCallCostUsd)} call before turn 9 condensed history to 2,000 tokens. This turn writes the summary and 1,500 new tokens.`,
+    mcp: ru ? 'Изменился список инструментов MCP.' : 'The MCP tool list changed.',
+    ap15: ru ? 'Изменился effort в начале запроса.' : 'The effort setting changed at the start of the request.',
+  }[active.reason];
 
-  const tabs: { id: CompactionPolicy; label: string }[] = [
-    {
-      id: 'rolling-window',
-      label: `${isRu ? 'Скользящее окно' : 'Rolling Window'} (${fmtUsd(allSims.rolling.totalCostUsd)})`,
-    },
-    {
-      id: 'checkpoint-compact',
-      label: `Checkpoint /compact (${fmtUsd(allSims.compact.totalCostUsd)})`,
-    },
-    {
-      id: 'append-only',
-      label: `${isRu ? 'Append-only' : 'Append-Only'} (${fmtUsd(allSims.append.totalCostUsd)})`,
-    },
-  ];
+  const origin = width < 430 ? 39 : 52;
+  const step = (width - origin - 4) / count;
+  const x = (n: number) => origin + step * (n - 0.5);
+  const bar = Math.min(31, step * 0.65);
+  // Common scales across policies. A changed workload may need a larger price range.
+  const maxAmount = Math.max(
+    ...runs.flatMap((s) =>
+      s.turns.map((t) =>
+        usd ? t.turnCostUsd + (t.reason === 'compact' ? s.summaryCallCostUsd : 0) : t.totalInput,
+      ),
+    ),
+  );
+  const upper = usd ? Math.ceil(maxAmount / 0.04) * 0.04 : Math.ceil(maxAmount / 10000) * 10000;
+  const maxBill = Math.ceil(Math.max(...runs.map((s) => s.totalCostUsd)) / 0.2) * 0.2;
+  const h = width < 450 ? 116 : 138;
+  const first = 13;
+  const second = first + h + 61;
+  const numY = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 2 });
 
-  const cachedCostUsd = (activeTurn.cachedRead / 1e6) * PRICE_READ_PER_1M;
-  const writeCostUsd = (activeTurn.uncachedWrite / 1e6) * PRICE_WRITE_PER_1M;
-  const outCostUsd = (activeTurn.output / 1e6) * PRICE_OUT_PER_1M;
-
-  const narrative = (() => {
-    if (activeTurn.reason === 'rolling') {
-      return isRu
-        ? `Ход ${activeTurn.turn}: окно сдвинулось — перезапись 9K истории стоит ${fmtUsd(writeCostUsd, 4)} (в 9,4× дороже чтения 12K базы за ${fmtUsd(cachedCostUsd, 4)}). Итог 15 ходов: ${fmtUsd(allSims.rolling.totalCostUsd)} против ${fmtUsd(allSims.append.totalCostUsd)}.`
-        : `Turn ${activeTurn.turn}: rolling window shifts — rewriting 9K history costs ${fmtUsd(writeCostUsd, 4)} (9.4× pricier than reading the 12K cached base at ${fmtUsd(cachedCostUsd, 4)}).`;
-    }
-    if (activeTurn.reason === 'compact') {
-      return isRu
-        ? `Ход 9: вызов /compact стоит ${fmtUsd(sim.summaryCallCostUsd)} один раз, но дальше история снова растёт append-only (${fmtUsd(allSims.compact.totalCostUsd)} за 15 ходов).`
-        : `Turn 9: /compact bills ${fmtUsd(sim.summaryCallCostUsd)} once for summarization, then stays append-only (${fmtUsd(allSims.compact.totalCostUsd)} over 15 turns).`;
-    }
-    if (activeTurn.isBreak) {
-      return isRu
-        ? `Ход ${activeTurn.turn} (${reasonLabel(activeTurn.reason)}): полный сброс префикса — перезапись ${activeTurn.uncachedWrite.toLocaleString(numLocale)} ток. за ${fmtUsd(writeCostUsd, 4)}.`
-        : `Turn ${activeTurn.turn} (${reasonLabel(activeTurn.reason)}): full prefix break — rewriting ${activeTurn.uncachedWrite.toLocaleString(numLocale)} tok costs ${fmtUsd(writeCostUsd, 4)}.`;
-    }
-    return isRu
-      ? `Ход ${activeTurn.turn}: ${activeTurn.cachedRead.toLocaleString(numLocale)} ток. из кэша (${fmtUsd(cachedCostUsd, 4)}) + ${activeTurn.uncachedWrite.toLocaleString(numLocale)} новых (${fmtUsd(writeCostUsd, 4)}). Накоплено ${fmtUsd(activeCumUsd)}.`
-      : `Turn ${activeTurn.turn}: ${activeTurn.cachedRead.toLocaleString(numLocale)} cached tok (${fmtUsd(cachedCostUsd, 4)}) + ${activeTurn.uncachedWrite.toLocaleString(numLocale)} new (${fmtUsd(writeCostUsd, 4)}). Cumulative: ${fmtUsd(activeCumUsd)}.`;
-  })();
+  function point(e: PointerEvent<SVGSVGElement>) {
+    const box = e.currentTarget.getBoundingClientRect();
+    const i = Math.floor((((e.clientX - box.left) * width) / box.width - origin) / step) + 1;
+    choose(Math.max(1, Math.min(i, count)));
+  }
 
   return (
     <FigureStage
       id="sim-agent-loop"
+      locale={locale}
       stageRef={stageRef}
-      title={
-        isRu
-          ? 'Почему укороченный контекст агента может стоить дороже?'
-          : 'Why can a shorter context cost more in an agent loop?'
-      }
-      tabs={
-        <>
-          {tabs.map((t) => {
-            const active = compaction === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  markUserInteracted();
-                  setIsPlaying(false);
-                  setCompaction(t.id);
-                }}
-                className={`cursor-pointer border-b-2 pb-2 font-sans text-xs font-medium transition ${
-                  active
-                    ? 'border-[var(--color-hit)] font-semibold text-[var(--text-primary)]'
-                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </>
-      }
+      title={ru ? 'Почему короткая история может стоить дороже?' : 'Why can a shorter history cost more?'}
       settingsToggle={
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 font-mono text-[11px]">
-            <button
-              type="button"
-              onClick={() => {
-                markUserInteracted();
-                setBarUnit('usd');
-              }}
-              className={`cursor-pointer rounded px-2 py-0.5 font-semibold transition ${
-                barUnit === 'usd'
-                  ? 'bg-[var(--text-primary)] text-[var(--bg-page)]'
-                  : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              {isRu ? '$ / ход' : '$ / turn'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                markUserInteracted();
-                setBarUnit('tokens');
-              }}
-              className={`cursor-pointer rounded px-2 py-0.5 font-semibold transition ${
-                barUnit === 'tokens'
-                  ? 'bg-[var(--text-primary)] text-[var(--bg-page)]'
-                  : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              {isRu ? 'Токены' : 'Tokens'}
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              markUserInteracted();
-              setShowSettings((s) => !s);
-            }}
-            className="cursor-pointer rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 font-mono text-[11px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-          >
-            ⚙ {isRu ? 'Дрейф' : 'Drift'} {showSettings ? '▴' : '▾'}
-          </button>
-        </div>
+        <Settings
+          open={settings}
+          onClick={() => {
+            pause();
+            setSettings(!settings);
+          }}
+        >
+          MCP{mcpDrift && ' ✓'} · Effort{ap15EffortToggle && ' ✓'}
+        </Settings>
       }
       settingsDrawer={
-        showSettings ? (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/60 px-3 py-2 font-mono text-xs">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
+        settings && (
+          <div className="lab-options">
+            <label>
               <input
                 type="checkbox"
                 checked={mcpDrift}
-                onChange={(e) => setMcpDrift(e.target.checked)}
-                className="accent-[var(--color-drift)]"
+                onChange={(e) => {
+                  pause();
+                  setMcp(e.target.checked);
+                }}
               />
-              {isRu ? 'Дрейф MCP tools (AP-4, ходы 5 и 10)' : 'MCP Tool Drift (AP-4, turns 5 & 10)'}
+              {ru ? 'Смена инструментов MCP' : 'Change MCP tools'} · AP-4 · 5, 10
             </label>
-            <label className="inline-flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
+            <label>
               <input
                 type="checkbox"
                 checked={ap15EffortToggle}
-                onChange={(e) => setAp15EffortToggle(e.target.checked)}
-                className="accent-[var(--color-drift)]"
+                onChange={(e) => {
+                  pause();
+                  setEffort(e.target.checked);
+                }}
               />
-              {isRu ? 'Смена effort (AP-15, ходы 4, 8, 12)' : 'Effort Toggle (AP-15, turns 4, 8, 12)'}
+              {ru ? 'Смена effort' : 'Change effort'} · AP-15 · 4, 8, 12
             </label>
           </div>
-        ) : undefined
+        )
       }
-      inspector={
-        <>
-          <span>
-            <strong className="text-[var(--text-primary)]">
-              {isRu ? `Ход #${activeTurn.turn}` : `Turn #${activeTurn.turn}`}
-            </strong>{' '}
-            · {reasonLabel(activeTurn.reason)}
-          </span>
-          <span>
-            {isRu ? 'Кэш: ' : 'Cached: '}
-            <strong className="text-[var(--color-hit)]">{fmtUsd(cachedCostUsd, 4)}</strong> ·{' '}
-            {isRu ? 'Запись: ' : 'Write: '}
-            <strong style={{ color: activeTurn.isBreak ? 'var(--color-drift)' : 'var(--color-write)' }}>
-              {fmtUsd(writeCostUsd, 4)}
-            </strong>{' '}
-            · Output: <strong>{fmtUsd(outCostUsd, 4)}</strong>
-          </span>
-        </>
+      tabs={
+        <div className="loop-strategies" role="group" aria-label={ru ? 'Цена за 15 ходов' : '15-turn cost'}>
+          {runs.map((s, i) => (
+            <button
+              type="button"
+              aria-pressed={strategy === i}
+              key={strategies[i]}
+              onClick={() => {
+                pause();
+                setStrategy(i);
+              }}
+            >
+              <span>
+                <svg viewBox="0 0 26 8" width="26" height="8" aria-hidden="true">
+                  <path d="M0 4H26" stroke={`var(--${colors[i]})`} strokeWidth="3" strokeDasharray={patterns[i]} />
+                </svg>
+                {names[i]}
+              </span>
+              <b>{money(s.totalCostUsd)}</b>
+            </button>
+          ))}
+        </div>
       }
-      narrative={narrative}
       controls={
         <ScrubControls
-          value={selectedTurn}
+          value={turn}
           min={1}
-          max={15}
-          onChange={(v) => {
-            markUserInteracted();
-            setIsPlaying(false);
-            setSelectedTurn(v);
-          }}
-          isPlaying={isPlaying}
-          onTogglePlay={() => {
-            markUserInteracted();
-            setIsPlaying((p) => !p);
-          }}
-          onStepPrev={() => {
-            markUserInteracted();
-            setIsPlaying(false);
-            setSelectedTurn(Math.max(1, selectedTurn - 1));
-          }}
-          onStepNext={() => {
-            markUserInteracted();
-            setIsPlaying(false);
-            setSelectedTurn(Math.min(15, selectedTurn + 1));
-          }}
-          unitLabel={isRu ? `ход ${selectedTurn} / 15` : `turn ${selectedTurn} / 15`}
-          bookmarks={bookmarks}
+          max={count}
+          onChange={choose}
+          isPlaying={playing}
+          onTogglePlay={toggle}
+          unitLabel={(ru ? 'Ход ' : 'Turn ') + turn + ' / ' + count}
+          bookmarks={marks}
           locale={locale}
         />
       }
+      narrative={
+        <>
+          {story}{' '}
+          {(active.reason === 'mcp' || active.reason === 'ap15') &&
+            (ru ? (
+              <>В этой модели весь вход ({fmt(active.totalInput)} токенов) нужно записать заново.</>
+            ) : (
+              <>This model rewrites the full input ({fmt(active.totalInput)} tokens).</>
+            ))}
+        </>
+      }
       caption={
-        isRu
-          ? 'Рисунок 6.1 — Сверху цена или токены каждого хода, снизу накопленный счёт всех 3 стратегий одновременно ($3/$0,30/$3,75/$15 за 1M токенов). Checkpoint /compact включает $0,039 за суммаризацию на 9-м ходе.'
-          : 'Figure 6.1 — Top: per-turn cost or tokens; bottom: all 3 cumulative dollar curves simultaneously ($3/$0.30/$3.75/$15 per 1M tokens). Checkpoint /compact bills $0.039 for its turn-9 summary call.'
+        ru
+          ? 'Вверху — счёт за 15 ходов для каждой стратегии. Столбцы показывают выбранную стратегию, линии — накопленные расходы всех трёх. Стоимость отдельного вызова /compact включена в девятый ход. Доля чтений и объём входа относятся к 15 основным запросам. ¹ Сравнение с Append-only без смены инструментов и effort.'
+          : 'Top row shows the 15-turn cost of each policy. Bars show the selected strategy. Lines track all three cumulative bills. The separate /compact call is billed on turn nine. Input and cache share cover the 15 main requests.'
       }
     >
-      {/* Compact 1-line color legend for stacked bars */}
-      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-[var(--text-secondary)]">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-xs bg-[var(--color-hit)]" />
-          {isRu ? 'Кэш (0,1×)' : 'Cached (0.1×)'}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-xs bg-[var(--color-write)]" />
-          {isRu ? 'Новая запись (1,25×)' : 'Normal write (1.25×)'}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-xs bg-[var(--color-drift)]" />
-          {isRu ? 'Сброс префикса' : 'Prefix break'}
-        </span>
-        {barUnit === 'usd' && (
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-xs bg-[var(--text-muted)] opacity-60" />
-            Output
-          </span>
+      <div className="plot-tools">
+        <b className="loop-title">
+          {ru ? 'Ход' : 'Turn'} {turn} · {usd ? money(total, 4) : fmt(total)}
+        </b>
+        <Choices<'usd' | 'tokens'>
+          value={unit}
+          label={ru ? 'Единицы' : 'Units'}
+          items={[
+            ['usd', ru ? 'Цена, $' : 'Cost, $'],
+            ['tokens', ru ? 'Вход, токены' : 'Input tokens'],
+          ]}
+          onSelect={(v) => {
+            pause();
+            setUnit(v);
+          }}
+        />
+      </div>
+      <div className="fig-legend loop-key">
+        {parts.map(
+          (n, i) =>
+            (i !== 3 || strategy === 2) && (
+              <span className={'fig-key ' + fills[i]} key={i}>
+                {labels[i]} <b>{usd ? money(n, 4) : fmt(n)}</b>
+              </span>
+            ),
         )}
       </div>
-
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="w-full h-auto select-none"
-        role="img"
-        aria-label={isRu ? 'Синхронные графики цены хода и накопленного счёта агента' : 'Synchronized per-turn and cumulative agent loop cost charts'}
-      >
-        {/* Top Plot Title */}
-        <text x={padL} y={13} fill="var(--text-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace" fontWeight="600">
-          {barUnit === 'usd'
-            ? isRu
-              ? 'ЦЕНА ЗА ХОД ($ USD: КЭШ 0,1× vs ЗАПИСЬ 1,25× vs OUTPUT)'
-              : 'PER-TURN COST ($ USD: CACHED 0.1× vs WRITE 1.25× vs OUTPUT)'
-            : isRu
-              ? 'ВХОДНЫЕ ТОКЕНЫ ЗА ХОД (КЭШ vs ПЕРЕЗАПИСЬ)'
-              : 'PER-TURN INPUT TOKENS (CACHED vs WRITE)'}
-        </text>
-
-        {/* Top Y-Axis Gridlines */}
-        {(barUnit === 'usd' ? [0, 0.02, 0.04, 0.06] : [0, 12000, 24000, 36000]).map((tick) => {
-          const y = barUnit === 'usd' ? yTopUsd(tick) : yTopTok(tick);
-          return (
-            <g key={tick}>
-              <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--border-subtle)" strokeWidth="1" strokeDasharray={tick === 0 ? undefined : '3 3'} />
-              <text x={padL - 8} y={y + 3.5} textAnchor="end" fill="var(--text-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
-                {barUnit === 'usd'
-                  ? `$${tick.toLocaleString(numLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                  : tick === 0
-                    ? '0'
-                    : `${tick / 1000}K`}
-              </text>
+      <div ref={ref} className="latency-plot loop-plot">
+        <svg
+          width="100%"
+          height={second + h + 28}
+          viewBox={`0 0 ${width} ${second + h + 28}`}
+          role="img"
+          aria-label={
+            ru
+              ? 'Состав каждого хода и накопленные расходы в долларах'
+              : 'Turn breakdown and cumulative spend in dollars'
+          }
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            point(e);
+          }}
+          onPointerMove={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) point(e);
+          }}
+        >
+          <rect x={x(turn) - step * 0.48} width={step * 0.96} y="2" height={h + 16} rx="3" fill="var(--tint)" />
+          {[first, second].map((top, j) => (
+            <g key={top}>
+              {[0, 0.5, 1].map((r) => (
+                <g key={r}>
+                  <line
+                    x1={origin}
+                    x2={width - 4}
+                    y1={top + (1 - r) * h}
+                    y2={top + (1 - r) * h}
+                    stroke="var(--border-subtle)"
+                  />
+                  <text x={origin - 7} y={top + (1 - r) * h + 4} textAnchor="end">
+                    {j === 0 && !usd ? (r * upper) / 1000 + 'K' : numY(r * (j === 0 ? upper : maxBill))}
+                  </text>
+                </g>
+              ))}
+              {run.turns.map(
+                (t) =>
+                  (width > 455 || t.turn % 2 || t.turn === turn) && (
+                    <text
+                      key={t.turn}
+                      x={x(t.turn)}
+                      y={top + h + 18}
+                      textAnchor="middle"
+                      data-selected={turn === t.turn}
+                    >
+                      {t.turn}
+                    </text>
+                  ),
+              )}
             </g>
-          );
-        })}
-
-        {/* Vertical Shared Cursor across BOTH Charts */}
-        <line
-          x1={turnCenterX(selectedTurn)}
-          y1={topY0}
-          x2={turnCenterX(selectedTurn)}
-          y2={botBottom}
-          stroke="var(--text-primary)"
-          strokeWidth="1.2"
-          strokeDasharray="3 2"
-          opacity="0.55"
-        />
-
-        {/* Top Stacked Bars */}
-        {sim.turns.map((t) => {
-          const barW = Math.min(24, slotW * 0.62);
-          const x = turnCenterX(t.turn) - barW / 2;
-          const isSel = selectedTurn === t.turn;
-
-          if (barUnit === 'usd') {
-            const cRead = (t.cachedRead / 1e6) * PRICE_READ_PER_1M;
-            const cWrite = (t.uncachedWrite / 1e6) * PRICE_WRITE_PER_1M;
-            const cOut = (t.output / 1e6) * PRICE_OUT_PER_1M;
-            const y0 = topBottom;
-            const y1 = yTopUsd(cRead);
-            const y2 = yTopUsd(cRead + cWrite);
-            const y3 = yTopUsd(cRead + cWrite + cOut);
-
+          ))}
+          {run.turns.map((t) => {
+            let offset = first + h;
             return (
-              <g
-                key={t.turn}
-                className="cursor-pointer"
-                onClick={() => {
-                  markUserInteracted();
-                  setIsPlaying(false);
-                  setSelectedTurn(t.turn);
-                }}
-              >
-                <rect x={x - 5} y={topY0} width={barW + 10} height={botBottom - topY0} fill="transparent" />
-                {cRead > 0 && <rect x={x} y={y1} width={barW} height={Math.max(1.5, y0 - y1)} fill="var(--color-hit)" opacity={isSel ? 1 : 0.78} />}
-                <rect
-                  x={x}
-                  y={y2}
-                  width={barW}
-                  height={Math.max(2, y1 - y2)}
-                  fill={t.isBreak ? 'var(--color-drift)' : 'var(--color-write)'}
-                  opacity={isSel ? 1 : 0.85}
-                />
-                <rect x={x} y={y3} width={barW} height={Math.max(1.5, y2 - y3)} rx="1.5" fill="var(--text-muted)" opacity={isSel ? 0.8 : 0.45} />
+              <g key={t.turn} opacity={t.turn === turn ? 1 : 0.8}>
+                {amounts(t, usd, run.summaryCallCostUsd).map((n, j) => {
+                  const height = (h * n) / upper;
+                  offset -= height;
+                  return (
+                    <rect
+                      key={j}
+                      x={x(t.turn) - bar / 2}
+                      width={bar}
+                      y={offset}
+                      height={height}
+                      fill={`var(--${fills[j]})`}
+                    />
+                  );
+                })}
               </g>
             );
-          }
-
-          const yCached = yTopTok(t.cachedRead);
-          const yTotal = yTopTok(t.totalInput);
-          return (
-            <g
-              key={t.turn}
-              className="cursor-pointer"
-              onClick={() => {
-                markUserInteracted();
-                setIsPlaying(false);
-                setSelectedTurn(t.turn);
-              }}
-            >
-              <rect x={x - 5} y={topY0} width={barW + 10} height={botBottom - topY0} fill="transparent" />
-              {t.cachedRead > 0 && <rect x={x} y={yCached} width={barW} height={Math.max(1, topBottom - yCached)} fill="var(--color-hit)" opacity={isSel ? 1 : 0.78} />}
-              <rect
-                x={x}
-                y={yTotal}
-                width={barW}
-                height={Math.max(2, yCached - yTotal)}
-                rx="1.5"
-                fill={t.isBreak ? 'var(--color-drift)' : 'var(--color-write)'}
-                opacity={isSel ? 1 : 0.85}
-              />
-            </g>
-          );
-        })}
-
-        {/* Bottom Plot Title: 3 Simultaneous Cumulative Cost Curves */}
-        <text x={padL} y={botY0 - 10} fill="var(--text-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace" fontWeight="600">
-          {isRu ? 'НАКОПЛЕННЫЙ СЧЁТ ($ USD · ВСЕ 3 СТРАТЕГИИ ОДНОВРЕМЕННО)' : 'CUMULATIVE SESSION COST ($ USD · ALL 3 STRATEGIES TOGETHER)'}
-        </text>
-
-        {/* Bottom Y-Axis Gridlines */}
-        {[0, 0.2, 0.4, 0.6].map((tick) => {
-          if (tick > maxCumUsd) return null;
-          const y = yBotCum(tick);
-          return (
-            <g key={tick}>
-              <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--border-subtle)" strokeWidth="1" strokeDasharray={tick === 0 ? undefined : '3 3'} />
-              <text x={padL - 8} y={y + 3.5} textAnchor="end" fill="var(--text-muted)" fontSize="10" fontFamily="JetBrains Mono, monospace">
-                ${tick.toLocaleString(numLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* 3 Cumulative Lines */}
-        <polyline
-          fill="none"
-          stroke={compaction === 'rolling-window' ? 'var(--color-drift)' : 'var(--text-muted)'}
-          strokeWidth={compaction === 'rolling-window' ? '2.5' : '1.4'}
-          strokeDasharray={compaction === 'rolling-window' ? undefined : '4 3'}
-          opacity={compaction === 'rolling-window' ? 1 : 0.55}
-          points={curvePoints(allSims.cumRolling)}
-        />
-        <polyline
-          fill="none"
-          stroke={compaction === 'checkpoint-compact' ? 'var(--color-write)' : 'var(--text-muted)'}
-          strokeWidth={compaction === 'checkpoint-compact' ? '2.5' : '1.4'}
-          strokeDasharray={compaction === 'checkpoint-compact' ? undefined : '4 3'}
-          opacity={compaction === 'checkpoint-compact' ? 1 : 0.55}
-          points={curvePoints(allSims.cumCompact)}
-        />
-        <polyline
-          fill="none"
-          stroke={compaction === 'append-only' ? 'var(--color-hit)' : 'var(--text-muted)'}
-          strokeWidth={compaction === 'append-only' ? '2.5' : '1.4'}
-          opacity={compaction === 'append-only' ? 1 : 0.55}
-          points={curvePoints(allSims.cumAppend)}
-        />
-
-        {/* Active Turn Dot on Active Cumulative Curve */}
-        <circle
-          cx={turnCenterX(selectedTurn)}
-          cy={yBotCum(activeCumUsd)}
-          r={4.5}
-          fill={
-            compaction === 'rolling-window'
-              ? 'var(--color-drift)'
-              : compaction === 'checkpoint-compact'
-                ? 'var(--color-write)'
-                : 'var(--color-hit)'
-          }
-          stroke="var(--bg-page)"
-          strokeWidth="1.8"
-        />
-
-        {/* Direct End-of-Line Labels (no legend needed!) */}
-        <text
-          x={W - padR + 8}
-          y={yBotCum(allSims.rolling.totalCostUsd) + 3.5}
-          fill={compaction === 'rolling-window' ? 'var(--color-drift)' : 'var(--text-muted)'}
-          fontSize="10"
-          fontFamily="JetBrains Mono, monospace"
-          fontWeight={compaction === 'rolling-window' ? '700' : '500'}
-        >
-          {fmtUsd(allSims.rolling.totalCostUsd)} {isRu ? 'Окно' : 'Rolling'}
-        </text>
-        <text
-          x={W - padR + 8}
-          y={yBotCum(allSims.compact.totalCostUsd) - 2}
-          fill={compaction === 'checkpoint-compact' ? 'var(--color-write)' : 'var(--text-muted)'}
-          fontSize="10"
-          fontFamily="JetBrains Mono, monospace"
-          fontWeight={compaction === 'checkpoint-compact' ? '700' : '500'}
-        >
-          {fmtUsd(allSims.compact.totalCostUsd)} /compact
-        </text>
-        <text
-          x={W - padR + 8}
-          y={yBotCum(allSims.append.totalCostUsd) + 10}
-          fill={compaction === 'append-only' ? 'var(--color-hit)' : 'var(--text-muted)'}
-          fontSize="10"
-          fontFamily="JetBrains Mono, monospace"
-          fontWeight={compaction === 'append-only' ? '700' : '500'}
-        >
-          {fmtUsd(allSims.append.totalCostUsd)} Append
-        </text>
-
-        {/* Shared X-Axis Turn Labels */}
-        {sim.turns.map((t) => (
-          <text
-            key={t.turn}
-            x={turnCenterX(t.turn)}
-            y={botBottom + 16}
-            textAnchor="middle"
-            fill={selectedTurn === t.turn ? 'var(--text-primary)' : 'var(--text-muted)'}
-            fontSize="10.5"
-            fontWeight={selectedTurn === t.turn ? '700' : '500'}
-            fontFamily="JetBrains Mono, monospace"
-          >
-            {t.turn}
+          })}
+          <text className="loop-cum" x="0" y={second - 14}>
+            {ru ? 'Накопленный счёт, $' : 'Cumulative cost, $'}
           </text>
-        ))}
-      </svg>
+          <text className="loop-cum" x={width - 4} y={second - 14} textAnchor="end">
+            {money(run.cumulative[turn - 1])}
+          </text>
+          <line
+            x1={x(turn)}
+            x2={x(turn)}
+            y1={second}
+            y2={second + h}
+            strokeDasharray="3 3"
+            stroke="var(--text-muted)"
+          />
+          {runs
+            .map((_, i) => i)
+            .sort((a, b) => Number(a === strategy) - Number(b === strategy))
+            .map((i) => (
+              <g key={i} stroke={`var(--${colors[i]})`} strokeWidth={i === strategy ? 3 : 2} fill="none">
+                <polyline
+                  points={runs[i].cumulative
+                    .map((n, k) => [x(k + 1), second + h - (h * n) / maxBill].join(','))
+                    .join(' ')}
+                  strokeDasharray={patterns[i]}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+                <circle
+                  r={i === strategy ? 5 : 3}
+                  cx={x(turn)}
+                  cy={second + h - (h * runs[i].cumulative[turn - 1]) / maxBill}
+                  fill="var(--bg-surface)"
+                />
+              </g>
+            ))}
+        </svg>
+      </div>
+      <dl className="fig-stats">
+        <div>
+          <dt>{ru ? 'Вход за 15 ходов' : '15-turn input'}</dt>
+          <dd>{fmt(run.turns.reduce((s, t) => s + t.totalInput, 0))}</dd>
+        </div>
+        <div>
+          <dt>{ru ? 'Из кэша' : 'Cached input'}</dt>
+          <dd>{run.effectiveHitPct}%</dd>
+        </div>
+        <div>
+          <dt>{ru ? 'Разрывы' : 'Breaks'}</dt>
+          <dd>{run.prefixBreaks}</dd>
+        </div>
+        <div>
+          <dt>{ru ? 'К Append-only¹' : 'vs clean append'}</dt>
+          <dd>
+            {run.costMultiplier.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×
+          </dd>
+        </div>
+      </dl>
     </FigureStage>
   );
 }

@@ -2,24 +2,34 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createJiti } from 'jiti';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const mathPath = path.join(ROOT, 'src', 'lib', 'simulators-math.ts');
-
-// Transpile TypeScript math module in-memory so Node can execute it directly
-const tsSource = fs.readFileSync(mathPath, 'utf8');
-const jsCode = ts.transpileModule(tsSource, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText;
-
-const dataUrl = `data:text/javascript;base64,${Buffer.from(jsCode).toString('base64')}`;
-const mod = await import(dataUrl);
+const src = createJiti(import.meta.url, {
+  jsx: { runtime: 'automatic' },
+  alias: { '@': path.join(ROOT, 'src') },
+  fsCache: false,
+});
+const mod = await src.import('../src/lib/simulators-math.ts');
 
 const errors = [];
 function assert(cond, msg) {
   if (!cond) errors.push(msg);
+}
+
+// Check the rendered labels as well as the math. Percentages alone cannot detect
+// a mismatch between a per-million price and a per-request cost.
+const { default: BillComparison } = await src.import('../src/components/charts/BillComparison.tsx');
+for (const locale of ['en', 'ru']) {
+  const figure = renderToStaticMarkup(createElement(BillComparison, { locale }));
+  for (const amount of ['0.018', '0.01152', '0.00648']) {
+    const expected = '$' + (locale === 'ru' ? amount.replace('.', ',') : amount);
+    assert(figure.includes(expected), `Chapter 0 cost chart must show ${expected} in ${locale}.`);
+  }
+  assert(figure.includes('−36%'), 'Chapter 0 must show a 36% saving for 1,000 output tokens.');
 }
 
 // 1. Roofline Simulator checks
@@ -63,6 +73,19 @@ assert(Math.round(hotPure.outcomes[hotPure.worstReqIdx].ttftMs) === hotPure.p99,
 assert(hotQueue.frames.length === 64 && hotQueue.outcomes.length === 64, `Hot-Tenant Queue frames/outcomes length should be 64`);
 
 const sharedSticky = mod.runRoutingSim('sticky-session', 8, 'shared-system', 'balanced');
+const hotRoundRobin = mod.runRoutingSim('round-robin', 4, 'hot-tenant', 'balanced');
+assert(hotPure.p99 === 4555 && hotQueue.p99 === 700 && hotRoundRobin.p99 === 795, 'Chapter 4 comparison and simulator have diverged.');
+for (const run of [hotPure, hotQueue, hotRoundRobin]) {
+  for (const [i, frame] of run.frames.entries()) {
+    const outcome = run.outcomes[i];
+    const worker = frame.replicas[frame.chosenReplica];
+    const jobs = Number(!!worker.inFlightPrefix) + worker.queuePrefixes.length;
+    assert(jobs === outcome.queueDepthAtArrival + 1, 'Queue diagram must include the arriving job exactly once.');
+    assert(outcome.ttftMs === outcome.startMs - outcome.arrivalMs + outcome.prefillMs, 'The TTFT bar must equal queue wait plus prefill.');
+    assert(frame.isHitAtArrival === worker.readyPrefixes.includes(frame.reqPrefix), 'Reserved KV must not appear as a hit.');
+  }
+}
+
 const sharedPrefix = mod.runRoutingSim('prefix-queue', 8, 'shared-system', 'balanced');
 assert(sharedPrefix.hitRatePct > sharedSticky.hitRatePct, `Shared System (N=8): Prefix+Queue (${sharedPrefix.hitRatePct}%) should beat Sticky (${sharedSticky.hitRatePct}%)`);
 
@@ -72,11 +95,16 @@ for (const pol of ['round-robin', 'sticky-session', 'prefix-pure', 'prefix-queue
 }
 
 // 3. Phase 3 Simulator checks (Agent Loop, Honest ROI, Prefix Clinic)
-const p3Path = path.join(ROOT, 'src', 'lib', 'phase3-simulators-math.ts');
-const p3Js = ts.transpileModule(fs.readFileSync(p3Path, 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText;
-const p3 = await import(`data:text/javascript;base64,${Buffer.from(p3Js).toString('base64')}`);
+const p3 = await src.import('../src/lib/phase3-simulators-math.ts');
+
+for (let i = 0; i < p3.HISTORY_SLICES; i++) {
+  const { previous, rewritten, append, edit } = p3.compareHistoryCut(i);
+  assert(append.total === previous + 500 && edit.total === previous, 'The two next turns must differ by exactly 500 tokens.');
+  assert(edit.read + rewritten + 500 === previous && edit.write === rewritten + 500, 'The removed tokens must not count as writes.');
+  assert(i === 39 ? edit.usd < append.usd : edit.usd > append.usd, 'Deleting the last slice preserves all remaining old tokens.');
+}
+const cut = p3.compareHistoryCut(19);
+assert(cut.rewritten === 10000 && cut.edit.read === 9500 && cut.edit.write === 10500, 'Chapter 6 midpoint must match the text.');
 
 const loopClean = p3.simulateAgentLoop({ mcpDrift: false, ap15EffortToggle: false, compaction: 'append-only' });
 const loopRolling = p3.simulateAgentLoop({ mcpDrift: false, ap15EffortToggle: false, compaction: 'rolling-window' });
@@ -144,11 +172,7 @@ for (const r of ruRules.rules) {
 }
 
 // 5. Usage JSON Auditor contract checks
-const auditorSrc = fs.readFileSync(path.join(ROOT, 'src', 'lib', 'usage-auditor.ts'), 'utf8');
-const auditorJs = ts.transpileModule(auditorSrc, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText;
-const auditorMod = await import(`data:text/javascript;base64,${Buffer.from(auditorJs).toString('base64')}`);
+const auditorMod = await src.import('../src/lib/usage-auditor.ts');
 
 const oaiAudit = auditorMod.analyzeUsageJson('{"prompt_tokens":16000,"prompt_tokens_details":{"cached_tokens":14336}}');
 assert(oaiAudit.contract === 'openai-chat' && oaiAudit.totalInput === 16000 && Math.abs(oaiAudit.hitRatePct - 89.6) < 0.05, `UsageAuditor OpenAI Chat failed: ${JSON.stringify(oaiAudit)}`);
@@ -164,6 +188,40 @@ assert(dsAudit.contract === 'deepseek' && dsAudit.totalInput === 16000 && dsAudi
 
 const nullAudit = auditorMod.analyzeUsageJson('{"prompt_tokens":16000,"prompt_tokens_details":null}');
 assert(nullAudit.contract === 'missing-telemetry' && nullAudit.hitRatePct === null, `UsageAuditor missing-telemetry failed: ${JSON.stringify(nullAudit)}`);
+
+const audit = (usage, prices) => auditorMod.analyzeUsageJson(JSON.stringify({ usage }), prices);
+const cases = [
+  [{ prompt_tokens: 100, prompt_tokens_details: { cached_tokens: 0 } }, 'valid', 0],
+  [{ input_tokens: 0, input_tokens_details: { cached_tokens: 0 } }, 'undefined', null],
+  [{ input_tokens: 1, input_tokens_details: { cached_tokens: 2 } }, 'invalid', null],
+  [{ prompt_tokens: 1200, prompt_tokens_details: { cached_tokens: 1800 } }, 'invalid', null],
+  [{ prompt_tokens: 100, prompt_tokens_details: { cached_tokens: 90, cache_write_tokens: 11 } }, 'invalid', null],
+  [{ input_tokens: 10, cache_read_input_tokens: null, cache_creation_input_tokens: 50 }, 'unknown', null],
+  [{ input_tokens: 10, cache_read_input_tokens: 50, cache_creation_input_tokens: null }, 'unknown', null],
+  [{ prompt_tokens: 19000, prompt_cache_hit_tokens: 14336, prompt_cache_miss_tokens: 1664 }, 'invalid', null],
+  [{ promptTokenCount: 100, cachedContentTokenCount: 110 }, 'invalid', null],
+  [{ prompt_tokens: 1200, prompt_tokens_details: { cached_tokens: -1 } }, 'invalid', null],
+  [{ prompt_tokens: 1200, prompt_tokens_details: { cached_tokens: 2.5 } }, 'invalid', null],
+];
+for (const [usage, status, pct] of cases) {
+  const result = audit(usage);
+  assert(result.status === status && result.hitRatePct === pct, 'Unexpected usage state for ' + JSON.stringify(usage));
+  assert(result.effectiveInputMult === null, 'The usage chart must not assign a rate by default.');
+}
+const longWrite = audit({
+  input_tokens: 500, cache_read_input_tokens: 0, cache_creation_input_tokens: 1500,
+  cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 1500 },
+}, auditorMod.EXAMPLE_RATES);
+assert(longWrite.effectiveInputMult === 1.75, 'One-hour sample must price the long TTL separately.');
+for (const preset of auditorMod.USAGE_PRESETS) {
+  const data = auditorMod.analyzeUsageJson(preset.json);
+  if (preset.id === 'stripped') {
+    assert(data.cachedRead === null && data.hitRatePct === null, 'Missing reads must not render as zero.');
+  } else {
+    assert(data.status === 'valid' && data.cachedRead + data.cacheWrite + data.uncachedInput === data.totalInput,
+      'Usage bars must sum to the total for ' + preset.id);
+  }
+}
 
 if (errors.length > 0) {
   console.error('\nSimulator invariant check FAILED:');

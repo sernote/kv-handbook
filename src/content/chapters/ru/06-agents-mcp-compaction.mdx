@@ -12,6 +12,7 @@ experiments: []
 sectionIds: ["prompt-anatomy", "dynamic-tools-mcp", "effort-continuity-ap15", "compaction-oss-cases"]
 ---
 
+import HistoryCut from '@/components/figures/HistoryCut';
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
@@ -29,7 +30,9 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 ## Анатомия промпта и стабильность сегментов
 
-В многошаговых агентах работает правило: **«короткий промпт ≠ дешёвый промпт»**. Удаление 500 старых токенов из середины 20K-промпта экономит 500 входных токенов, но сбрасывает кэш для следующих 10 000 ранее переиспользуемых токенов — превращая дешёвое чтение (`0,1×`) в полную запись (`1,0×`–`1,25×`).
+В многошаговых агентах работает правило: **«короткий промпт ≠ дешёвый промпт»**. Удаление 500 старых токенов из середины запроса на 20 000 токенов экономит 500 входных токенов, но сбрасывает кэш для следующих 10 000 ранее переиспользуемых токенов — превращая дешёвое чтение (`0,1×`) в полную запись (`1,0×`–`1,25×`).
+
+<HistoryCut locale="ru" client:visible />
 
 Собирайте запрос строго от **самого стабильного** к **самому изменчивому**:
 1. **Каталог инструментов и JSON-схемы** (каноническая сортировка, `sort_keys=True`, без динамических значений по умолчанию).
@@ -60,7 +63,7 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 ## Смена reasoning и effort посреди диалога (AP-15)
 
-Команды часто пытаются экономить, переключая простые шаги агента на `low` effort, а сложные — на `high`. Смена верхнеуровневого `reasoning.effort` или `thinking.budget_tokens` посреди диалога меняет конфигурационный префикс и сбрасывает кэш (`AP-15`; Симулятор № 5 моделирует полный сброс префикса, как на OpenAI и моделях Claude с префиксным рендером thinking-конфига, тогда как на моделях с независимыми брейкпоинтами tools/system статичная шапка может выживать). У Anthropic <Cite id="anthropic-cache" locale="ru" /> в длинных цепочках вызовов инструментов также учитывайте **порог 20 content blocks lookback**: если скользящая контрольная точка уходит дальше 20 блоков от последней записи, провайдер может не найти совпадение даже при неизменном префиксе.
+Команды часто пытаются экономить, переключая простые шаги агента на `low` effort, а сложные — на `high`. Смена верхнеуровневого `reasoning.effort` или `thinking.budget_tokens` посреди диалога меняет конфигурационный префикс и сбрасывает кэш (`AP-15`; [симулятор 15 ходов](#sim-agent-loop) моделирует полный сброс префикса, как на OpenAI и моделях Claude с префиксным рендером thinking-конфига, тогда как на моделях с независимыми брейкпоинтами tools/system статичная шапка может выживать). У Anthropic <Cite id="anthropic-cache" locale="ru" /> в длинных цепочках вызовов инструментов также учитывайте **порог 20 content blocks lookback**: если скользящая контрольная точка уходит дальше 20 блоков от последней записи, провайдер может не найти совпадение даже при неизменном префиксе.
 
 <Callout locale="ru" type="warning" title="AP-15: не меняйте верхнеуровневый effort посреди кэшируемого диалога">
 Держите верхнеуровневый <code>reasoning.effort</code> / <code>thinking.budget_tokens</code> постоянным на всю сессию. Если шаг действительно требует другого уровня рассуждений, переключайте его только через нативный внутридиалоговый механизм провайдера, который не трогает статичный префикс — и следите, чтобы компакция истории не удалила это сообщение и не откатила effort назад.
@@ -80,15 +83,7 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 <AgentLoopSimulator client:visible locale="ru" />
 
-<DrylayEmbed
-  client:visible
-  locale="ru"
-  slug="agent-api-cache"
-  titleEn="Live API bill simulation: 6-step agent loses prompt caching on an external API"
-  titleRu="Живая симуляция счёта API: 6-шаговый агент теряет префикс-кэш на внешнем API"
-  summaryEn="Toggle A → B in the right panel: losing prefix caching drops cached share from 88% to 1% and jumps hourly API spend from $255 to $811 (+218%)."
-  summaryRu="Переключите A → B в правой панели: потеря префикс-кэша роняет долю кэша с 88% до 1% и поднимает часовой счёт API с $255 до $811 (+218%)."
-/>
+<DrylayEmbed client:visible locale="ru" slug="agent-api-cache" />
 
 <details class="predict-reveal">
 <summary>Проверить прогноз (3 ключевых сценария)</summary>

@@ -31,6 +31,25 @@ export const PRICE_READ_PER_1M = 0.3; // 0.1x
 export const PRICE_WRITE_PER_1M = 3.75; // 1.25x
 export const PRICE_OUT_PER_1M = 15.0;
 
+// A single next turn, with and without deleting one slice of the previous request.
+// Slices are a visual ruler. They are independent of any engine's cache block size.
+export const HISTORY_SLICES = 40;
+export const HISTORY_STRIDE = 500;
+export function compareHistoryCut(index: number) {
+  const prefix = Math.min(HISTORY_SLICES - 1, Math.max(0, Math.trunc(index))) * HISTORY_STRIDE;
+  const previous = HISTORY_SLICES * HISTORY_STRIDE;
+  const rewritten = previous - HISTORY_STRIDE - prefix;
+  const cost = (read: number, write: number) => ({
+    read, write, total: read + write,
+    usd: (read * PRICE_READ_PER_1M + write * PRICE_WRITE_PER_1M) / 1e6,
+  });
+  return {
+    previous, rewritten,
+    append: cost(previous, HISTORY_STRIDE),
+    edit: cost(prefix, rewritten + HISTORY_STRIDE),
+  };
+}
+
 function runLoopCore(opts: AgentLoopOpts) {
   const turns: AgentTurnResult[] = [];
   let prevTotalInput = 0;

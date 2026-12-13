@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Check, ChevronDown, CircleAlert, Search, X, ArrowUpRight } from 'lucide-react';
+import { CatalogSearch, NoMatches } from './CatalogTools';
+import FigureStage, { Choices } from '@/components/figures/FigureStage';
 import type { Locale } from '@/i18n';
 import rulesEn from '@/data/synced/rules.en.json';
 import rulesRu from '@/data/synced/rules.ru.json';
@@ -29,159 +32,139 @@ const RU_CATEGORIES: Record<string, string> = {
 };
 
 export default function AntiPatternCatalog({ locale }: Props) {
-  const isRu = locale === 'ru';
-  const rules = isRu ? rulesRu.rules : rulesEn.rules;
+  const ru = locale === 'ru';
+  const rules = ru ? rulesRu.rules : rulesEn.rules;
   const [query, setQuery] = useState('');
   const [sev, setSev] = useState<SevFilter>('all');
-
+  const [expanded, setExpanded] = useState(false);
   useEffect(() => {
-    const syncHash = () => {
-      if (typeof window !== 'undefined' && /^#ap-/.test(window.location.hash)) {
-        setQuery('');
-        setSev('all');
-      }
+    let pending = 0;
+    function reveal(id: string) {
+      if (!/^#ap-\d+b?$/.test(id)) return;
+      setQuery('');
+      setSev('all');
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(() => {
+        const rule = document.getElementById(id.slice(1));
+        if (rule instanceof HTMLDetailsElement) {
+          rule.open = true;
+          // Let the browser finish opening the details and restoring focus from the menu.
+          pending = requestAnimationFrame(() => {
+            rule.querySelector('summary')?.focus({ preventScroll: true });
+            rule.scrollIntoView({ block: 'start', behavior: 'instant' });
+          });
+        }
+      });
+    }
+    function sync() {
+      reveal(location.hash);
+    }
+    // Reopening a permalink with the same hash doesn't fire hashchange.
+    function follow(event: MouseEvent) {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const a = event.target instanceof Element && event.target.closest('a');
+      if (a && a.pathname === location.pathname && a.hash === location.hash) reveal(a.hash);
+    }
+    sync();
+    window.addEventListener('hashchange', sync);
+    document.addEventListener('click', follow);
+    return () => {
+      window.removeEventListener('hashchange', sync);
+      document.removeEventListener('click', follow);
+      cancelAnimationFrame(pending);
     };
-    syncHash();
-    window.addEventListener('hashchange', syncHash);
-    return () => window.removeEventListener('hashchange', syncHash);
   }, []);
-
-  const sevLabel = (s: string) => {
-    if (!isRu) return s;
-    if (s === 'high') return 'высокая';
-    if (s === 'medium') return 'средняя';
-    return s;
-  };
-
-  const catLabel = (cat: string) => {
-    if (!isRu) return cat;
-    return RU_CATEGORIES[cat] ?? cat;
-  };
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return rules.filter((r) => {
-      if (sev !== 'all' && r.default_severity !== sev) return false;
-      if (!q) return true;
-      return (
-        r.id.toLowerCase().includes(q) ||
-        r.summary.toLowerCase().includes(q) ||
-        r.search.toLowerCase().includes(q) ||
-        r.fix.toLowerCase().includes(q) ||
-        catLabel(r.category).toLowerCase().includes(q)
-      );
-    });
-  }, [rules, query, sev, isRu]);
-
+  const category = (k: string) => (ru ? (RU_CATEGORIES[k] ?? k) : k.replaceAll('-', ' '));
+  const high = ru ? 'Высокая' : 'High';
+  const medium = ru ? 'Средняя' : 'Medium';
+  const q = query.toLowerCase().trim();
+  const visible = rules.filter(
+    (r) =>
+      (sev === 'all' || r.default_severity === sev) &&
+      [r.id, r.summary, r.search, r.fix, r.avoid, r.validation, category(r.category)]
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+  );
   return (
-    <div className="wide-breakout my-8 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
-        <div>
-          <div className="font-mono text-xs font-bold tracking-wider uppercase text-[var(--color-drift)]">
-            {isRu ? `Каталог антипаттернов · ${rules.length} правил` : `Anti-Pattern Catalog · ${rules.length} Rules`}
-          </div>
-          <div className="mt-0.5 font-editorial text-lg font-bold text-[var(--text-primary)]">
-            AP-1 – AP-15 (sernote/audit-prompt-caching)
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={isRu ? 'Фильтр по критичности' : 'Severity filter'}>
-          {(['all', 'high', 'medium'] as SevFilter[]).map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={sev === s}
-              onClick={() => setSev(s)}
-              className={`cursor-pointer rounded-full border px-3 py-1 font-mono text-xs font-medium transition ${
-                sev === s
-                  ? 'border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-page)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-              }`}
-            >
-              {s === 'all' ? (isRu ? 'Все' : 'All') : sevLabel(s)}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-3.5 flex flex-wrap items-center gap-3">
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={isRu ? 'Поиск по коду (AP-15), симптому или решению…' : 'Search by code (AP-15), signal, or fix…'}
-          aria-label={isRu ? 'Поиск по каталогу AP-1–AP-15' : 'Search AP-1–AP-15 catalog'}
-          className="min-w-[200px] flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+    <FigureStage
+      locale={locale}
+      id="tool-antipatterns"
+      label={ru ? 'Антипаттерны' : 'Anti-patterns'}
+      title={ru ? 'Как найти причину и проверить исправление?' : 'How can you find the cause and verify a fix?'}
+      settingsToggle={<span className="fig-label">AP-1 — AP-15</span>}
+    >
+      <CatalogSearch
+        locale={locale}
+        query={query}
+        onInput={setQuery}
+        count={visible.length}
+        total={rules.length}
+        hint={ru ? 'Код AP, симптом или решение' : 'AP code, symptom or fix'}
+      />
+      <div className="directory-tools">
+        <Choices<SevFilter>
+          label={ru ? 'Критичность' : 'Severity'}
+          value={sev}
+          items={[
+            ['all', ru ? 'Все' : 'All'],
+            ['high', high],
+            ['medium', medium],
+          ]}
+          onSelect={setSev}
         />
-        <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
-          {isRu ? `Показано ${filtered.length} из ${rules.length}` : `Showing ${filtered.length} of ${rules.length}`}
-        </span>
+        <button type="button" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? (ru ? 'Свернуть все' : 'Collapse all') : ru ? 'Раскрыть все' : 'Expand all'}
+        </button>
       </div>
-
-      <div className="mt-4 divide-y divide-[var(--border-subtle)]">
-        {filtered.length === 0 ? (
-          <div className="py-8 text-center font-mono text-xs text-[var(--text-muted)]">
-            <p className="m-0">{isRu ? 'По вашему запросу правил не найдено.' : 'No anti-patterns match your current filter.'}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('');
-                setSev('all');
-              }}
-              className="mt-3 cursor-pointer rounded-full border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-1 font-mono text-xs text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-            >
-              {isRu ? 'Сбросить фильтр' : 'Reset filters'}
-            </button>
-          </div>
-        ) : (
-          filtered.map((rule) => {
-            const code = rule.id.slice(3).toLowerCase();
-            const shortHref = isRu ? `/ru/ap/${code}/` : `/ap/${code}/`;
-            return (
-            <div key={rule.id} id={rule.id.toLowerCase()} className="py-3.5 text-xs transition-colors">
-              <div className="flex flex-wrap items-center gap-2 font-mono">
-                <a
-                  href={`#${rule.id.toLowerCase()}`}
-                  title={shortHref}
-                  className="font-bold text-[var(--text-primary)] hover:text-[var(--color-evict)] hover:underline"
-                >
-                  {rule.id}
+      {!visible.length && (
+        <NoMatches
+          locale={locale}
+          reset={() => {
+            setQuery('');
+            setSev('all');
+          }}
+        />
+      )}
+      {visible.map((rule) => {
+        const id = rule.id.toLowerCase();
+        const link = (ru ? '/ru/ap/' : '/ap/') + id.slice(3) + '/';
+        const fields = [
+          [Search, ru ? 'Где искать' : 'Look for', rule.search],
+          [Check, ru ? 'Как исправить' : 'Fix', rule.fix],
+          [X, ru ? 'Чего избегать' : 'Avoid', rule.avoid],
+          [CircleAlert, ru ? 'Как проверить' : 'Verify', rule.validation],
+        ] as const;
+        return (
+          <details className="ap-item" key={id} id={id} open={expanded || (!!q && visible.length === 1)}>
+            <summary>
+              <b>{rule.id}</b>
+              <span>{rule.summary}</span>
+              <small data-level={rule.default_severity}>{rule.default_severity === 'high' ? high : medium}</small>
+              <ChevronDown size={17} />
+            </summary>
+            <div className="directory-note">
+              <dl>
+                {fields.map(([Icon, label, body]) => (
+                  <div key={label}>
+                    <dt>
+                      <Icon size={15} />
+                      {label}
+                    </dt>
+                    <dd>{body}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div>
+                <span>{category(rule.category)}</span>
+                <a href={link}>
+                  {ru ? 'Ссылка на правило' : 'Rule permalink'} <ArrowUpRight size={14} />
                 </a>
-                <span
-                  className="rounded px-2 py-0.5 font-semibold uppercase"
-                  style={{
-                    backgroundColor: rule.default_severity === 'high' ? 'var(--color-drift-soft)' : 'var(--color-write-soft)',
-                    color: rule.default_severity === 'high' ? 'var(--color-drift)' : 'var(--color-write)',
-                  }}
-                >
-                  {sevLabel(rule.default_severity)}
-                </span>
-                <span className="text-[var(--text-muted)]">{catLabel(rule.category)}</span>
-              </div>
-              <p className="mt-1.5 text-sm font-semibold leading-snug text-[var(--text-primary)]">{rule.summary}</p>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2 text-[var(--text-secondary)] leading-relaxed">
-                <div>
-                  <strong className="font-mono text-[var(--text-primary)]">{isRu ? 'Искать: ' : 'Signals: '}</strong>
-                  {rule.search}
-                </div>
-                <div>
-                  <strong className="font-mono text-[var(--color-hit)]">{isRu ? 'Решение: ' : 'Fix: '}</strong>
-                  {rule.fix}
-                </div>
-                <div>
-                  <strong className="font-mono text-[var(--color-drift)]">{isRu ? 'Избегать: ' : 'Avoid: '}</strong>
-                  {rule.avoid}
-                </div>
-                <div>
-                  <strong className="font-mono text-[var(--color-evict)]">{isRu ? 'Проверка: ' : 'Validation: '}</strong>
-                  {rule.validation}
-                </div>
               </div>
             </div>
-            );
-          })
-        )}
-      </div>
-    </div>
+          </details>
+        );
+      })}
+    </FigureStage>
   );
 }

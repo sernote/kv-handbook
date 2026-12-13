@@ -1,406 +1,165 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Locale } from '@/i18n';
-import FigureStage from '@/components/figures/FigureStage';
-import ScrubControls from '@/components/figures/ScrubControls';
-import { useAutoPlayOnView } from '@/components/figures/useAutoPlayOnView';
-
-interface Props {
-  locale: Locale;
-}
+import Hardware from '@/components/figures/Hardware';
+import FigureStage, { Choices } from '@/components/figures/FigureStage';
+import ScrubControls, { usePlayback } from '@/components/figures/ScrubControls';
 
 type Mode = 'classic' | 'dualpath';
 
-export default function DualPathInteractive({ locale }: Props) {
-  const isRu = locale === 'ru';
-  const [mode, setMode] = useState<Mode>('classic'); // Start on dramatic PE NIC 100% bottleneck!
-  const [packetStep, setPacketStep] = useState<number>(0); // 0..3 -> Req 1..4
-  const [isPlaying, setIsPlaying] = useState(false);
-  const stageRef = useRef<HTMLElement | null>(null);
-
-  const { markUserInteracted } = useAutoPlayOnView(stageRef, {
-    onAutoState: (shouldPlay) => setIsPlaying(shouldPlay),
-  });
-
-  useEffect(() => {
-    if (!isPlaying) return;
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setIsPlaying(false);
-      return;
-    }
-    const timer = window.setInterval(() => {
-      setPacketStep((prev) => (prev + 1) % 4);
-    }, 1700);
-    return () => window.clearInterval(timer);
-  }, [isPlaying]);
-
-  const isDual = mode === 'dualpath';
-  const reqNum = packetStep + 1;
-  const usesPathB = isDual && packetStep % 2 === 1;
-
-  const narrative = isDual
-    ? usesPathB
-      ? isRu
-        ? `Запрос #${reqNum} идёт по Пути B: свободная DE Storage NIC читает KV и перебрасывает его в Prefill по RDMA — обе NIC на 50%.`
-        : `Req #${reqNum} takes Path B: idle DE Storage NIC reads KV and relays it to Prefill over RDMA — balancing both NICs at 50%.`
-      : isRu
-        ? `Запрос #${reqNum} идёт по Пути A напрямую через PE Storage NIC — суммарная полоса чтения удваивается на потоке.`
-        : `Req #${reqNum} takes Path A directly through PE Storage NIC — doubling aggregate storage-read bandwidth across the stream.`
-    : isRu
-      ? `Запрос #${reqNum} встаёт в общую очередь PE Storage NIC (100% затор): GPU ждут загрузку KV, пока DE NIC полностью простаивает (0%).`
-      : `Req #${reqNum} queues on the saturated PE Storage NIC (100% bottleneck): prefill GPUs stall waiting for KV while DE NIC sits 0% idle.`;
-
+export default function DualPathInteractive({ locale }: { locale: Locale }) {
+  const ru = locale === 'ru';
+  const [mode, setMode] = useState<Mode>('classic');
+  const [step, setStep] = useState(0);
+  const { stageRef, playing, toggle, pause } = usePlayback(() => setStep((s) => (s + 1) % 4), 2300);
+  const dual = mode === 'dualpath';
+  const reads = dual ? ['A', 'B', 'A', 'B'] : ['A', 'A', 'A', 'A'];
+  const path = reads[step];
+  const request = ru ? 'Запрос' : 'Request';
   return (
     <FigureStage
-      id="fig-dualpath"
+      locale={locale}
       stageRef={stageRef}
-      title={
-        isRu
-          ? 'Почему в агентских PD-кластерах забивается Storage NIC prefill-узлов?'
-          : 'Why do prefill storage NICs saturate in agentic PD clusters?'
-      }
+      id="fig-dualpath"
+      title={ru ? 'Как KV попадает на prefill-GPU?' : 'How does KV reach the prefill GPU?'}
       tabs={
-        <div role="tablist" className="contents">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isDual}
-            onClick={() => {
-              markUserInteracted();
-              setIsPlaying(false);
-              setMode('classic');
-            }}
-            className={`cursor-pointer border-b-2 pb-2 font-sans text-xs font-medium transition ${
-              !isDual
-                ? 'border-[var(--color-drift)] font-semibold text-[var(--color-drift)]'
-                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            {isRu ? 'Классика PD (затор PE NIC 100%)' : 'Classic PD (PE NIC 100% Bottleneck)'}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isDual}
-            onClick={() => {
-              markUserInteracted();
-              setIsPlaying(false);
-              setMode('dualpath');
-            }}
-            className={`cursor-pointer border-b-2 pb-2 font-sans text-xs font-medium transition ${
-              isDual
-                ? 'border-[var(--color-hit)] font-semibold text-[var(--text-primary)]'
-                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            {isRu ? 'DeepSeek DualPath (50% / 50%)' : 'DeepSeek DualPath (50% / 50%)'}
-          </button>
-        </div>
+        <Choices<Mode>
+          label={ru ? 'Схема чтения' : 'Read path'}
+          value={mode}
+          onSelect={(m) => {
+            pause();
+            setMode(m);
+            setStep(m === 'dualpath' ? 1 : 0);
+          }}
+          items={[
+            ['classic', ru ? 'Классический PD' : 'Classic PD'],
+            ['dualpath', 'DeepSeek DualPath'],
+          ]}
+        />
       }
-      narrative={narrative}
       controls={
         <ScrubControls
-          value={packetStep}
           min={0}
           max={3}
-          onChange={(v) => {
-            markUserInteracted();
-            setIsPlaying(false);
-            setPacketStep(v);
+          value={step}
+          onChange={(s) => {
+            pause();
+            setStep(s);
           }}
-          isPlaying={isPlaying}
-          onTogglePlay={() => {
-            markUserInteracted();
-            setIsPlaying((p) => !p);
-          }}
-          onStepPrev={() => {
-            markUserInteracted();
-            setIsPlaying(false);
-            setPacketStep(Math.max(0, packetStep - 1));
-          }}
-          onStepNext={() => {
-            markUserInteracted();
-            setIsPlaying(false);
-            setPacketStep(Math.min(3, packetStep + 1));
-          }}
-          unitLabel={`Req #${reqNum} / 4`}
           locale={locale}
+          unitLabel={request + ' ' + (step + 1) + ' / 4'}
+          isPlaying={playing}
+          onTogglePlay={toggle}
         />
+      }
+      narrative={
+        path === 'B' ? (
+          ru ? (
+            <>
+              <b>Путь B.</b> Сетевая карта decode-узла читает KV из хранилища. По RDMA блоки уходят на prefill-GPU.
+              Карта хранилища на prefill-узле для этого запроса свободна.
+            </>
+          ) : (
+            <>
+              <b>Path B.</b> The decode node reads KV over its storage NIC and forwards it to the prefill GPU via
+              RDMA. The prefill node’s storage NIC is free for this request.
+            </>
+          )
+        ) : ru ? (
+          <>
+            <b>Путь A.</b> Prefill-узел читает KV напрямую через свою сетевую карту.{' '}
+            {dual
+              ? 'Для следующего чтения планировщик может выбрать другой узел.'
+              : 'Все четыре чтения проходят через неё, хотя на decode-узле есть такая же карта.'}
+          </>
+        ) : (
+          <>
+            <b>Path A.</b> The prefill node reads KV directly over its own storage NIC.{' '}
+            {dual
+              ? 'The scheduler can use a different node for the next read.'
+              : 'All four reads go through it, leaving the decode node’s storage NIC idle.'}
+          </>
+        )
       }
       caption={
-        isRu
-          ? 'Рисунок 4.2 — Сравнение потока KV-чтений: классическая PD-дизагрегация перегружает PE Storage NIC, а DeepSeek DualPath делит поток между PE NIC и DE NIC → RDMA → PE.'
-          : 'Figure 4.2 — KV read-path comparison: classic PD disaggregation saturates PE Storage NICs, while DeepSeek DualPath balances requests across PE NIC and DE NIC → RDMA → PE.'
+        ru
+          ? 'Показаны четыре запроса. Числа у карт — номера запросов. В примере DualPath чередует пути, в реальной системе выбор зависит от очередей. По числу чтений нельзя определить загрузку сети.'
+          : 'Four illustrative requests. Numbers by the NICs identify requests. The example alternates paths, while a live scheduler accounts for queues. Read counts do not measure network utilization.'
       }
     >
-      <svg
-        viewBox="0 0 760 218"
-        className="w-full h-auto select-none"
-        role="img"
-        aria-label={isRu ? 'Поток KV-пакетов в классическом PD и DeepSeek DualPath' : 'KV packet flow in Classic PD vs DeepSeek DualPath'}
-      >
-        <defs>
-          <marker id="dp2-arrow-drift" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--color-drift)" />
-          </marker>
-          <marker id="dp2-arrow-hit" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--color-hit)" />
-          </marker>
-          <marker id="dp2-arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-            <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--text-muted)" />
-          </marker>
-        </defs>
-
-        {/* Left: External KV Pool */}
-        <rect x={14} y={24} width={146} height={166} rx={8} fill="var(--bg-surface)" stroke="var(--border-strong)" strokeWidth="1.3" />
-        <text x={87} y={56} textAnchor="middle" fill="var(--text-primary)" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-          {isRu ? 'Внешний KV-пул' : 'External KV Pool'}
-        </text>
-        <text x={87} y={74} textAnchor="middle" fill="var(--text-muted)" fontSize="9.5" fontFamily="IBM Plex Sans, sans-serif">
-          NVMe / DRAM / 3FS
-        </text>
-        {/* Micro KV block squares inside pool */}
-        {[0, 1, 2, 3].map((i) => {
-          const active = i === packetStep;
-          return (
-            <rect
-              key={i}
-              x={38 + i * 26}
-              y={102}
-              width={20}
-              height={20}
-              rx={3}
-              fill={active ? (isDual ? 'var(--color-hit)' : 'var(--color-drift)') : 'var(--bg-subtle)'}
-              stroke={active ? 'none' : 'var(--border-strong)'}
-              strokeWidth="1"
-            />
-          );
-        })}
-        <text x={87} y={148} textAnchor="middle" fill="var(--text-muted)" fontSize="9.5" fontFamily="JetBrains Mono, monospace">
-          Req #{reqNum} KV
-        </text>
-
-        {/* Top Path: Pool -> PE Storage NIC */}
-        <line
-          x1={160}
-          y1={64}
-          x2={274}
-          y2={64}
-          stroke={!isDual ? 'var(--color-drift)' : !usesPathB ? 'var(--color-hit)' : 'var(--border-strong)'}
-          strokeWidth={!isDual ? '2.6' : !usesPathB ? '2.2' : '1.2'}
-          className={!isDual || !usesPathB ? 'kv-flow-animated' : undefined}
-          markerEnd={!isDual ? 'url(#dp2-arrow-drift)' : !usesPathB ? 'url(#dp2-arrow-hit)' : 'url(#dp2-arrow-muted)'}
-        />
-        <text
-          x={217}
-          y={52}
-          textAnchor="middle"
-          fill={!isDual ? 'var(--color-drift)' : !usesPathB ? 'var(--color-hit)' : 'var(--text-muted)'}
-          fontSize="9.5"
-          fontFamily="JetBrains Mono, monospace"
-          fontWeight="700"
+      <div className="dual" data-path={path} data-dual={dual}>
+        <svg
+          key={mode + step + 'w'}
+          className="dual-wide"
+          viewBox="0 0 1000 400"
+          preserveAspectRatio="none"
+          aria-hidden="true"
         >
-          {isDual ? `Req #${reqNum} → Path A` : isRu ? 'Все → PE NIC' : 'All → PE NIC'}
-        </text>
-
-        {/* Bottom Path: Pool -> DE Storage NIC */}
-        <line
-          x1={160}
-          y1={148}
-          x2={274}
-          y2={148}
-          stroke={usesPathB ? 'var(--color-hit)' : 'var(--border-strong)'}
-          strokeWidth={usesPathB ? '2.2' : '1.2'}
-          strokeDasharray={usesPathB ? undefined : '4 4'}
-          className={usesPathB ? 'kv-flow-animated' : undefined}
-          opacity={isDual ? 1 : 0.45}
-          markerEnd={usesPathB ? 'url(#dp2-arrow-hit)' : undefined}
-        />
-        <text
-          x={217}
-          y={136}
-          textAnchor="middle"
-          fill={usesPathB ? 'var(--color-hit)' : 'var(--text-muted)'}
-          fontSize="9.5"
-          fontFamily="JetBrains Mono, monospace"
-          fontWeight={usesPathB ? '700' : '500'}
-        >
-          {isDual ? (usesPathB ? `Req #${reqNum} → Path B` : 'Path B ready') : isRu ? 'DE NIC пуст' : 'DE NIC idle'}
-        </text>
-
-        {/* Middle Top: Prefill Node (PE) with Embedded NIC Meter */}
-        <rect
-          x={278}
-          y={24}
-          width={224}
-          height={76}
-          rx={8}
-          fill="var(--bg-surface)"
-          stroke={!isDual ? 'var(--color-drift)' : !usesPathB ? 'var(--color-hit)' : 'var(--border-strong)'}
-          strokeWidth={!isDual || !usesPathB ? '1.8' : '1.2'}
-        />
-        <text x={294} y={47} fill="var(--text-primary)" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-          {isRu ? 'Prefill-узел (PE)' : 'Prefill Node (PE)'}
-        </text>
-        <text
-          x={488}
-          y={47}
-          textAnchor="end"
-          fill={!isDual ? 'var(--color-drift)' : 'var(--color-hit)'}
-          fontSize="10"
-          fontFamily="JetBrains Mono, monospace"
-          fontWeight="700"
-        >
-          NIC {isDual ? '50%' : '100%'}
-        </text>
-        {/* PE NIC progress bar */}
-        <rect x={294} y={58} width={194} height={8} rx={4} fill="var(--bg-subtle)" />
-        <rect
-          x={294}
-          y={58}
-          width={isDual ? 97 : 194}
-          height={8}
-          rx={4}
-          fill={isDual ? 'var(--color-hit)' : 'var(--color-drift)'}
-          style={{ transition: 'width 320ms cubic-bezier(0.22, 1, 0.36, 1)' }}
-        />
-        <text x={294} y={84} fill="var(--text-muted)" fontSize="9.5" fontFamily="IBM Plex Sans, sans-serif">
-          {isDual
-            ? isRu
-              ? 'читает Путь A, принимает Путь B'
-              : 'reads Path A, receives Path B'
-            : isRu
-              ? 'GPU простаивают в ожидании KV'
-              : 'GPUs stall waiting for KV reads'}
-        </text>
-
-        {/* Middle Bottom: Decode Node (DE) with Embedded NIC Meter */}
-        <rect
-          x={278}
-          y={114}
-          width={224}
-          height={76}
-          rx={8}
-          fill="var(--bg-surface)"
-          stroke={usesPathB ? 'var(--color-hit)' : 'var(--border-strong)'}
-          strokeWidth={usesPathB ? '1.8' : '1.2'}
-        />
-        <text x={294} y={137} fill="var(--text-primary)" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-          {isRu ? 'Decode-узел (DE)' : 'Decode Node (DE)'}
-        </text>
-        <text
-          x={488}
-          y={137}
-          textAnchor="end"
-          fill={isDual ? 'var(--color-hit)' : 'var(--text-muted)'}
-          fontSize="10"
-          fontFamily="JetBrains Mono, monospace"
-          fontWeight="700"
-        >
-          NIC {isDual ? '50%' : '0%'}
-        </text>
-        {/* DE NIC progress bar */}
-        <rect x={294} y={148} width={194} height={8} rx={4} fill="var(--bg-subtle)" />
-        <rect
-          x={294}
-          y={148}
-          width={isDual ? 97 : 0}
-          height={8}
-          rx={4}
-          fill="var(--color-hit)"
-          style={{ transition: 'width 320ms cubic-bezier(0.22, 1, 0.36, 1)' }}
-        />
-        <text x={294} y={174} fill="var(--text-muted)" fontSize="9.5" fontFamily="IBM Plex Sans, sans-serif">
-          {isDual
-            ? isRu
-              ? 'читает Путь B → переброс в PE'
-              : 'reads Path B → relays to PE'
-            : isRu
-              ? 'сетевая карта хранилища пуста'
-              : 'storage NIC completely idle'}
-        </text>
-
-        {/* Right: RDMA Compute Fabric */}
-        {isDual ? (
-          <path
-            d="M 502 152 L 548 152 L 548 62 L 508 62"
-            fill="none"
-            stroke={usesPathB ? 'var(--color-hit)' : 'var(--border-strong)'}
-            strokeWidth={usesPathB ? '2.2' : '1.4'}
-            className={usesPathB ? 'kv-flow-animated' : undefined}
-            markerEnd={usesPathB ? 'url(#dp2-arrow-hit)' : 'url(#dp2-arrow-muted)'}
-          />
-        ) : (
-          <g>
-            <line x1={502} y1={62} x2={566} y2={96} stroke="var(--text-muted)" strokeWidth="1.4" markerEnd="url(#dp2-arrow-muted)" />
-            <line x1={566} y1={118} x2={508} y2={152} stroke="var(--text-muted)" strokeWidth="1.4" markerEnd="url(#dp2-arrow-muted)" />
+          <g className="wire-a">
+            <path pathLength={1} d="M205 184H261Q280 184 280 162V94Q280 76 300 76H402" />
+            <path pathLength={1} d="M592 76H754Q766 76 766 88V162Q766 184 786 184H800" />
           </g>
-        )}
-
-        <rect x={570} y={62} width={176} height={90} rx={8} fill="var(--bg-surface)" stroke={usesPathB ? 'var(--color-hit)' : 'var(--border-strong)'} strokeWidth="1.3" />
-        <text x={658} y={92} textAnchor="middle" fill={usesPathB ? 'var(--color-hit)' : 'var(--text-primary)'} fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-          RDMA Fabric
-        </text>
-        <text x={658} y={112} textAnchor="middle" fill="var(--text-secondary)" fontSize="9.5" fontFamily="IBM Plex Sans, sans-serif">
-          {isDual ? (isRu ? 'переброс DE → PE' : 'relay DE → PE') : isRu ? 'перенос PE → DE' : 'transfer PE → DE'}
-        </text>
-        <text x={658} y={132} textAnchor="middle" fill="var(--text-muted)" fontSize="9" fontFamily="JetBrains Mono, monospace">
-          InfiniBand / RoCE
-        </text>
-
-        {/* Subtle internal transit guide through DE node when Path B is active */}
-        {usesPathB && (
-          <line
-            x1={278}
-            y1={152}
-            x2={502}
-            y2={152}
-            stroke="var(--color-hit)"
-            strokeWidth="1.4"
-            strokeDasharray="3 3"
-            opacity="0.28"
-          />
-        )}
-
-        {/* GPU-driven SVG animateMotion packet dot (zero React per-frame re-renders, zero Path B teleport) */}
-        {isPlaying ? (
-          <circle
-            key={`${mode}-${usesPathB ? 'B' : 'A'}`}
-            r={5}
-            fill={isDual ? 'var(--color-hit)' : 'var(--color-drift)'}
-            stroke="var(--bg-page)"
-            strokeWidth="1.5"
-          >
-            <animateMotion
-              dur={usesPathB ? '1.65s' : '1.45s'}
-              repeatCount="indefinite"
-              calcMode="spline"
-              keyTimes="0;1"
-              keySplines="0.4 0 0.2 1"
-              path={
-                usesPathB
-                  ? 'M 160 148 L 274 148 L 502 152 L 548 152 L 548 62 L 508 62'
-                  : 'M 160 64 L 274 64'
-              }
-            />
-            <animate
-              attributeName="opacity"
-              values="0;1;1;0"
-              keyTimes="0;0.1;0.9;1"
-              dur={usesPathB ? '1.65s' : '1.45s'}
-              repeatCount="indefinite"
-            />
-          </circle>
-        ) : (
-          <circle
-            cx={usesPathB ? 548 : 217}
-            cy={usesPathB ? 107 : 64}
-            r={5}
-            fill={isDual ? 'var(--color-hit)' : 'var(--color-drift)'}
-            stroke="var(--bg-page)"
-            strokeWidth="1.5"
-          />
-        )}
-      </svg>
+          <g className="wire-b">
+            <path pathLength={1} d="M205 184H261Q280 184 280 206V253Q280 272 300 272H402" />
+            <path pathLength={1} d="M592 272H752Q766 272 766 258V203Q766 184 786 184H800" />
+          </g>
+        </svg>
+        <svg
+          key={mode + step + 'n'}
+          className="dual-narrow"
+          viewBox="0 0 400 500"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <g className="wire-a">
+            <path pathLength={1} d="M200 119V133H110Q91 133 91 150V172" />
+            <path pathLength={1} d="M91 320V354Q91 369 106 369H184Q200 369 200 386V399" />
+          </g>
+          <g className="wire-b">
+            <path pathLength={1} d="M200 119V133H290Q309 133 309 150V172" />
+            <path pathLength={1} d="M309 320V354Q309 369 294 369H216Q200 369 200 386V399" />
+          </g>
+        </svg>
+        <div className="dual-origin">
+          <Hardware device="nvme" />
+          <b>{ru ? 'Хранилище KV' : 'KV store'}</b>
+        </div>
+        {['A', 'B'].map((p) => (
+          <div className={'dual-nic nic-' + p} key={p} data-live={p === path}>
+            <Hardware device="nic" />
+            <b>
+              <span>{p}</span> {p === 'A' ? 'PE' : 'DE'} Storage NIC
+            </b>
+            <div className="dual-reads">
+              {reads.map(
+                (assigned, i) =>
+                  assigned === p && (
+                    <button
+                      key={i}
+                      type="button"
+                      aria-pressed={i === step}
+                      aria-label={i + 1 + ' · ' + request + ' · ' + p}
+                      onClick={() => {
+                        pause();
+                        setStep(i);
+                      }}
+                    >
+                      {i + 1}
+                    </button>
+                  ),
+              )}
+              {!dual && p === 'B' && <span>{ru ? 'нет чтений' : 'no reads'}</span>}
+            </div>
+          </div>
+        ))}
+        <div className="dual-dest">
+          <Hardware device="gpu" />
+          <b>Prefill GPU</b>
+        </div>
+        <span className="dual-rdma">RDMA</span>
+        <span className="dual-arrow a" />
+        <span className="dual-arrow b" />
+        <span className="dual-arrow dest" />
+      </div>
     </FigureStage>
   );
 }

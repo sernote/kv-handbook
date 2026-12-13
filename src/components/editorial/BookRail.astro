@@ -1,0 +1,83 @@
+---
+import { ArrowUp, BookOpen } from 'lucide-react';
+import { chapterUrl, localeHome } from '@/lib/paths';
+import { topic, partId, type BookPart } from '@/lib/contents';
+import type { Locale } from '@/i18n';
+
+interface Props { locale: Locale; chapters: BookPart[]; current?: number }
+const { locale, chapters, current } = Astro.props;
+const ru = locale === 'ru';
+const contents = ru ? 'Содержание' : 'Contents';
+---
+
+<aside class="toc-rail">
+  <div class="rail-scroll">
+    <a href={current === undefined ? '#contents' : localeHome(locale) + '#contents'} class="rail-label">
+      <BookOpen size={16} /> {contents} <ArrowUp size={15} />
+    </a>
+    <nav aria-label={contents}>
+      {chapters.map(({partNumber: n, headings, title, chapterSlug}) => (
+        <div class="rail-part" data-part={n} data-current={n === (current ?? 0) ? 'true' : 'false'}>
+          <a href={current === undefined || n === current ? `#part-${n}` : chapterUrl(locale, chapterSlug)} title={title} data-toc-link class="rail-name">
+            <span>{partId(n)}</span> {topic(locale, n)}
+          </a>
+          {headings?.length && (
+            <div class="rail-sections">
+              {headings.map(h => <a href={`#${h.slug}`} data-toc-link>{h.text}</a>)}
+            </div>
+          )}
+        </div>
+      ))}
+      <a class="rail-refs" href="#references" data-toc-link>{ru ? 'Источники' : 'References'}</a>
+    </nav>
+  </div>
+</aside>
+
+<script>
+  const bar = document.querySelector<HTMLElement>('#reading-progress')!;
+  const rail = document.querySelector<HTMLElement>('.rail-scroll')!;
+  const items = Array.from(rail.querySelectorAll<HTMLAnchorElement>('[data-toc-link]')).flatMap(link => {
+    if (!link.hash) return [];
+    const target = document.getElementById(link.hash.slice(1));
+    return target ? [{ link, target, part: link.closest('.rail-part') }] : [];
+  });
+  let active: typeof items[number] | undefined;
+  let frame = 0;
+  function update() {
+    frame = 0;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    const amount = Math.min(1, Math.max(0, scrollY / Math.max(1, max)));
+    bar.style.transform = `scaleX(${amount})`;
+    let next;
+    for (const item of items) {
+      if (item.target.getBoundingClientRect().top > 146 && amount < 1) break;
+      next = item;
+    }
+    if (next === active) return;
+    active?.link.removeAttribute('aria-current');
+    active = next;
+    next?.link.setAttribute('aria-current', 'location');
+    const part = rail.querySelector('[data-current="true"]');
+    if (next && part !== next.part) {
+      part?.setAttribute('data-current', 'false');
+      next.part?.setAttribute('data-current', 'true');
+    }
+    if (!next || !rail.clientHeight || rail.matches(':hover, :focus-within')) return;
+    const rect = next.link.getBoundingClientRect();
+    const bounds = rail.getBoundingClientRect();
+    if (rect.top < bounds.top || rect.bottom > bounds.bottom) {
+      rail.scrollTop += rect.top - bounds.top - rail.clientHeight * .38;
+    }
+  }
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+  const onJump = () => {
+    schedule();
+    window.setTimeout(schedule, 80);
+  };
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('scrollend', schedule, { passive: true });
+  window.addEventListener('hashchange', onJump);
+  window.addEventListener('resize', schedule);
+  new ResizeObserver(schedule).observe(document.body);
+  update();
+</script>

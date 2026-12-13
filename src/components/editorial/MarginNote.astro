@@ -1,20 +1,9 @@
 ---
 import { t, type Locale } from '@/i18n';
-
-interface Props {
-  locale: Locale;
-  label?: string;
-}
-
+interface Props { locale: Locale; label?: string }
 const { locale, label } = Astro.props;
-const dict = t(locale);
 ---
-
-<details class="my-5 rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-sm text-[var(--text-secondary)]">
-  <summary class="cursor-pointer font-semibold text-[var(--text-primary)]">
-    {label ?? dict.editorial.marginNoteLabel}
-  </summary>
-  <div class="mt-2 leading-relaxed">
-    <slot />
-  </div>
+<details class="margin-note">
+  <summary>{label ?? t(locale).editorial.marginNoteLabel}</summary>
+  <div class="reveal-body"><slot /></div>
 </details>

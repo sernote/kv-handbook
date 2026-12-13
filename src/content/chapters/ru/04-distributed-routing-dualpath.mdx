@@ -47,22 +47,14 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 <RoutingEvictionSimulator client:visible locale="ru" />
 
-<DrylayEmbed
-  client:visible
-  locale="ru"
-  slug="agent-session-affinity"
-  titleEn="Cluster A/B: session affinity vs round-robin for a 6-step agent"
-  titleRu="Кластерный A/B: session affinity против round-robin для 6-шагового агента"
-  summaryEn="Toggle A → B in the right panel: keeping 6 agent steps on one node lifts cached share from 62% to 86%, cuts TTFT p95 by 80%, and drops peak pool load from 100% to 69%."
-  summaryRu="Переключите A → B в правой панели: удержание 6 шагов агента на одном узле поднимает кэш с 62% до 86%, режет TTFT p95 на 80% и снимает пик пула со 100% до 69%."
-/>
+<DrylayEmbed client:visible locale="ru" slug="agent-session-affinity" />
 
 <details class="predict-reveal">
 <summary>Проверить прогноз (3 ключевых сценария)</summary>
 <div class="reveal-body">
 
-1. **Горячий тенант (`N = 4`, Средний):** чистый **Prefix-Aware** накапливает очередь на одном воркере (`p99 = 4 555 мс` при SLO `1 200 мс`), а **Prefix + вес очереди** перенаправляет всплески на свободные реплики и режет `p99` до **`710 мс`**.
-2. **Общий system prompt (`N = 8`):** **Sticky Session** даёт `75%` hit, а **Prefix + вес очереди** — `88%` hit.
+1. **Горячий тенант (`N = 4`, по 8 слотов KV):** роутинг **по префиксу** накапливает очередь на одном воркере (`p99 = 4 555 мс` при SLO `1 200 мс`). **Round-robin** даёт `795 мс`, а **Prefix + очередь** — **`700 мс`**. В этом сценарии переход с round-robin на выбор по префиксу и очереди экономит ещё `95 мс` по `p99`.
+2. **Общий system prompt (`N = 8`):** **Sticky Session** даёт `75%` hit, а **Prefix + очередь** — `88%` hit.
 3. **Тесный бюджет KV (`3` слота) на `20` параллельных диалогах:** рабочий набор не помещается в `4 × 3 = 12` слотов кластера, поэтому вытеснения растут при **любой** политике роутинга.
 
 </div>

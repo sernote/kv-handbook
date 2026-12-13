@@ -1,7 +1,7 @@
 export const en = {
   site: {
     title: 'The Prefix & KV Caching Handbook',
-    subtitle: 'How the same engineering decision changes meaning across system layers — from 4 KiB NVMe pages to agent loops and unit economics',
+    subtitle: 'How language models reuse context, when it speeds up a response and how much it saves. From GPU memory to agent loops.',
     thesis: 'KV cache is no longer a temporary tensor inside one GPU. It is an end-to-end chain of memory, model architecture, routing, and billing — and most misses happen at the seams. Whenever someone celebrates 95% cache hit rate, this book asks one question first: what actually got cheaper or faster?',
     author: 'Sergei Notevskii',
     startReading: 'Start Part 0: The Map',

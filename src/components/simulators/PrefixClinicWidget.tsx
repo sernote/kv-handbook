@@ -1,217 +1,149 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Locale } from '@/i18n';
 import clinicData from '@/data/clinic-responses-demo.json';
-import { analyzeClinicStep, type ClinicStepInput } from '@/lib/phase3-simulators-math';
+import { analyzeClinicStep } from '@/lib/phase3-simulators-math';
 import FigureStage from '@/components/figures/FigureStage';
-import ScrubControls from '@/components/figures/ScrubControls';
-import { useAutoPlayOnView } from '@/components/figures/useAutoPlayOnView';
+import ScrubControls, { usePlayback } from '@/components/figures/ScrubControls';
 
-interface Props {
-  locale: Locale;
+function Diff({ line, column }: { line: string; column: number }) {
+  const start = Math.max(0, column - 18);
+  const end = column + 19;
+  return (
+    <code dir="ltr">
+      {start > 0 && '…'}
+      {line.slice(start, column)}
+      <mark>{line[column] ?? '↵'}</mark>
+      {line.slice(column + 1, end)}
+      {line.length > end && '…'}
+    </code>
+  );
 }
 
-export default function PrefixClinicWidget({ locale }: Props) {
-  const isRu = locale === 'ru';
-  const numLocale = isRu ? 'ru-RU' : 'en-US';
-  const [stepIdx, setStepIdx] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const stageRef = useRef<HTMLElement | null>(null);
-
-  const { markUserInteracted } = useAutoPlayOnView(stageRef, {
-    onAutoState: (shouldPlay) => setIsPlaying(shouldPlay),
-  });
-
-  const steps = clinicData.steps as ClinicStepInput[];
-
-  useEffect(() => {
-    if (!isPlaying) return;
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setIsPlaying(false);
-      return;
-    }
-    const timer = window.setInterval(() => {
-      setStepIdx((prev) => (prev >= steps.length - 1 ? 0 : prev + 1));
-    }, 1800);
-    return () => window.clearInterval(timer);
-  }, [isPlaying, steps.length]);
-
-  const activeStep = steps[stepIdx] ?? steps[0];
-  const analysis = useMemo(() => analyzeClinicStep(activeStep), [activeStep]);
-
-  const isHealthy = analysis.differsOnlyInInput;
-
+export default function PrefixClinicWidget({ locale }: { locale: Locale }) {
+  const ru = locale === 'ru';
+  const [index, setIndex] = useState(0);
+  const { steps } = clinicData;
+  const analyses = useMemo(() => steps.map(analyzeClinicStep), []);
+  const { stageRef, playing, pause, toggle } = usePlayback(() => setIndex((i) => (i + 1) % steps.length), 4000);
+  const select = (i: number) => {
+    pause();
+    setIndex(i);
+  };
+  const fmt = (v: number) => v.toLocaleString(locale);
+  const a = analyses[index];
+  const labels = ru
+    ? ['Исходный JSON', 'Метаданные в конец', 'Порядок tools', 'Набор tools', 'Схема без ID', 'Общий ключ']
+    : ['Original JSON', 'Metadata last', 'Tool order', 'Tool set', 'Schema without ID', 'Shared key'];
+  const notes = ru
+    ? [
+        'Время и request_id меняются в начале instructions. Вынесем их в конец input, после общей части.',
+        'Теперь инструкции совпадают. Следующее различие в порядке инструментов. Отсортируем tools по имени.',
+        'В запросе B нет пятого инструмента write_report. Оставим список стабильным, а права проверим при вызове.',
+        'Инструменты совпали. В схему text.format.schema попал request_id. Уберём его из const.',
+        'Схема совпадает. В ключ маршрутизации попал номер запроса. Выберем общий ключ для этого сценария внутри одного тенанта.',
+        'Внутри одного тенанта теперь различается только input. Фактическое чтение кэша проверяем по usage провайдера.',
+      ]
+    : [
+        'The timestamp and request_id change at the start of instructions. Move them into input after the shared text.',
+        'The instructions now match. The tool order differs. Sort tools by name.',
+        'Request B lacks the fifth tool, write_report. Keep the list stable and check permissions when calling the tool.',
+        'The tool sets now match. The request ID appears in text.format.schema. Remove it from const.',
+        'The schemas match. A request ID is still part of the routing key. Use a common key for this workload within the same tenant.',
+        'Only input differs within this tenant. Check provider usage counters for actual cache reads.',
+      ];
+  const bytes = ru ? 'Б' : 'B';
+  const line = ru ? 'строка' : 'line';
   return (
     <FigureStage
       id="sim-clinic"
+      locale={locale}
       stageRef={stageRef}
-      title={
-        isRu
-          ? 'Как за 6 шагов довести wire-JSON префикс с 1% до 99%?'
-          : 'How do 6 wire-JSON fixes lift common prefix match from 1% to 99%?'
-      }
-      tabs={
-        <>
-          {steps.map((s, idx) => (
-            <button
-              key={s.file}
-              type="button"
-              onClick={() => {
-                markUserInteracted();
-                setIsPlaying(false);
-                setStepIdx(idx);
-              }}
-              className={`cursor-pointer border-b-2 pb-2 font-sans text-xs font-medium transition ${
-                stepIdx === idx
-                  ? 'border-[var(--color-hit)] font-semibold text-[var(--text-primary)]'
-                  : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {isRu ? `Шаг ${idx + 1}` : `Step ${idx + 1}`}
-            </button>
-          ))}
-        </>
-      }
+      title={ru ? 'Где впервые расходятся два запроса?' : 'Where do the two requests first diverge?'}
       settingsToggle={
-        <span className="font-mono text-xs text-[var(--text-muted)]">
+        <span className="fig-caption">
           {clinicData.endpoint} · {clinicData.model}
         </span>
       }
-      narrative={isRu ? activeStep.title_ru : activeStep.title_en}
       controls={
         <ScrubControls
-          value={stepIdx}
+          value={index}
           min={0}
           max={steps.length - 1}
-          onChange={(v) => {
-            markUserInteracted();
-            setIsPlaying(false);
-            setStepIdx(v);
-          }}
-          isPlaying={isPlaying}
-          onTogglePlay={() => {
-            markUserInteracted();
-            setIsPlaying((p) => !p);
-          }}
-          onStepPrev={() => {
-            markUserInteracted();
-            setIsPlaying(false);
-            setStepIdx(Math.max(0, stepIdx - 1));
-          }}
-          onStepNext={() => {
-            markUserInteracted();
-            setIsPlaying(false);
-            setStepIdx(Math.min(steps.length - 1, stepIdx + 1));
-          }}
-          unitLabel={isRu ? `шаг ${stepIdx + 1} / ${steps.length}` : `step ${stepIdx + 1} / ${steps.length}`}
+          onChange={select}
           locale={locale}
+          isPlaying={playing}
+          onTogglePlay={toggle}
+          unitLabel={(ru ? 'Шаг ' : 'Step ') + index + ' / ' + (steps.length - 1)}
         />
       }
+      narrative={notes[index]}
       caption={
-        isRu
-          ? 'Рисунок 7.2 — Реальные wire-JSON запросы OpenAI Responses API: байтовый diff канонизированного префикса от шага 1 (74 Б, 1%) до шага 6 (5 891 Б, 99%).'
-          : 'Figure 7.2 — Real OpenAI Responses API wire-JSON payloads: byte-level common prefix diff from Step 1 (74 B, 1%) to Step 6 (5,891 B, 99%).'
+        ru
+          ? 'Сравниваем две записи JSON в UTF-8 с отступом в два пробела. Процент — доля байтов запроса A до первого расхождения. Этот тест помогает найти изменения при сборке запроса. Доля токенов из кэша может быть другой.'
+          : 'Two UTF-8 JSON examples serialized with two-space indentation. The percentage is the share of request A bytes before the first difference. This tests request stability. The actual token cache fraction may differ.'
       }
     >
-        {(activeStep.note_en || activeStep.note_ru) && (
-          <p className="mt-1 mb-0 text-xs leading-relaxed text-[var(--text-secondary)]">
-            {isRu ? activeStep.note_ru : activeStep.note_en}
-          </p>
-        )}
-
-        {/* UTF-8 Byte-level Common Prefix Bar */}
-        <div className="mt-3.5">
-          <div className="mb-1.5 flex flex-wrap justify-between gap-2 font-mono text-xs tabular-nums">
-            <span className="text-[var(--text-secondary)]">
-              {isRu ? 'Канонизированный wire-JSON префикс (CI-прокси): ' : 'Canonicalized wire-JSON prefix (CI proxy): '}
-              <strong style={{ color: isHealthy ? 'var(--color-hit)' : 'var(--color-drift)' }}>
-                {analysis.commonPrefixBytes.toLocaleString(numLocale)} / {analysis.totalBytesA.toLocaleString(numLocale)} {isRu ? 'Б' : 'B'} ({analysis.matchPct}%)
-              </strong>
-            </span>
-            <span className="text-[var(--text-muted)]">
-              {isRu ? 'Первое расхождение: ' : 'First divergence: '}
-              <strong className="text-[var(--text-primary)]">
-                {analysis.identical
-                  ? isRu
-                    ? 'нет (идентичны)'
-                    : 'none (identical)'
-                  : `${analysis.firstDiffKey} (${isRu ? 'строка' : 'line'} ${analysis.firstDiffLine})`}
-              </strong>
-            </span>
-          </div>
-          <div className="h-3 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
-            <div
-              className="h-full rounded-full transition-all duration-300"
-              style={{
-                width: `${analysis.matchPct}%`,
-                backgroundColor: isHealthy ? 'var(--color-hit)' : 'var(--color-write)',
-              }}
-            />
-          </div>
+      <div className="fix-steps">
+        <div className="fig-label">
+          <span>{ru ? 'Изменение' : 'Change'}</span>
+          <span>{ru ? 'Общее начало' : 'Common prefix'}</span>
+          <span>UTF-8</span>
+          <span>%</span>
         </div>
-
-        {/* Side-by-side Wire Diff with Highlighted Diverging Line */}
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-lg bg-[var(--bg-subtle)] p-3.5">
-            <div className="mb-1.5 font-mono text-xs font-bold text-[var(--text-primary)]">
-              {isRu ? 'Запрос A (org_acme)' : 'Request A (org_acme)'}
-            </div>
-            <pre className="!m-0 !border-0 !bg-transparent !p-0 whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
-              <code>
-                {analysis.snippetLinesA.map((line, idx) => (
-                  <div
-                    key={idx}
-                    className={idx === analysis.diffLineIdxInSnippet ? 'rounded bg-[var(--color-write-soft)] px-1 text-[var(--text-primary)]' : 'px-1'}
-                  >
-                    <span className="mr-2 select-none text-[var(--text-muted)]">{analysis.startLine + idx}</span>
-                    {line}
+        {analyses.map((item, i) => (
+          <button type="button" aria-pressed={i === index} key={steps[i].file} onClick={() => select(i)}>
+            <span>
+              <b>{'0' + i}</b>
+              {labels[i]}
+            </span>
+            <span className="fix-track" aria-hidden="true">
+              <i style={{ width: (100 * item.commonPrefixBytes) / item.totalBytesA + '%' }} />
+            </span>
+            <span>
+              {fmt(item.commonPrefixBytes)} {bytes}
+            </span>
+            <span>{item.matchPct}%</span>
+          </button>
+        ))}
+      </div>
+      <div className="fix-source">
+        <div className="fix-head">
+          <b>{a.firstDiffKey}</b>
+          <span>
+            {line} {a.firstDiffLine} · {ru ? 'байт' : 'byte'} {fmt(a.commonPrefixBytes + 1)}
+          </span>
+        </div>
+        {[a.snippetLinesA, a.snippetLinesB].map((lines, i) => (
+          <div className="fix-diff" key={i}>
+            <b>{i === 0 ? 'A' : 'B'}</b>
+            <Diff line={lines[a.diffLineIdxInSnippet]} column={a.diffCharCol} />
+          </div>
+        ))}
+        <details
+          className="fix-context"
+          onToggle={(e) => {
+            if (e.currentTarget.open) pause();
+          }}
+        >
+          <summary>{ru ? 'Показать соседние строки' : 'Show surrounding lines'}</summary>
+          <div>
+            {[a.snippetLinesA, a.snippetLinesB].map((lines, i) => (
+              <div key={i}>
+                <b>
+                  {ru ? 'Запрос ' : 'Request '}
+                  {i === 0 ? 'A' : 'B'} · {fmt(i === 0 ? a.totalBytesA : a.totalBytesB)} {bytes}
+                </b>
+                {lines.map((s, j) => (
+                  <div key={j} data-diff={j === a.diffLineIdxInSnippet}>
+                    <span>{a.startLine + j}</span>
+                    <code>{s.length > 150 ? s.slice(0, 150) + '…' : s}</code>
                   </div>
                 ))}
-              </code>
-            </pre>
+              </div>
+            ))}
           </div>
-          <div className="rounded-lg bg-[var(--bg-subtle)] p-3.5">
-            <div className="mb-1.5 font-mono text-xs font-bold" style={{ color: isHealthy ? 'var(--color-hit)' : 'var(--color-drift)' }}>
-              {isRu ? 'Запрос B' : 'Request B'} (
-              {isHealthy
-                ? isRu
-                  ? 'отличие только в input'
-                  : 'differs only in input'
-                : isRu
-                  ? 'дрейф префикса'
-                  : 'prefix drift'}
-              )
-            </div>
-            <pre className="!m-0 !border-0 !bg-transparent !p-0 whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
-              <code>
-                {analysis.snippetLinesB.map((line, idx) => {
-                  const isDiff = idx === analysis.diffLineIdxInSnippet;
-                  return (
-                    <div
-                      key={idx}
-                      className={
-                        isDiff
-                          ? isHealthy
-                            ? 'rounded bg-[var(--color-hit-soft)] px-1 text-[var(--text-primary)]'
-                            : 'rounded bg-[var(--color-drift-soft)] px-1 text-[var(--text-primary)]'
-                          : 'px-1'
-                      }
-                    >
-                      <span className="mr-2 select-none text-[var(--text-muted)]">{analysis.startLine + idx}</span>
-                      {isDiff && analysis.diffCharCol < line.length ? (
-                        <>
-                          {line.slice(0, analysis.diffCharCol)}
-                          <strong className="underline">{line.slice(analysis.diffCharCol)}</strong>
-                        </>
-                      ) : (
-                        line
-                      )}
-                    </div>
-                  );
-                })}
-              </code>
-            </pre>
-          </div>
-        </div>
+        </details>
+      </div>
     </FigureStage>
   );
 }

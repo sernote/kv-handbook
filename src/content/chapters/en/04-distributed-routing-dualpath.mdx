@@ -47,22 +47,14 @@ Test your intuition first: **`4` replicas** and one hot tenant. Pure prefix-awar
 
 <RoutingEvictionSimulator client:visible locale="en" />
 
-<DrylayEmbed
-  client:visible
-  locale="en"
-  slug="agent-session-affinity"
-  titleEn="Cluster A/B: session affinity vs round-robin for a 6-step agent"
-  titleRu="Кластерный A/B: session affinity против round-robin для 6-шагового агента"
-  summaryEn="Toggle A → B in the right panel: keeping 6 agent steps on one node lifts cached share from 62% to 86%, cuts TTFT p95 by 80%, and drops peak pool load from 100% to 69%."
-  summaryRu="Переключите A → B в правой панели: удержание 6 шагов агента на одном узле поднимает кэш с 62% до 86%, режет TTFT p95 на 80% и снимает пик пула со 100% до 69%."
-/>
+<DrylayEmbed client:visible locale="en" slug="agent-session-affinity" />
 
 <details class="predict-reveal">
 <summary>Check your prediction (3 key scenarios)</summary>
 <div class="reveal-body">
 
-1. **Hot-Tenant Burst (`N = 4`, Balanced):** pure **Prefix-Aware** piles up a deep queue on one worker (`p99 = 4,555 ms`, breaching the `1,200 ms` SLO), while **Prefix + Queue Weight** sheds bursts to idle workers and brings `p99` down to **`710 ms`**.
-2. **Shared System + Tools (`N = 8`):** **Sticky Session** reaches `75%` hit, while **Prefix + Queue Weight** reaches `88%` hit.
+1. **Hot-Tenant Burst (`N = 4`, 8 KV slots each):** **Prefix only** piles up a deep queue on one worker (`p99 = 4,555 ms`, breaching the `1,200 ms` SLO). **Round-robin** takes `795 ms`. **Prefix + queue** reduces `p99` to **`700 ms`**, a `95 ms` improvement over round-robin in this workload.
+2. **Shared System + Tools (`N = 8`):** **Sticky Session** reaches `75%` hit, while **Prefix + queue** reaches `88%` hit.
 3. **Tight KV Budget (`3` slots) on `20` concurrent dialogues:** the working set exceeds the cluster's `4 × 3 = 12` KV slots, so evictions climb under **every** routing policy.
 
 </div>

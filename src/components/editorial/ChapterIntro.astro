@@ -1,0 +1,37 @@
+---
+import { ArrowUpRight, Layers } from 'lucide-react';
+import { chapterUrl, localeHome } from '@/lib/paths';
+import { partId, practices } from '@/lib/contents';
+import { t, type Locale } from '@/i18n';
+interface Props {
+  locale: Locale;
+  partNumber: number;
+  title: string;
+  subtitle: string;
+  chapterSlug: string;
+  status: 'draft' | 'planned' | 'complete';
+  standalone?: boolean;
+}
+const { locale, partNumber, title, subtitle, chapterSlug, status, standalone } = Astro.props;
+const ru = locale === 'ru';
+const dict = t(locale);
+const Heading = standalone ? 'h1' : 'h2';
+const labs = practices.filter(p => p.part === partNumber);
+---
+<header class="opener">
+  <div class="opener-meta">
+    <span class="eyebrow">
+      {dict.ui.partPrefix} {partId(partNumber)}
+      {status !== 'complete' && <span>{dict.status[status]}</span>}
+    </span>
+    <a href={standalone ? localeHome(locale) + '#part-' + partNumber : chapterUrl(locale, chapterSlug)}>
+      {standalone ? (ru ? 'Вся книга' : 'Full book') : (ru ? 'Отдельная страница' : 'Standalone chapter')} <ArrowUpRight size={15} />
+    </a>
+  </div>
+  <Heading>{title}</Heading>
+  <p>{subtitle}</p>
+  {labs.length > 0 && <nav aria-label={ru ? 'Практикум главы ' + partId(partNumber) : 'Chapter ' + partId(partNumber) + ' labs'}>
+    <Layers size={16} />
+    {labs.map(p => <a href={'#' + p.id}>{p[locale]}</a>)}
+  </nav>}
+</header>

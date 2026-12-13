@@ -49,30 +49,22 @@ Remember Part 3, where we checked whether offloading KV to disk or S3 pays off? 
 | `2` | `−2.12 s` | `+14.8%` savings |
 | `20` | `−8.59 s` | `+44.8%` savings |
 
-*(Left: H100, `Qwen3-8B BF16`, 16K, S3 `2.5 GB/s` from Simulator #2; right: `90%` cacheable prefix, `8K` in / `1K` out, `$3/$15`, `2.0×` write, `0.1×` read from Calculator #6. Two different models illustrating the exact same amortization law.)*
+In the [offload simulator](/en/#sim-roofline), select H100, `Qwen3-8B BF16`, 16K and S3 at `2.5 GB/s`. In the [cost calculator](#sim-roi), select the one-hour write example. It uses a 90% shared prefix, 8K input and 1K output tokens, `$3/$15` per million tokens, a `2.0×` write and a `0.1×` read.
 
 That yields a universal engineering principle far beyond LLMs: **if a single cache read costs more than recomputing (in milliseconds or in dollars), more cache hits only compound your losses**.
 
-With ordinary input price $p_{\text{in}}$, cache write multiplier $\alpha_w \ge 1$, and cache read multiplier $\alpha_r < 1$, a paid cache write breaks even only after at least $N_{\min}$ cache reads before expiry:
+With ordinary input price $p_{\text{in}}$, cache write multiplier $\alpha_w \ge 1$, and cache read multiplier $\alpha_r < 1$, a paid cache write breaks even only after at least $N_{\mathrm{min}}$ cache reads before expiry:
 
-$$N_{\min} = \left\lceil \frac{\alpha_w - 1}{1 - \alpha_r} \right\rceil$$
+$$N_{\mathrm{min}} = \left\lceil \frac{\alpha_w - 1}{1 - \alpha_r} \right\rceil$$
 
-- At `1.25×` write and `0.1×` read (`90%` discount): $N_{\min} = \lceil 0.25 / 0.9 \rceil = 1$ read.
-- At `2.0×` (1-hour TTL) write and `0.1×` read: $N_{\min} = \lceil 1.0 / 0.9 \rceil = 2$ reads — if a prefix is read only once before expiring, caching **increases** your bill.
+- At `1.25×` write and `0.1×` read (`90%` discount): $N_{\mathrm{min}} = \lceil 0.25 / 0.9 \rceil = 1$ read.
+- At `2.0×` (1-hour TTL) write and `0.1×` read: $N_{\mathrm{min}} = \lceil 1.0 / 0.9 \rceil = 2$ reads — if a prefix is read only once before expiring, caching **increases** your bill.
 
 Test your intuition below: a reasoning agent has a `90%` cacheable prefix (`8K` input, `1.25×` write, `0.1×` read, `R = 10`). **What percentage of the total bill do you actually save if output grows from `1,500` to `3,500` tokens?** Predict first, then drag the slider.
 
 <HonestRoiCalculator client:visible locale="en" />
 
-<DrylayEmbed
-  client:visible
-  locale="en"
-  slug="api-vs-gpu-day"
-  titleEn="24-hour economics: external API vs an always-on owned GPU"
-  titleRu="Суточная экономика: внешний API против собственной 24/7 GPU"
-  summaryEn="Toggle A → B in the right panel: an always-on GPU cuts TTFT p95 by 70%, but overnight idle pulls utilization to 18% — leaving it 55% costlier ($5.00 vs $3.22/hr)."
-  summaryRu="Переключите A → B в правой панели: своя 24/7 GPU режет TTFT p95 на 70%, но ночной простой роняет загрузку до 18% — в итоге она на 55% дороже ($5,00 против $3,22/ч)."
-/>
+<DrylayEmbed client:visible locale="en" slug="api-vs-gpu-day" />
 
 <details class="predict-reveal">
 <summary>Check your prediction (3 key scenarios)</summary>
@@ -102,7 +94,7 @@ Never collapse a caching audit into an arbitrary single letter grade (“B+”).
 6. **Security & Isolation:** are `cache_salt`, ZDR, and data residency enforced without leaking seeds?
 7. **Usage Evidence & CI Gate:** are provider counters normalized (inclusive vs additive) and guarded in CI?
 
-Walk through all 6 **OpenAI Responses API** wire-JSON canonicalization steps (`00-broken` → `05-stable-prefix`, scoped to one shared tenant `org_acme_code_audit_v1` with > 1,024 static tokens) in Clinic #7 below — watching the canonicalized wire-JSON CI proxy grow monotonically from **`74 B (1%)`** to **`5,891 B (99%)`** until only `input` differs:
+In the [cache clinic](#sim-clinic), compare two **OpenAI Responses API** requests within tenant `org_acme_code_audit_v1`. Across six steps from `00-broken` to `05-stable-prefix`, the common JSON prefix grows from **74 B (1%)** to **5,891 B (99%)**. Only `input` differs at the end. The byte comparison checks request construction. Verify actual cache reads in `usage`.
 
 <PrefixClinicWidget client:visible locale="en" />
 

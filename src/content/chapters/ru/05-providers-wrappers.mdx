@@ -68,11 +68,18 @@ import UsageJsonAuditor from '@/components/widgets/UsageJsonAuditor';
 4. **Сохраняйте wire-эндпоинт и вендора в каждой записи usage**, чтобы OpenAI-совместимые обёртки (Moonshot, Qwen, DeepSeek, OpenRouter) считались по правильному знаменателю.
 
 ```json
-// OpenAI (включённый знаменатель): cached_tokens уже внутри prompt_tokens -> hit = 14336 / 16000 = 89.6%
-{ "prompt_tokens": 16000, "prompt_tokens_details": { "cached_tokens": 14336 } }
+// OpenAI (включённый знаменатель): hit = 14336 / 16000 = 89.6%
+{
+  "prompt_tokens": 16000,
+  "prompt_tokens_details": { "cached_tokens": 14336 }
+}
 
-// Anthropic (раздельный знаменатель): total = 1664 + 14336 + 0 = 16000 -> hit = 14336 / 16000 = 89.6%
-{ "input_tokens": 1664, "cache_read_input_tokens": 14336, "cache_creation_input_tokens": 0 }
+// Anthropic (раздельный знаменатель): total = 1664 + 14336 + 0 = 16000
+{
+  "input_tokens": 1664,
+  "cache_read_input_tokens": 14336,
+  "cache_creation_input_tokens": 0
+}
 ```
 
 <UsageJsonAuditor client:visible locale="ru" />

@@ -1,4 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <rect x="1.5" y="1.5" width="29" height="29" rx="6" fill="#ecfdf5" stroke="#047857" stroke-width="2" />
-  <text x="16" y="21.5" text-anchor="middle" font-family="ui-monospace, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="700" fill="#047857">KV</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <g fill="#304ffe" stroke-linejoin="round">
+    <path d="M20 1 39 11 20 21 1 11Z"/>
+    <path d="M1 15.7 20 25.7 39 15.7v6.2L20 32 1 21.9Z" transform="translate(0 -1.4)"/>
+    <path d="M1 23.9 20 34 39 23.9V30L20 40 1 30Z"/>
+  </g>
 </svg>

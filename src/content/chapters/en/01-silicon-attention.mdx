@@ -12,6 +12,8 @@ experiments: ["E6: FP8 KV & Hybrid Block Cliff (Live)"]
 sectionIds: ["what-is-cached", "kv-memory-math", "attention-evolution", "hybrid-mamba-swa", "quantization-multimodal"]
 ---
 
+import AttentionHeads from '@/components/figures/AttentionHeads';
+import CausalMask from '@/components/figures/CausalMask';
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
@@ -31,6 +33,8 @@ import BenchmarkE6Chart from '@/components/charts/BenchmarkE6Chart';
 A common question from engineers entering this space: *"What actually sits in the cache — the model's previous answer? And when I send `cached prefix + new message`, doesn't the network still run the entire prompt through its weights again?"*
 
 In classic attention layers, a KV cache stores **neither** finished answer text **nor** raw embeddings — it stores the intermediate per-layer Key ($K$) and Value ($V$) tensors produced after projecting the prefix tokens through $W_K$ and $W_V$ (compressed MLA latents and recurrent hybrid states are covered below). Those earlier tokens never need recomputation because of the **causal attention mask**: in an autoregressive decoder, token $i$ attends only to tokens $1 \dots i$ and never depends on future tokens. Appending 100 new tokens cannot change a single number in the $K, V$ tensors of the preceding 10,000 tokens. Only the **new suffix** runs through $W_Q, W_K, W_V$, and FFN layers: its queries $Q_{\text{new}}$ score against the concatenated keys $[K_{\text{cached}}, K_{\text{new}}]$, and the resulting attention weights sum over $[V_{\text{cached}}, V_{\text{new}}]$. Reuse is prefix-only for a second reason — keys and values carry positional encoding (RoPE), so a cached block stays valid only at the offset where it was computed (which is why stitching blocks from mid-context requires selective recompute, as in `CacheBlend`, Part 2).
+
+<CausalMask locale="en" client:visible />
 
 <Callout locale="en" type="note" title="Myth: a cache hit is completely free">
 Even a 100% HBM prefix hit is not zero-cost: (1) attention over the new suffix $S_{\text{new}}$ still reads the entire cached prefix $S_{\text{prefix}}$ from HBM ($O(S_{\text{new}} \cdot S_{\text{prefix}})$); (2) every generated decode step still streams the full accumulated KV cache out of HBM. A bloated 200K cache therefore still consumes slots and slows decode even at 100% prefix hit.
@@ -71,6 +75,8 @@ Attention design over the past three years has largely been a campaign against t
 - **MHA → GQA/MQA:** sharing one Key/Value head across 4–8 Query heads cut KV memory by 4×–8× with minimal quality loss.
 - **Multi-head Latent Attention & 3:1 hybrids (`GLM-5.3`, `Kimi-K3.1-Pro`, `Qwen4-35B-A3B`, `GLM-5.3-Flash`):** instead of caching full $K$ and $V$ heads, MLA projects them into a compressed latent vector $c_{\text{KV}}$ (`512`, with `64` RoPE or `0` NoPE), and 3:1 hybrid layouts keep exact KV on only every fourth layer (`27 → 20 → 11 KiB/tok` in BF16), making CPU/NVMe/RDMA offloading dramatically cheaper.
 - **Sparse Attention & cross-layer KV sharing (`DeepSeek-V4.1-Flash` CSA2, MiniMax `MSA2`):** selects only the most relevant historical blocks per layer and shares base KV across layers — on `DeepSeek-V4.1-Flash`, 4 shared KV source layers out of 40 plus FP4 compress global KV to **890 B/tok** (~28 MiB per 32K), while sparse selection enables predictive prefetching from NVMe (`MFlashKV`, Part 3).
+
+<AttentionHeads client:visible locale="en" />
 
 ## Hybrid & Recurrent Models (SWA, Mamba, Linear Attention)
 

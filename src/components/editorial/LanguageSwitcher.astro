@@ -1,43 +1,32 @@
 ---
-import { t, type Locale } from '@/i18n';
+import type { Locale } from '@/i18n';
 import { chapterUrl, localeHome } from '@/lib/paths';
-
-interface Props {
-  locale: Locale;
-  chapterSlug?: string;
-}
-
+interface Props { locale: Locale; chapterSlug?: string }
 const { locale, chapterSlug } = Astro.props;
-const targetLocale: Locale = locale === 'en' ? 'ru' : 'en';
-const href = chapterSlug ? chapterUrl(targetLocale, chapterSlug) : localeHome(targetLocale);
-const dict = t(locale);
+const target = locale === 'en' ? 'ru' : 'en';
+const link = chapterSlug ? chapterUrl(target, chapterSlug) : localeHome(target);
 ---
 
-<a
-  href={href}
-  data-lang-switcher
-  class="inline-flex h-8 items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold tracking-wide text-[var(--text-primary)] transition hover:bg-[var(--bg-subtle)]"
->
-  {dict.ui.switchLang}
-</a>
-
-<script is:inline>
-  document.querySelectorAll('[data-lang-switcher]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      const currentHash = window.location.hash || '';
-      const isDeepCitation = /^#(ap-|sim-|exp-)/.test(currentHash);
-      const hasLiveAnchor = typeof window.__activeHandbookAnchor === 'string';
-      const anchor = isDeepCitation
-        ? currentHash
-        : hasLiveAnchor
-          ? window.__activeHandbookAnchor
-            ? '#' + window.__activeHandbookAnchor
-            : ''
-          : currentHash;
-      if (anchor) {
-        e.preventDefault();
-        window.location.href = el.getAttribute('href') + anchor;
-      }
+<a href={link} hreflang={target} lang={target} data-lang-switcher class="language-link"
+  aria-label={target === 'ru' ? 'RU · Читать по-русски' : 'EN · Read in English'}>{target.toUpperCase()}</a>
+<script>
+  const link = document.querySelector<HTMLAnchorElement>('[data-lang-switcher]');
+  link?.addEventListener('click', (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const hash = location.hash;
+    const target = document.getElementById(hash.slice(1));
+    const rect = target?.getBoundingClientRect();
+    const pinned = rect && rect.bottom > 65 && rect.top < innerHeight &&
+      (rect.top > 0 || target?.matches('.lab, .ap-item, li[id]'));
+    const active = document.querySelector<HTMLAnchorElement>('[data-toc-link][aria-current="location"]');
+    const lab = Array.from(document.querySelectorAll<HTMLElement>('figure.lab[id]')).find(figure => {
+      const { top, bottom } = figure.getBoundingClientRect();
+      return top < innerHeight * .38 && bottom > innerHeight * .58;
     });
+    const anchor = pinned ? hash : lab ? '#' + lab.id : active?.hash;
+    if (anchor) {
+      event.preventDefault();
+      location.assign(link.pathname + anchor);
+    }
   });
 </script>

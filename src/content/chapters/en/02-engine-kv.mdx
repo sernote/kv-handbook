@@ -22,9 +22,9 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 <DecisionSummary
   locale="en"
-  cost="On an NVIDIA L4 (vLLM 0.35.0, Qwen3-8B), 16K offline single-token call latency drops from 5,790.5 ms cold to 96.9 ms warm p50 (59.8×); a 1-token mutation at index 0 (inferred from our 4K drift probe) forces full cold recompute."
-  latency="Warm vLLM APC (CUDA Graphs, 32-token suffix) holds offline single-token call latency nearly flat (~73–97 ms, including a ~73 ms host/IPC floor) from 1K to 16K tokens."
-  risk="Hidden BPE boundary shifts, JSON key ordering, or mismatched PYTHONHASHSEED silently drop hits with zero error logs."
+  cost="Only full blocks save prefill work. With 16-token blocks, a 15-token match saves nothing. A 16-token match lets the engine reuse the first block."
+  latency="In E1 on an NVIDIA L4 with Qwen3-8B, a 16K prefix and one output token took 5,790.5 ms cold and 96.9 ms warm (p50), a 59.8× speedup."
+  risk="A separate 4K experiment changed the first token. The call took 1,239.3 ms, close to the 1,231.5 ms cold baseline. Without edits it took 78.2 ms."
   takeaway="Lock down canonical rendering, match block granularity to your workload, and verify block-level hit telemetry before scaling GPU replicas."
 />
 
@@ -55,27 +55,27 @@ Back to our 15-turn agent service from Part 0 whose `cached_tokens` stayed pinne
 <summary>Check your prediction (3 key scenarios)</summary>
 <div class="reveal-body">
 
-1. **Token #15 vs #16 (`block_size = 16`):** an edit at token `#15` breaks Block `B0`, so vLLM caches **`0 / 64`** tokens (while SGLang at `ps=1` salvages 15). Stepping one token right to `#16` immediately unlocks all of Block `B0` (**`16 / 64`**, `25%`).
-2. **AP-1: Timestamp:** a single change at token 3 turns the entire downstream hash chain coral (`0%` hit).
+1. **Token #15 vs #16 (`block_size = 16`):** an edit at token `#15` breaks Block `B0`, so vLLM reuses **`0 / 64`** tokens (while SGLang at `ps=1` salvages 15). Stepping one token right to `#16` immediately unlocks all of Block `B0` (**`16 / 64`**, `25%`).
+2. **AP-1: Timestamp:** an edit at position `#3` changes the first block hash and every hash that follows (`0%` hit).
 3. **`cache_salt` (Tenant B):** identical tokens byte-for-byte, `0%` cross-tenant reuse.
 
 </div>
 </details>
 
-<DrylayEmbed
-  client:visible
-  locale="en"
-  slug="timestamp-in-prompt"
-  titleEn="Live system impact: what happens to pool load and TTFT p95 when a timestamp breaks the prefix?"
-  titleRu="Системный эффект: что происходит с нагрузкой пула и TTFT p95, когда timestamp ломает префикс?"
-  summaryEn="Toggle A → B in the right panel: cached share drops from 70% to 0%, TTFT p95 jumps from 0.28 s to 2.57 s, and peak pool load climbs from 54% to 97%."
-  summaryRu="Переключите A → B в правой панели: доля кэша падает с 70% до 0%, TTFT p95 растёт с 0,28 с до 2,57 с, а пик пула — с 54% до 97%."
-/>
+<DrylayEmbed client:visible locale="en" slug="timestamp-in-prompt" />
 
 ```json
-// vLLM OpenAI-compatible usage trace (before/after moving timestamp out of system prompt)
-// BEFORE (AP-1: timestamp at token #3) -> "prompt_tokens": 14820, "prompt_tokens_details": { "cached_tokens": 0 }
-// AFTER  (static system + tools)       -> "prompt_tokens": 14820, "prompt_tokens_details": { "cached_tokens": 14336 }
+// BEFORE (AP-1: timestamp at position #3 -> 0% hit)
+{
+  "prompt_tokens": 14820,
+  "prompt_tokens_details": { "cached_tokens": 0 }
+}
+
+// AFTER (static system + tools, timestamp moved to user tail)
+{
+  "prompt_tokens": 14820,
+  "prompt_tokens_details": { "cached_tokens": 14336 }
+}
 ```
 
 ## SGLang RadixAttention & NVIDIA TensorRT-LLM

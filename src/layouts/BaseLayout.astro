@@ -2,8 +2,9 @@
 import '@/styles/global.css';
 import { t, type Locale } from '@/i18n';
 import { chapterUrl, localeHome } from '@/lib/paths';
-import LanguageSwitcher from '@/components/editorial/LanguageSwitcher.astro';
-import ThemeToggle from '@/components/editorial/ThemeToggle';
+import BookMenu from '@/components/editorial/BookMenu.astro';
+import { ArrowUp, ArrowUpRight } from 'lucide-react';
+import manifest from '@/data/synced/manifest.json';
 
 interface Props {
   locale: Locale;
@@ -35,8 +36,8 @@ const ogImageUrl = new URL(ogImagePath, siteBase).toString();
     <title>{pageTitle}</title>
     <meta name="description" content={pageDesc} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fafaf7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#10131b" media="(prefers-color-scheme: dark)" />
     <link rel="canonical" href={canonicalUrl} />
     <link rel="alternate" hreflang="en" href={enAltUrl} />
     <link rel="alternate" hreflang="ru" href={ruAltUrl} />
@@ -56,12 +57,6 @@ const ogImageUrl = new URL(ogImagePath, siteBase).toString();
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={pageDesc} />
     <meta name="twitter:image" content={ogImageUrl} />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400;1,8..60,600&display=swap"
-      rel="stylesheet"
-    />
     <script is:inline>
       (() => {
         try {
@@ -74,39 +69,23 @@ const ogImageUrl = new URL(ogImagePath, siteBase).toString();
       })();
     </script>
   </head>
-  <body class="flex min-h-screen flex-col">
-    <header class="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-page)]/92 backdrop-blur-md">
-      <div class="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-        <a href={localeHome(locale)} class="flex min-w-0 items-center gap-2.5 text-[var(--text-primary)]">
-          <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[var(--color-hit)]/40 bg-[var(--color-hit-soft)] font-mono text-[11px] font-bold text-[var(--color-hit)]">
-            KV
-          </span>
-          <span class="font-editorial truncate text-base font-semibold tracking-tight">{dict.site.title}</span>
-        </a>
-
-        <div class="flex shrink-0 items-center gap-2.5">
-          <a
-            href="https://github.com/sernote/audit-prompt-caching"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="hidden px-2 py-1 font-mono text-xs text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] sm:inline-flex"
-          >
-            {dict.site.skillCta} ↗
-          </a>
-          <LanguageSwitcher locale={locale} chapterSlug={chapterSlug} />
-          <ThemeToggle client:load label={dict.ui.toggleTheme} />
-        </div>
-      </div>
-    </header>
-
-    <main class="flex-1">
+  <body id="top">
+    <a href="#main" class="skip">{locale === 'ru' ? 'Перейти к книге' : 'Skip to content'}</a>
+    <BookMenu locale={locale} chapterSlug={chapterSlug} />
+    <main id="main">
       <slot />
     </main>
-
-    <footer class="mt-24 border-t border-[var(--border-subtle)] py-10 text-xs text-[var(--text-secondary)]">
-      <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p class="max-w-2xl leading-relaxed">{dict.site.footerNote}</p>
-        <p class="font-mono text-[11px] text-[var(--text-primary)]">{dict.site.author} · notevskii.tech · 2026</p>
+    <footer class="colophon">
+      <div class="shell">
+        <div>
+          <h2>{dict.site.author} · 2026</h2>
+          <p>{dict.site.footerNote}</p>
+        </div>
+        <div>
+          <a href="https://github.com/sernote/audit-prompt-caching" target="_blank" rel="noopener noreferrer">audit-prompt-caching <ArrowUpRight size={15} /></a>
+          <p>{manifest.rules_count} {locale === 'ru' ? 'правил' : 'rules'} · {manifest.providers_count} {locale === 'ru' ? 'провайдеров и движков' : 'providers & engines'} · {manifest.synced_at.slice(0, 10)}</p>
+        </div>
+        <a href="#top">{locale === 'ru' ? 'Наверх' : 'Back to top'} <ArrowUp size={15} /></a>
       </div>
     </footer>
   </body>

@@ -12,6 +12,7 @@ experiments: []
 sectionIds: ["prompt-anatomy", "dynamic-tools-mcp", "effort-continuity-ap15", "compaction-oss-cases"]
 ---
 
+import HistoryCut from '@/components/figures/HistoryCut';
 import DecisionSummary from '@/components/editorial/DecisionSummary.astro';
 import Callout from '@/components/editorial/Callout.astro';
 import MarginNote from '@/components/editorial/MarginNote.astro';
@@ -29,7 +30,9 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 ## Prompt Anatomy & Segment Stability
 
-In multi-turn agents, **“shorter prompt ≠ cheaper prompt”**. Dropping 500 old tokens from the middle of a 20K prompt saves 500 input tokens while invalidating the next 10,000 previously reusable tokens — turning cheap `0.1×` reads into expensive `1.0×`–`1.25×` writes.
+In multi-turn agents, **“shorter prompt ≠ cheaper prompt”**. Dropping 500 old tokens from the middle of a 20,000-token prompt saves 500 input tokens while invalidating the next 10,000 previously reusable tokens — turning cheap `0.1×` reads into expensive `1.0×`–`1.25×` writes.
+
+<HistoryCut locale="en" client:visible />
 
 Order every request strictly from **most static** to **most dynamic**:
 1. **Tool catalog & JSON schemas** (sorted canonically, `sort_keys=True`, no dynamic defaults).
@@ -60,7 +63,7 @@ The opposite extreme hurts just as much: a **static yet bloated catalog of 200�
 
 ## Mid-Conversation Reasoning & Effort Changes (AP-15)
 
-Teams often try to save cost by routing simple agent steps to `low` effort and hard steps to `high` effort. Toggling top-level `reasoning.effort` or `thinking.budget_tokens` mid-conversation rewrites the request configuration prefix and breaks the cache (`AP-15`; Simulator #5 models full-prefix invalidation as on OpenAI and Claude models that render thinking config ahead of tools/system, whereas models with independent system/tool breakpoints can still retain the static header). On Anthropic <Cite id="anthropic-cache" locale="en" />, also watch the **20-content-block lookback limit** in long tool loops: once a moving breakpoint sits 20+ blocks past the last write, it can miss an otherwise unchanged prefix.
+Teams often try to save cost by routing simple agent steps to `low` effort and hard steps to `high` effort. Toggling top-level `reasoning.effort` or `thinking.budget_tokens` mid-conversation rewrites the request configuration prefix and breaks the cache (`AP-15`; the [15-turn simulator](#sim-agent-loop) models full-prefix invalidation as on OpenAI and Claude models that render thinking config ahead of tools/system, whereas models with independent system/tool breakpoints can still retain the static header). On Anthropic <Cite id="anthropic-cache" locale="en" />, also watch the **20-content-block lookback limit** in long tool loops: once a moving breakpoint sits 20+ blocks past the last write, it can miss an otherwise unchanged prefix.
 
 <Callout locale="en" type="warning" title="AP-15: Keep top-level effort fixed inside a cached conversation">
 Hold top-level <code>reasoning.effort</code> / <code>thinking.budget_tokens</code> constant across the session. When a step genuinely needs a different reasoning budget, switch it only through the provider's native in-conversation mechanism that leaves the static prefix untouched — and make sure history compaction does not drop that override message and silently revert later turns.
@@ -80,15 +83,7 @@ Test your intuition first: our agent runs **`15` turns**. You have three options
 
 <AgentLoopSimulator client:visible locale="en" />
 
-<DrylayEmbed
-  client:visible
-  locale="en"
-  slug="agent-api-cache"
-  titleEn="Live API bill simulation: 6-step agent loses prompt caching on an external API"
-  titleRu="Живая симуляция счёта API: 6-шаговый агент теряет префикс-кэш на внешнем API"
-  summaryEn="Toggle A → B in the right panel: losing prefix caching drops cached share from 88% to 1% and jumps hourly API spend from $255 to $811 (+218%)."
-  summaryRu="Переключите A → B в правой панели: потеря префикс-кэша роняет долю кэша с 88% до 1% и поднимает часовой счёт API с $255 до $811 (+218%)."
-/>
+<DrylayEmbed client:visible locale="en" slug="agent-api-cache" />
 
 <details class="predict-reveal">
 <summary>Check your prediction (3 key scenarios)</summary>

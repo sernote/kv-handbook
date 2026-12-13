@@ -1,37 +1,19 @@
-import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 
-interface Props {
-  label: string;
-}
-
-export default function ThemeToggle({ label }: Props) {
-  const [dark, setDark] = useState(false);
-
-  useEffect(() => {
-    setDark(document.documentElement.classList.contains('dark'));
-  }, []);
-
+export default function ThemeToggle({ label }: { label: string }) {
   function toggle() {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.classList.toggle('dark', next);
+    const dark = document.documentElement.classList.toggle('dark');
     try {
-      localStorage.setItem('handbook-theme', next ? 'dark' : 'light');
+      localStorage.setItem('handbook-theme', dark ? 'dark' : 'light');
     } catch {
-      // ignore storage errors
+      // Browsing with storage disabled still supports switching for this page.
     }
   }
 
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-label={label}
-      title={label}
-      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
-    >
-      {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+    <button type="button" onClick={toggle} aria-label={label} title={label} className="header-icon">
+      <Sun className="hidden dark:block" size={19} />
+      <Moon className="dark:hidden" size={18} />
     </button>
   );
 }

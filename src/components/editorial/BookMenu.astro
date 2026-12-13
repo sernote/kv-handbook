@@ -1,0 +1,193 @@
+---
+import { getCollection } from 'astro:content';
+import { ArrowUpRight, ArrowRight, Search, X, Menu, GitFork, FlaskConical, BookOpen, List } from 'lucide-react';
+import { t, type Locale } from '@/i18n';
+import { localeHome } from '@/lib/paths';
+import { practices, partId } from '@/lib/contents';
+import rulesEn from '@/data/synced/rules.en.json';
+import rulesRu from '@/data/synced/rules.ru.json';
+import LanguageSwitcher from './LanguageSwitcher.astro';
+import ThemeToggle from './ThemeToggle';
+
+interface Props { locale: Locale; chapterSlug?: string }
+const { locale, chapterSlug } = Astro.props;
+const ru = locale === 'ru';
+const dict = t(locale);
+const home = localeHome(locale);
+const chapters = (await getCollection('chapters', entry => entry.data.locale === locale))
+  .sort((a, b) => a.data.partNumber - b.data.partNumber);
+const current = chapters.find(c => c.data.chapterSlug === chapterSlug);
+const contents = ru ? 'Содержание' : 'Contents';
+const lab = ru ? 'Практикум' : 'Labs';
+const refs = ru ? 'Источники' : 'References';
+const search = ru ? 'Поиск' : 'Search';
+const github = 'https://github.com/sernote/audit-prompt-caching';
+const rules = ru ? rulesRu.rules : rulesEn.rules;
+const entries = chapters.flatMap(({ data, body }) => {
+  const n = data.partNumber;
+  const sections = [...(body ?? '').matchAll(/^## (.+)$/gm)];
+  return [
+    { type: 'parts', id: 'part-' + n, part: n, name: data.title },
+    ...sections.map((m, idx) => ({ type: 'sections', id: data.sectionIds[idx], part: n, name: m[1].replaceAll('`', '') })),
+    ...practices.filter(p => p.part === n).map(p => ({ type: 'labs', id: p.id, part: n, name: p[locale] })),
+  ];
+});
+const toPart = (part: number) => current?.data.partNumber === part ? '' : home;
+---
+
+<header class="masthead">
+  <div class="shell masthead-inner">
+    <a class="wordmark" href={home} title={dict.site.title}>
+      <img src="/favicon.svg" width="31" height="31" alt="" />
+      KV Handbook
+    </a>
+    <nav aria-label={ru ? 'По книге' : 'Book navigation'} class="primary-nav">
+      <a href={home + '#contents'}>{contents}</a>
+      <button data-open-menu="labs" aria-haspopup="dialog">{lab}</button>
+      <a href={(Astro.url.pathname.includes('404') ? home : '') + '#references'}>{refs}</a>
+    </nav>
+    <div class="masthead-actions">
+      <button data-open-menu="search" class="search-key" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
+        <Search size={17} /><span>{search}</span><kbd data-shortcut>⌘ K</kbd>
+      </button>
+      <a class="header-icon source-code" href={github} target="_blank" rel="noopener noreferrer" aria-label={dict.site.skillCta} title={dict.site.skillCta}><GitFork size={19} /></a>
+      <LanguageSwitcher locale={locale} chapterSlug={chapterSlug} />
+      <ThemeToggle client:load label={dict.ui.toggleTheme} />
+      <button class="header-icon mobile-menu" data-open-menu="parts" aria-label={contents} aria-haspopup="dialog"><Menu size={21} /></button>
+    </div>
+  </div>
+  <div class="progress-track" aria-hidden="true"><div id="reading-progress"></div></div>
+</header>
+
+<dialog id="book-menu" aria-label={ru ? 'Навигация по книге' : 'Explore the book'}>
+  <div class="menu-inner">
+    <div class="menu-input">
+      <Search size={20} />
+      <input type="search" autocomplete="off" aria-label={search} placeholder={ru ? 'Найти раздел, симулятор или AP…' : 'Find a section, lab or anti-pattern…'} />
+      <button class="header-icon" data-close-menu aria-label={ru ? 'Закрыть' : 'Close'}><X size={20} /></button>
+    </div>
+    <div class="menu-modes">
+      <button data-menu-mode="parts"><BookOpen size={15} /> {contents}</button>
+      <button data-menu-mode="labs"><FlaskConical size={15} /> {lab}</button>
+      <button data-menu-mode="ap"><List size={15} /> AP</button>
+    </div>
+    <div class="menu-links">
+      {entries.map(({type, id, part, name}) => (
+        <a data-menu-entry={type} data-section={part} href={toPart(part) + '#' + id}>
+          <span class="menu-index">{partId(part)}</span>
+          <span>{name}</span><ArrowRight size={16} />
+        </a>
+      ))}
+      {rules.map(r => (
+        <a data-menu-entry="ap" href={toPart(7) + '#' + r.id.toLowerCase()}>
+          <span class="menu-index">{r.id}</span>
+          <span>{r.summary}</span><ArrowRight size={16} />
+        </a>
+      ))}
+      <a data-menu-entry="parts" href={(Astro.url.pathname.includes('404') ? home : '') + '#references'}><BookOpen size={16} /><span>{refs}</span><ArrowRight size={16} /></a>
+      <a data-menu-entry="parts" href={github} target="_blank" rel="noopener noreferrer"><GitFork size={16} /><span>audit-prompt-caching</span><ArrowUpRight size={16} /></a>
+      <p data-menu-empty hidden>{ru ? 'Ничего не нашли. Попробуйте другое слово или номер AP.' : 'No matches. Try another word or AP number.'}</p>
+    </div>
+    <div class="menu-help" aria-hidden="true">
+      <span><kbd>↑</kbd><kbd>↓</kbd>{ru ? 'Выбрать' : 'Select'}</span>
+      <span><kbd>↵</kbd>{ru ? 'Открыть' : 'Open'}</span>
+      <span><kbd>Esc</kbd>{ru ? 'Закрыть' : 'Close'}</span>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>('#book-menu')!;
+  const input = dialog.querySelector('input')!;
+  if (!/Mac|iPhone|iPad/.test(navigator.userAgent)) {
+    document.querySelector('[data-shortcut]')!.textContent = 'Ctrl K';
+  }
+  if (matchMedia('(max-width: 480px)').matches) {
+    input.placeholder = document.documentElement.lang === 'ru' ? 'Поиск по книге…' : 'Search the book…';
+  }
+  const entries = Array.from(dialog.querySelectorAll<HTMLAnchorElement>('[data-menu-entry]'));
+  const modes = dialog.querySelectorAll<HTMLButtonElement>('[data-menu-mode]');
+  const list = dialog.querySelector<HTMLElement>('.menu-links')!;
+  const empty = dialog.querySelector<HTMLElement>('[data-menu-empty]')!;
+  const normalize = (s: string) => s.toLowerCase().replaceAll('ё', 'е').replace(/[-‐‑_\s]/g, '');
+  const index = entries.map(item => {
+    const target = document.getElementById(item.hash.slice(1));
+    const description = item.dataset.menuEntry === 'labs' ? target?.getAttribute('aria-label') : '';
+    return normalize([item.textContent, item.hash, description].join(' '));
+  });
+  let mode = 'parts';
+  let currentPart: string | undefined;
+  let currentHash = '';
+
+  function filter() {
+    const words = input.value.trim().split(/\s+/).map(normalize).filter(Boolean);
+    entries.forEach((item, idx) => {
+      const section = mode === 'parts' && item.dataset.menuEntry === 'sections' && item.dataset.section === currentPart;
+      item.hidden = words.length ? !words.every(word => index[idx].includes(word)) : !section && item.dataset.menuEntry !== mode;
+      if (currentHash && item.hash === currentHash) item.setAttribute('aria-current', 'location');
+      else item.removeAttribute('aria-current');
+    });
+    modes.forEach(b => b.setAttribute('aria-pressed', String(!words.length && b.dataset.menuMode === mode)));
+    empty.hidden = entries.some(item => !item.hidden);
+    list.scrollTop = 0;
+  }
+
+  function show(name = 'parts') {
+    mode = name === 'search' ? 'parts' : name;
+    input.value = '';
+    const current = document.querySelector<HTMLAnchorElement>('[data-toc-link][aria-current]');
+    currentPart = current?.closest<HTMLElement>('.rail-part')?.dataset.part;
+    currentHash = current?.hash ?? '';
+    if (mode === 'labs' || mode === 'ap') {
+      const active = entries.find(a => {
+        if (a.dataset.menuEntry !== mode) return false;
+        const rect = document.getElementById(a.hash.slice(1))?.getBoundingClientRect();
+        return rect && rect.bottom > 85 && rect.top < innerHeight * .55;
+      });
+      currentHash = active?.hash ?? '';
+    }
+    filter();
+    if (!dialog.open) {
+      input.autofocus = name === 'search';
+      dialog.showModal();
+    }
+    if (name === 'search') input.focus();
+    else {
+      modes.forEach(b => { if (b.dataset.menuMode === mode) b.focus(); });
+      const here = list.querySelector<HTMLElement>('[aria-current]:not([hidden])');
+      if (here) list.scrollTop = here.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight * .3;
+    }
+  }
+  document.querySelectorAll<HTMLElement>('[data-open-menu]').forEach(b => {
+    b.addEventListener('click', () => show(b.dataset.openMenu));
+  });
+  modes.forEach(b => b.addEventListener('click', () => show(b.dataset.menuMode)));
+  input.addEventListener('input', filter);
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog || (e.target as Element).closest('a,[data-close-menu]')) dialog.close();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      dialog.open ? dialog.close() : show('search');
+    }
+    if (!dialog.open) return;
+    if (e.key === 'Escape') {
+      // A search input can otherwise consume Escape just to clear its value.
+      e.preventDefault();
+      dialog.close();
+      return;
+    }
+    const matches = entries.filter(a => !a.hidden);
+    if (e.key === 'Enter' && e.target === input) {
+      e.preventDefault();
+      matches[0]?.click();
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const idx = matches.indexOf(document.activeElement as HTMLAnchorElement);
+    if (e.key === 'ArrowUp' && idx <= 0) input.focus();
+    else matches[idx + (e.key === 'ArrowDown' ? 1 : -1)]?.focus();
+  });
+</script>

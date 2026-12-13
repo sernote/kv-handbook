@@ -1,6 +1,6 @@
 ---
-import { t, type Locale } from '@/i18n';
-
+import { Clock3, ChevronDown, Gauge, Wallet, ShieldCheck } from 'lucide-react';
+import type { Locale } from '@/i18n';
 interface Props {
   locale: Locale;
   cost: string;
@@ -8,42 +8,21 @@ interface Props {
   risk: string;
   takeaway: string;
 }
-
 const { locale, cost, latency, risk, takeaway } = Astro.props;
-const dict = t(locale);
+const ru = locale === 'ru';
 ---
-
-<aside
-  class="my-8 border-y border-[var(--border-subtle)] py-5"
-  aria-label={dict.editorial.decisionSummaryTitle}
->
-  <div class="mb-3 font-mono text-xs font-semibold tracking-wider uppercase text-[var(--color-hit)]">
-    {dict.editorial.decisionSummaryTitle}
-  </div>
-  <dl class="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
-    <div class="border-t border-[var(--border-subtle)]/60 pt-2.5">
-      <dt class="font-mono text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-        {dict.editorial.costLabel}
-      </dt>
-      <dd class="mt-1 leading-relaxed text-[var(--text-primary)]">{cost}</dd>
-    </div>
-    <div class="border-t border-[var(--border-subtle)]/60 pt-2.5">
-      <dt class="font-mono text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-        {dict.editorial.latencyLabel}
-      </dt>
-      <dd class="mt-1 leading-relaxed text-[var(--text-primary)]">{latency}</dd>
-    </div>
-    <div class="border-t border-[var(--border-subtle)]/60 pt-2.5">
-      <dt class="font-mono text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-        {dict.editorial.riskLabel}
-      </dt>
-      <dd class="mt-1 leading-relaxed text-[var(--text-primary)]">{risk}</dd>
-    </div>
-    <div class="border-t border-[var(--border-subtle)]/60 pt-2.5">
-      <dt class="font-mono text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-        {dict.editorial.takeawayLabel}
-      </dt>
-      <dd class="mt-1 leading-relaxed text-[var(--text-primary)]">{takeaway}</dd>
-    </div>
-  </dl>
-</aside>
+<div class="decision" role="group" aria-label={ru ? 'Главное в этой части' : 'Chapter brief'}>
+  <div class="brief-label">{ru ? 'Главное' : 'Takeaway'}</div>
+  <p>{takeaway}</p>
+  <details>
+    <summary><Clock3 size={15} />{ru ? 'Затраты, задержка и риски' : 'Cost, latency and risk'}<ChevronDown size={16} /></summary>
+    <dl>
+      <dt><Wallet size={17}/>{ru ? 'Затраты' : 'Cost'}</dt>
+      <dd>{cost}</dd>
+      <dt><Gauge size={17}/>{ru ? 'Задержка' : 'Latency'}</dt>
+      <dd>{latency}</dd>
+      <dt><ShieldCheck size={17}/>{ru ? 'Риски' : 'Risk'}</dt>
+      <dd>{risk}</dd>
+    </dl>
+  </details>
+</div>
