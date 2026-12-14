@@ -64,8 +64,6 @@ Test your intuition below: a reasoning agent has a `90%` cacheable prefix (`8K` 
 
 <HonestRoiCalculator client:visible locale="en" />
 
-<DrylayEmbed client:visible locale="en" slug="api-vs-gpu-day" />
-
 <details class="predict-reveal">
 <summary>Check your prediction (3 key scenarios)</summary>
 <div class="reveal-body">
@@ -76,6 +74,10 @@ Test your intuition below: a reasoning agent has a `90%` cacheable prefix (`8K` 
 
 </div>
 </details>
+
+For **build-vs-buy (API vs dedicated GPU)**, daily utilization decides the winner: pay-per-token API with prompt caching scales down to zero overnight, while an always-on GPU cuts `p95` TTFT dramatically yet bills idle off-peak hours too. Owned hardware typically beats a cached API only once sustained daily utilization (or strict ZDR/latency requirements) outweighs off-peak idle cost:
+
+<DrylayEmbed client:visible locale="en" slug="api-vs-gpu-day" />
 
 ## The Complete AP-1–AP-15 Anti-Pattern Catalog
 
@@ -121,7 +123,7 @@ The team asks to approve **two more GPUs**. **What questions do you ask before s
 **The right first answer: the numbers provided are not enough to approve anything.** Before buying hardware, walk through seven checks from this handbook:
 
 1. **Which cache plane and which denominator (Parts 0 & 5)?** Is that `85%` real engine/provider `cached_tokens`, a gateway response cache, or a broken `usage` normalizer hiding paid writes and `null` telemetry?
-2. **How much does output cost, and do paid writes break even (Part 7)?** When reasoning outputs grow, an `85%` input hit rate may save only ~15–20% of the bill, and short-TTL `2×` write churn can push net ROI negative.
+2. **How much does output cost, and what does `85%` actually measure (Part 7)?** If `85%` is true **token-level** hit rate, even paying `2×` write on all remaining `15%` still cuts input cost by `61.5%` (`0.85 × 0.1 + 0.15 × 2 = 0.385`), meaning the bill increase almost certainly comes from longer reasoning outputs. If `85%` is **request-level** hit rate (only a tiny shared header matched per request), frequent `2×` writes on the rest of the prompt can indeed push net caching negative.
 3. **What is happening to queues across the 4 replicas (Part 4)?** Pure prefix pinning keeps hit rate high while piling requests onto one hot worker — blowing up `p99`.
 4. **Why did cost per *completed task* rise (Part 6)?** The agent may be taking more turns, hitting retries or silent stream aborts masked as `HTTP 200`, or rewriting history via a rolling window / MCP drift (`AP-4`, `AP-15`).
 5. **Does the active KV working set fit in HBM, and is offload hurting (Parts 1 & 3)?** If active sessions exceed `4 × HBM` or offload hits a slow tier, cache either thrashes (eviction cliff) or slows the critical path.

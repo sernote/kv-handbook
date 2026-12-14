@@ -69,7 +69,7 @@ Before diagnosing a miss, auditing a codebase, or comparing vendors, state expli
 | Plane | What is reused | Typical stack | Primary metric | Classic failure mode |
 |---|---|---|---|---|
 | `engine_kv` | Attention KV blocks in GPU HBM | vLLM APC, SGLang Radix, TensorRT-LLM | Prefix hit ratio, prefill TTFT | Prefix drift, block rounding, LRU eviction cliff |
-| `external_kv` | Offloaded / pooled KV tensors | `OffloadingConnector`, Mooncake, LMCache, `MFlashKV` | Tier hit rate, transfer vs recompute ms | Cross-process hash mismatch (anti-pattern `AP-14` from `audit-prompt-caching`), PCIe/NIC saturation |
+| `external_kv` | Offloaded / pooled KV tensors | `OffloadingConnector`, Mooncake, LMCache, `MFlashKV` | Tier hit rate, transfer vs recompute ms | Cross-process hash mismatch (anti-pattern [`AP-14`](#ap-14) from `audit-prompt-caching`), PCIe/NIC saturation |
 | `provider_prompt` | Vendor-managed prefix KV | OpenAI, Anthropic, Gemini, Bedrock, DeepSeek | `cached_tokens`, `cache_read_input_tokens` | Paid-write churn, wrapper fallback, usage denominator bugs |
 | `gateway_response` | Exact full HTTP/LLM response | LiteLLM, Cloudflare AI Gateway, Mastra | Response hit rate | Counted as prefix hit; stale answers |
 | `semantic_response` | Similar prior response (embeddings) | Vector cache, semantic routers | Cosine threshold hit rate | False-positive semantic collisions, latency overhead |
@@ -99,8 +99,13 @@ If a route is rare, short, unique per user, or 80% output-token spend, answer <s
 
 This book keeps an **~12% physics / ~88% production practice** ratio:
 
-- **CTO / CAIO / Head of AI:** Read **Part 0 → Part 5 → Part 7**, plus the 60-second **Decision Summary** at the top of every chapter to evaluate vendor pricing, ZDR/side-channel risk, and build-vs-buy economics.
-- **AI Product / Agent Engineer:** Read **Part 0 → Part 5 → Part 6 → Part 7** to master provider APIs, MCP tool stability, AP-15 effort continuity, cache-preserving compaction, and real harness architectures (Claude Code, Codex CLI, Manus, Cline, Aider).
-- **ML / Inference / Platform Engineer:** Read straight through **Parts 0 → 7**, including single-node engine internals, live GPU benchmarks, `MFlashKV` / Mooncake offloading, `llm-d` / Dynamo routing, and `DualPath` disaggregation.
+- **CTO / CAIO / Head of AI:** Read [**Part 0**](#part-0) → [**Part 5**](#part-5) → [**Part 7**](#part-7), plus the 60-second **Decision Summary** at the top of every chapter to evaluate vendor pricing, ZDR/side-channel risk, and build-vs-buy economics.
+- **AI Product / Agent Engineer:** Read [**Part 0**](#part-0) → [**Part 5**](#part-5) → [**Part 6**](#part-6) → [**Part 7**](#part-7) to master provider APIs, MCP tool stability, [AP-15](#ap-15) effort continuity, cache-preserving compaction, and real harness architectures (Claude Code, Codex CLI, Manus, Cline, Aider).
+- **ML / Inference / Platform Engineer:** Read straight through [**Parts 0 → 7**](#part-0), including single-node engine internals, live GPU benchmarks, `MFlashKV` / Mooncake offloading, `llm-d` / Dynamo routing, and `DualPath` disaggregation.
 
-Whenever you want to audit a real repository or trace log automatically, pair this handbook with the open-source skill [`sernote/audit-prompt-caching`](https://github.com/sernote/audit-prompt-caching).
+<Callout locale="en" type="note" title="Companion tools in this book: audit-prompt-caching & Drylay">
+<ul>
+<li><strong><a href="https://github.com/sernote/audit-prompt-caching" target="_blank" rel="noopener noreferrer">audit-prompt-caching</a></strong> — an open-source AI agent skill and CI check suite (16 rules <code>AP-1</code>–<code>AP-15</code>, <code>prefix_stability_check.py</code>, and <code>usage</code> normalization). The anti-pattern catalog and serialization clinic in Part 7 sync directly from it.</li>
+<li><strong><a href="https://drylay.tech" target="_blank" rel="noopener noreferrer">Drylay</a></strong> — an interactive LLM systems and economics simulator (GPU pools, queues, TTFT, hourly spend). Chapters 2, 4, 6, and 7 include compact A/B scenarios from Drylay — modeled examples you can open via the link to test with your own traffic and topology.</li>
+</ul>
+</Callout>

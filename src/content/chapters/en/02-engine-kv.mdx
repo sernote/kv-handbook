@@ -100,15 +100,15 @@ We ran **Experiment E1** (`notebooks/e1_vllm_apc_block_sweep.py`) on a single **
 
 Three concrete observations from the measured curves:
 1. **Offline single-token call latency stays nearly flat on warm hits while cold prefill climbs steeply:** E1 times synchronous `LLM.generate(max_tokens=1)` end-to-end (including a ~73 ms host/IPC floor, not streaming server TTFT). At 16K tokens (`block_size = 16`), cold latency is **5,790.5 ms** vs warm **96.9 ms** `p50` (`97.5 ms` `p95`, **59.8× speedup**). From 1K to 4K, cold prefill scales nearly linearly (GEMM-bound at ~0.29 ms/tok); quadratic attention visibly bends the curve between 8K and 16K (~0.35 ms/tok).
-2. **`block_size = 16` vs `32` — and a classic benchmarking trap caught in our own L4 run:** on aligned 16K prefixes, `block_size = 32` is ~1.8 ms faster on warm reads (`95.1 ms` vs `96.9 ms`), yet on paper it showed a tempting `65.0×` vs `59.8×` speedup. Checking the cold baseline broke the illusion: the sequential second pass (`bs = 32`) ran 7–11% slower on cold prefill (`6,185 ms` vs `5,790 ms`) due to 72W L4 thermal throttling. On the unaligned `4,127`-token probe (`4,096 + 31`), `block_size = 16` recomputes 15 tail tokens (`78.4 ms`) while `block_size = 32` recomputes 31 tail tokens (`78.7 ms`); keep `block_size = 16` as the default.
+2. **`block_size = 16` vs `32` — and a classic benchmarking trap caught in our own L4 run:** on aligned 16K prefixes, `block_size = 32` is ~1.8 ms faster on warm reads (`95.1 ms` vs `96.9 ms`), yet on paper it showed a tempting `65.0×` vs `59.8×` speedup. Checking the cold baseline broke the illusion: the sequential second pass (`bs = 32`) ran 7–11% slower on cold prefill (`6,185 ms` vs `5,790 ms`) — most likely thermal throttling or sequential-run drift on the 72W L4 (the notebook did not log GPU temperature or clocks, so treat this as a hypothesis and a warning against comparing sequential runs without checking cold baselines). On the unaligned `4,127`-token probe (`4,096 + 31`), `block_size = 16` recomputes 15 tail tokens (`78.4 ms`) while `block_size = 32` recomputes 31 tail tokens (`78.7 ms`); keep `block_size = 16` as the default.
 3. **Mid-prefix drift scales linearly with position:** changing **one single token** at 0% of a warmed 4K prefix (`78.2 ms` warm) immediately jumps TTFT back to **1,239.3 ms** (full cold baseline `1,231.5 ms`). Moving that single change to 50% cuts it to **712.0 ms**; moving it to 95% brings it down to **124.2 ms**. Every dynamic token pushed *later* directly buys back prefill latency.
 
 ## Tokenization, Chat Templates & Serialization Drift (AP-2 / AP-3)
 
 Even when your application text looks identical to a human, three byte-level bugs regularly reset prefix hits to `0%`:
 - **BPE boundary merges:** an extra space or newline right before a role tag changes how the tokenizer merges adjacent characters, altering token IDs from that point onward.
-- **Non-deterministic JSON serialization:** calling `json.dumps(tools)` without `sort_keys=True` (or injecting dynamic `enum`/timestamp defaults into `response_format`) triggers `AP-2`.
-- **Duplicate template renderers:** rendering the same prompt through two slightly different helper paths (e.g., `.strip()` in one path, trailing `\n` in another) triggers `AP-3`.
+- **Non-deterministic JSON serialization:** calling `json.dumps(tools)` without `sort_keys=True` (or injecting dynamic `enum`/timestamp defaults into `response_format`) triggers [`AP-2`](#ap-2).
+- **Duplicate template renderers:** rendering the same prompt through two slightly different helper paths (e.g., `.strip()` in one path, trailing `\n` in another) triggers [`AP-3`](#ap-3).
 
 <MarginNote locale="en" label="CI Guardrail">
 Never diff “visible text” alone. In CI, compare the exact rendered wire payload up to your cacheable prefix boundary using <code>scripts/prefix_stability_check.py --prefix-bytes N</code> from <code>audit-prompt-caching</code>.
@@ -116,6 +116,6 @@ Never diff “visible text” alone. In CI, compare the exact rendered wire payl
 
 ## Beyond Strict Prefixes: CacheBlend
 
-Strict prefix caching fails whenever shared RAG documents appear in a different order (`[Doc A, Doc B]` vs `[Doc B, Doc A]`). **CacheBlend** breaks the strict prefix barrier by stitching pre-computed KV blocks from arbitrary positions and **selectively recomputing only the small fraction of tokens (~10–20%) whose cross-attention deviates most** from full attention.
+Strict prefix caching fails whenever shared RAG documents appear in a different order (`[Doc A, Doc B]` vs `[Doc B, Doc A]`). **CacheBlend** breaks the strict prefix barrier by stitching pre-computed KV blocks from arbitrary positions and **selectively recomputing only the small fraction of tokens (~10–20%) whose KV tensors deviate most** from full attention.
 
 **When to use it:** multi-document RAG and agent swarms where identical chunks recur in shifting permutations. **When NOT to use it:** if you can simply sort retrieved chunks canonically into a stable prefix, exact prefix caching gives zero quality approximation and simpler operations.

@@ -69,7 +69,7 @@ import MarginNote from '@/components/editorial/MarginNote.astro';
 | Плоскость | Что переиспользуется | Типичный стек | Главная метрика | Частая поломка |
 |---|---|---|---|---|
 | `engine_kv` | KV-блоки внимания в HBM GPU | vLLM APC, SGLang Radix, TensorRT-LLM | Prefix hit ratio, prefill TTFT | Дрейф префикса, потери на границах блоков, вытеснение по LRU |
-| `external_kv` | Выгруженные или общие KV-тензоры | `OffloadingConnector`, Mooncake, LMCache, `MFlashKV` | Доля чтений с уровня, перенос vs пересчёт (мс) | Несовпадение cross-process хэшей (антипаттерн `AP-14` из каталога `audit-prompt-caching`), перегрузка PCIe/NIC |
+| `external_kv` | Выгруженные или общие KV-тензоры | `OffloadingConnector`, Mooncake, LMCache, `MFlashKV` | Доля чтений с уровня, перенос vs пересчёт (мс) | Несовпадение cross-process хэшей (антипаттерн [`AP-14`](#ap-14) из каталога `audit-prompt-caching`), перегрузка PCIe/NIC |
 | `provider_prompt` | Управляемый префикс-кэш API | OpenAI, Anthropic, Gemini, Bedrock, DeepSeek | `cached_tokens`, `cache_read_input_tokens` | Убыточная платная запись, fallback прокси, ошибки в знаменателе usage |
 | `gateway_response` | Точный готовый ответ LLM | LiteLLM, Cloudflare AI Gateway, Mastra | Response hit rate | Выдают за prefix hit; устаревшие ответы |
 | `semantic_response` | Похожий ответ по эмбеддингам | Векторный кэш, семантические роутеры | Hit rate по порогу сходства | Ложные совпадения смысла, лишняя задержка поиска |
@@ -99,8 +99,13 @@ import MarginNote from '@/components/editorial/MarginNote.astro';
 
 Книга устроена практично: около 12% занимает необходимая физика памяти, остальной объём отдан паттернам, роутерам, выгрузке, API провайдеров и экономике.
 
-- **CTO / CAIO / Head of AI:** начните с **Части 0**, затем переходите к **Части 5** и **Части 7**. В начале каждой глубокой главы есть 60-секундная сводка по деньгам, задержке и рискам.
-- **AI Product / Agent Engineer:** маршрут **Часть 0 → Часть 5 → Часть 6 → Часть 7**. Здесь собраны API провайдеров, стабильность MCP-инструментов, смена `effort` (AP-15), сохраняющая кэш compaction и разбор реальных агентских харнесов (Claude Code, Codex CLI, Manus, Cline, Aider).
-- **ML / Inference / Platform Engineer:** сквозное чтение **Частей 0 → 7**, включая внутренности движков, замеры на GPU, выгрузку `MFlashKV` и Mooncake, роутинг `llm-d` / Dynamo и дизагрегацию `DualPath`.
+- **CTO / CAIO / Head of AI:** начните с [**Части 0**](#part-0), затем переходите к [**Части 5**](#part-5) и [**Части 7**](#part-7). В начале каждой глубокой главы есть 60-секундная сводка по деньгам, задержке и рискам.
+- **AI Product / Agent Engineer:** маршрут [**Часть 0**](#part-0) → [**Часть 5**](#part-5) → [**Часть 6**](#part-6) → [**Часть 7**](#part-7). Здесь собраны API провайдеров, стабильность MCP-инструментов, смена `effort` ([AP-15](#ap-15)), сохраняющая кэш compaction и разбор реальных агентских харнесов (Claude Code, Codex CLI, Manus, Cline, Aider).
+- **ML / Inference / Platform Engineer:** сквозное чтение [**Частей 0 → 7**](#part-0), включая внутренности движков, замеры на GPU, выгрузку `MFlashKV` и Mooncake, роутинг `llm-d` / Dynamo и дизагрегацию `DualPath`.
 
-Если нужно автоматически проверить конкретный репозиторий или логи, используйте книгу вместе с открытым скиллом [`sernote/audit-prompt-caching`](https://github.com/sernote/audit-prompt-caching).
+<Callout locale="ru" type="note" title="Инструменты к этой книге: audit-prompt-caching и Drylay">
+<ul>
+<li><strong><a href="https://github.com/sernote/audit-prompt-caching" target="_blank" rel="noopener noreferrer">audit-prompt-caching</a></strong> — открытый скилл-аудитор для AI-агентов и набор CI-проверок (16 правил <code>AP-1</code>–<code>AP-15</code>, скрипт <code>prefix_stability_check.py</code> и нормализация <code>usage</code>). Каталог антипаттернов и клиника сериализации в Части 7 синхронизируются с ним напрямую.</li>
+<li><strong><a href="https://drylay.tech" target="_blank" rel="noopener noreferrer">Drylay</a></strong> — интерактивный симулятор системной архитектуры и экономики LLM-нагрузок (пулы GPU, очереди, TTFT, стоимость часа). В главах 2, 4, 6 и 7 стоят компактные A/B-сценарии из Drylay — расчётные модели, которые можно открыть по ссылке и прогнать со своим трафиком и топологией.</li>
+</ul>
+</Callout>

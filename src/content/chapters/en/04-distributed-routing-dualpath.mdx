@@ -47,8 +47,6 @@ Test your intuition first: **`4` replicas** and one hot tenant. Pure prefix-awar
 
 <RoutingEvictionSimulator client:visible locale="en" />
 
-<DrylayEmbed client:visible locale="en" slug="agent-session-affinity" />
-
 <details class="predict-reveal">
 <summary>Check your prediction (3 key scenarios)</summary>
 <div class="reveal-body">
@@ -59,6 +57,8 @@ Test your intuition first: **`4` replicas** and one hot tenant. Pure prefix-awar
 
 </div>
 </details>
+
+<DrylayEmbed client:visible locale="en" slug="agent-session-affinity" />
 
 ## What the Router Knows: vllm-router, llm-d & NVIDIA Dynamo
 
@@ -120,7 +120,7 @@ Do not jump to PD disaggregation on a 2–4 GPU cluster. Start with single-node 
 
 ## Production Scale Playbook: 165:1 Traffic, PD Triggers & Mixed-Pool Isolation
 
-At cluster scale (dozens to hundreds of H200 / B300 GPUs), inference economics look completely different from a single-node benchmark. Field observations on live agentic fleets show **`26:1`–`165:1`** input-to-output token ratios: decode is almost free, budget burns on prefill, and every percentage point of cache hit rate directly converts prefill-bound GPU hours back into usable pool capacity. PD disaggregation looks obvious on paper at `165:1`, yet rolling it out on live mixed traffic comes down to four concrete operational decisions:
+At cluster scale (dozens to hundreds of H200 / B300 GPUs), inference economics look completely different from a single-node benchmark. Field observations on live agentic fleets show **`26:1`–`165:1`** input-to-output token ratios — yet raw `input:output` alone is not enough: if `99%` of input hits cache, only `~1.65` *uncached* prefill tokens remain per output token while the long cached history still loads decode memory bandwidth. Size PD pools by **uncached prefill load and decode ITL pressure**, not raw `input:output` alone, and settle four operational decisions before rolling out on live mixed traffic:
 
 1. **When to actually turn on PD disaggregation:** do not switch for elegance alone — wait until three triggers hold together: sustained `input:output > 15–20:1`, client `p99` ITL violations even with `chunked prefill` enabled, and at least 2 nodes (8–16+ GPUs) over fast RDMA/NVLink so you can run an asymmetric `P:D` ratio (e.g., `3:1` or `4:1`) with failover headroom.
 2. **Separating agentic vs chat traffic (and where to route long inputs):** never mix short interactive chat (`2K in / 500 out`, strict ITL SLO) and 200K agents in one shared pool. Split traffic at the **L7 gateway / EPP router** by product class and prompt length (`prompt_tokens`): short requests (`< 8–16K`) stay on a low-overhead co-located pool without RDMA KV-transfer latency, while long inputs (`> 16–32K`) route to dedicated prefill nodes (in heterogeneous fleets, high-FLOP B200/B300 prefill nodes transferring KV over NIXL/RDMA to H200 decode nodes).

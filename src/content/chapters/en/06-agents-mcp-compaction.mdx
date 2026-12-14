@@ -44,7 +44,7 @@ Order every request strictly from **most static** to **most dynamic**:
 
 ## Dynamic Tools & MCP Drift (AP-4)
 
-Modern agents connect to dozens of MCP servers and dynamically filter `activeTools` per step (`get_active_tools`, `prepareStep`). Because tools sit at the very start of the wire payload, adding, removing, or reordering **one single tool** invalidates the entire conversation prefix (`AP-4`).
+Modern agents connect to dozens of MCP servers and dynamically filter `activeTools` per step (`get_active_tools`, `prepareStep`). Because tools sit at the very start of the wire payload, adding, removing, or reordering **one single tool** invalidates the entire conversation prefix ([`AP-4`](#ap-4)).
 
 Three production patterns avoid `AP-4` without bloating tool selection:
 - **Stable full catalog + verified allow-list / logit masking:** keep the tool definitions byte-identical across turns and restrict callable tools via `allowed_tools` (when supported without rewriting the prefix) or state-machine logit masking (the pattern documented by Manus <Cite id="manus-context" locale="en" />).
@@ -83,25 +83,29 @@ Test your intuition first: our agent runs **`15` turns**. You have three options
 
 <AgentLoopSimulator client:visible locale="en" />
 
-<DrylayEmbed client:visible locale="en" slug="agent-api-cache" />
-
 <details class="predict-reveal">
 <summary>Check your prediction (3 key scenarios)</summary>
 <div class="reveal-body">
 
 1. **Append-Only (`$0.306`, `90%` read share) vs Rolling Window (`$0.518`, `1.70×`):** even with the `12K` static prefix intact, rewriting `9K` of history on turns `7–15` makes the “shorter” prompt **70% more expensive** despite 19% fewer input tokens.
 2. **Checkpoint `/compact` (`$0.331`, `87%` read share):** compacting once at turn 9 beats rolling-window sharply (`$0.331` vs `$0.518`), while billing the `$0.039` summary call upfront means it overtakes raw append-only (`$0.306`) only on longer sessions or near the context ceiling.
-3. **MCP Tool Drift (`AP-4`) + Effort Toggle (`AP-15`) on Append-Only:** just 5 mid-loop resets push cost to **`$0.689`** (**`2.25×`**, `60%` read share) at the exact same output count.
+3. **MCP Tool Drift ([`AP-4`](#ap-4)) + Effort Toggle ([`AP-15`](#ap-15)) on Append-Only:** just 5 mid-loop resets push cost to **`$0.689`** (**`2.25×`**, `60%` read share) at the exact same output count.
 
 </div>
 </details>
+
+<DrylayEmbed client:visible locale="en" slug="agent-api-cache" />
 
 ## Cache-Preserving Compaction & Real AI Harness Architectures
 
 When a coding agent approaches the context limit, **how** you compact determines whether you keep or destroy prefix caching:
 - **Rolling-window truncation (worst):** drops the oldest turns on every step, rewriting the entire history suffix from that turn onward.
 - **Micro-compaction / tool-result clearing:** clears bulky old tool outputs only at explicit checkpoints, never continuously on every turn.
-- **Warm-cache checkpoint `/compact` (Claude Code):** summarizes history once into an append-only checkpoint while keeping the static system prompt, tool catalog, and early anchors intact so subsequent turns can resume warm cache reads.
+- **Warm-cache checkpoint `/compact` (Claude Code):** summarizes history once into an append-only checkpoint while keeping the static system prompt, tool catalog, and early anchors intact so subsequent turns can resume warm cache reads. Crucially, the `/compact` call itself stays cheap (`$0.039` at `0.1×` read in the simulator above) **only if it reuses the exact same `tools + system + history` prefix** (appending a summarize instruction as the final user turn). Calling a separate summarizer agent with its own system prompt and no tools pays full `1.0×–1.25×` cold prefill on the entire history.
+
+Two more recurring multi-agent traps:
+- **Cold parallel fan-out ([`AP-8`](#ap-8)):** firing 10–20 subagents concurrently via `Promise.all` / `asyncio.gather` over an uncached 50K context triggers 10–20 cold prefills and 10–20× paid cache writes (`1.25×` / `2.0×`). Warm the shared prefix with a single lead request (`max_tokens=1` or turn 1) before fanning out.
+- **Server-side continuation & reasoning continuity ([`AP-12`](#ap-12)):** dropping encrypted `reasoning` / thinking items during manual history replay breaks the prefix right after the first assistant turn; and server-side handles such as `previous_response_id` / `previous_interaction_id` do **not** keep KV free indefinitely — once cache TTL expires, the stored server context bills at full ordinary input price again.
 
 | Harness | Documented cache-preserving pattern | Key operational lesson |
 |---|---|---|

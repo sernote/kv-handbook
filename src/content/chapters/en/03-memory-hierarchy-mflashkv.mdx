@@ -59,7 +59,7 @@ Test your intuition below: **`1× NVIDIA H100 SXM`**, **`Qwen3-8B BF16`**, **`16
 
 Standard KV offloading treats the model and the SSD as two unrelated layers, which leads to tiny unaligned random reads, Linux VFS overhead, and GPU stalls. **MiniMax MFlashKV** <Cite id="mflashkv" locale="en" /> solves million-token contexts by co-designing quantized KV layout, sparse attention, and direct NVMe I/O:
 
-- **4 KiB NVMe page alignment (§5.3):** instead of storing separate full K and V heads, all 128 query heads share **one 256-dimensional FP8 vector per token** (64 dimensions for RoPE and 192 dimensions for value without separate K/V storage). Sixteen tokens therefore pack into `16 × 256 × 1 B (FP8) = 4,096 B` — one native 4 KiB SSD page per layer, eliminating read amplification.
+- **4 KiB NVMe page alignment:** instead of storing separate full K and V heads, all 128 query heads share **one 256-dimensional FP8 vector per token** (64 dimensions for RoPE and 192 dimensions for value without separate K/V storage). Sixteen tokens therefore pack into `16 × 256 × 1 B (FP8) = 4,096 B` — one native 4 KiB SSD page per layer, eliminating read amplification.
 - **Tiered residency:** GPU HBM keeps the index, initial attention-sink blocks, the recent sliding window, and hot prefill prefixes; cold long-context history lives on local NVMe and is fetched selectively during sparse decode.
 - **Two-layer predictive lookahead:** co-designed with sparse attention (`MSA2`), the runtime predicts which cold blocks layer $l+2$ will need and prefetches them while layer $l$ computes — hiding I/O latency whenever the NVMe fetch finishes inside the compute window.
 - **GPU-driven async NVMe I/O:** bypasses CPU scheduling and the Linux VFS stack.
@@ -99,7 +99,7 @@ Record six metrics together:
 
 ## Cross-Process & Cross-Tier Block Hashing (AP-14)
 
-Once KV blocks leave a single process — over P2P RDMA, a shared filesystem, or an object store — **two processes must compute the exact same block hash for identical tokens**, while still keeping tenants strictly isolated. Conflating those two concerns is anti-pattern **`AP-14`**.
+Once KV blocks leave a single process — over P2P RDMA, a shared filesystem, or an object store — **two processes must compute the exact same block hash for identical tokens**, while still keeping tenants strictly isolated. Conflating those two concerns is anti-pattern [**`AP-14`**](#ap-14).
 
 <Callout locale="en" type="warning" title="AP-14: Hash compatibility is not tenant isolation">
 Aligning <code>prefix_caching_hash_algo</code> and a shared seed lets authorized workers read each other's KV blocks, but <strong>never</strong> use <code>PYTHONHASHSEED</code> or a hash seed as tenant isolation. Keep a separate cryptographic <code>cache_salt</code> per trust boundary, never log raw seeds, and never store or transmit a shared <code>xxhash</code> seed outside protected secret configuration.
