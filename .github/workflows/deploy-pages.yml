@@ -34,7 +34,7 @@ jobs:
         env:
           SITE_URL: https://notevskii.tech
           BASE_PATH: /kv-handbook
-        run: npm run build
+        run: npx astro sync && npm run build
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
