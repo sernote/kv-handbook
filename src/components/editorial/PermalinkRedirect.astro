@@ -1,5 +1,6 @@
 ---
 import { t, type Locale } from '@/i18n';
+import { withBase } from '@/lib/paths';
 
 interface Props {
   locale: Locale;
@@ -12,10 +13,11 @@ interface Props {
 const { locale, title, description, targetPath, ogImage } = Astro.props;
 const dict = t(locale);
 const fullTitle = `${title} — ${dict.site.title}`;
-const siteBase = Astro.site ?? new URL('https://kv-prefix-cache-handbook.pages.dev');
-const canonicalPath = targetPath.split('#')[0];
+const siteBase = Astro.site ?? new URL('https://notevskii.tech');
+const resolvedTarget = withBase(targetPath);
+const canonicalPath = resolvedTarget.split('#')[0];
 const canonicalUrl = new URL(canonicalPath, siteBase).toString();
-const ogImageUrl = new URL(ogImage, siteBase).toString();
+const ogImageUrl = new URL(withBase(ogImage), siteBase).toString();
 ---
 
 <!doctype html>
@@ -26,7 +28,7 @@ const ogImageUrl = new URL(ogImage, siteBase).toString();
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <meta name="robots" content="noindex, follow" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
     <link rel="canonical" href={canonicalUrl} />
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content={dict.site.title} />
@@ -42,15 +44,15 @@ const ogImageUrl = new URL(ogImage, siteBase).toString();
     <meta name="twitter:title" content={fullTitle} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
-    <meta http-equiv="refresh" content={`0;url=${targetPath}`} />
-    <script is:inline define:vars={{ targetPath }}>
-      window.location.replace(targetPath);
+    <meta http-equiv="refresh" content={`0;url=${resolvedTarget}`} />
+    <script is:inline define:vars={{ resolvedTarget }}>
+      window.location.replace(resolvedTarget);
     </script>
   </head>
   <body style="font-family: system-ui, -apple-system, sans-serif; padding: 2rem; color: #151820; background: #fafaf7;">
     <p>
       {locale === 'ru' ? 'Открываем раздел ' : 'Opening '}
-      <a href={targetPath} style="color: #264bed; font-weight: 600;">{title}</a>
+      <a href={resolvedTarget} style="color: #264bed; font-weight: 600;">{title}</a>
     </p>
   </body>
 </html>

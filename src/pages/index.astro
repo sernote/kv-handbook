@@ -1,12 +1,12 @@
 ---
-import { localeHome } from '@/lib/paths';
+import { localeHome, withBase } from '@/lib/paths';
 
 const enPath = localeHome('en');
 const ruPath = localeHome('ru');
-const siteBase = Astro.site ?? new URL('https://kv-prefix-cache-handbook.pages.dev');
+const siteBase = Astro.site ?? new URL('https://notevskii.tech');
 const enUrl = new URL(enPath, siteBase).toString();
 const ruUrl = new URL(ruPath, siteBase).toString();
-const ogImageUrl = new URL('/og/en/home.png', siteBase).toString();
+const ogImageUrl = new URL(withBase('/og/en/home.png'), siteBase).toString();
 const title = 'The Prefix & KV Caching Handbook';
 const description =
   'Interactive bilingual (EN + RU) engineering reference: GPU KV-cache physics, vLLM/SGLang engines, memory offloading, multi-replica routing, 20 providers, agent harnesses, and honest ROI.';
@@ -19,7 +19,7 @@ const description =
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
     <link rel="canonical" href={enUrl} />
     <link rel="alternate" hreflang="en" href={enUrl} />
     <link rel="alternate" hreflang="ru" href={ruUrl} />

@@ -8,7 +8,8 @@ import remarkSectionIds from './src/lib/remark-section-ids.mjs';
 import rehypeWrapTables from './src/lib/rehype-wrap-tables.mjs';
 
 export default defineConfig({
-  site: process.env.SITE_URL || 'https://kv-prefix-cache-handbook.pages.dev',
+  site: process.env.SITE_URL || 'https://notevskii.tech',
+  base: process.env.BASE_PATH ?? '/kv-handbook',
   output: 'static',
   integrations: [mdx(), react()],
   markdown: {

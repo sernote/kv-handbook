@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,11 +19,11 @@ function getArgValue(flag, fallback) {
 
 const SKILL_DIR = getArgValue(
   '--skill-dir',
-  process.env.SKILL_SOURCE_DIR || '/Users/notevskii/.agents/skills/audit-prompt-caching',
+  process.env.SKILL_SOURCE_DIR || path.join(os.homedir(), '.agents', 'skills', 'audit-prompt-caching'),
 );
 const DEMO_DIR = getArgValue(
   '--demo-dir',
-  process.env.DEMO_SOURCE_DIR || '/Users/notevskii/develop/audit-prompt/stream-demo',
+  process.env.DEMO_SOURCE_DIR || path.join(os.homedir(), 'develop', 'audit-prompt', 'stream-demo'),
 );
 
 const SYNCED_DIR = path.join(ROOT, 'src', 'data', 'synced');

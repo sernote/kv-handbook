@@ -49,7 +49,7 @@ Remember Part 3, where we checked whether offloading KV to disk or S3 pays off? 
 | `2` | `−2.12 s` | `+14.8%` savings |
 | `20` | `−8.59 s` | `+44.8%` savings |
 
-In the [offload simulator](/en/#sim-roofline), select H100, `Qwen3-8B BF16`, 16K and S3 at `2.5 GB/s`. In the [cost calculator](#sim-roi), select the one-hour write example. It uses a 90% shared prefix, 8K input and 1K output tokens, `$3/$15` per million tokens, a `2.0×` write and a `0.1×` read.
+In the [offload simulator](#sim-roofline), select H100, `Qwen3-8B BF16`, 16K and S3 at `2.5 GB/s`. In the [cost calculator](#sim-roi), select the one-hour write example. It uses a 90% shared prefix, 8K input and 1K output tokens, `$3/$15` per million tokens, a `2.0×` write and a `0.1×` read.
 
 That yields a universal engineering principle far beyond LLMs: **if a single cache read costs more than recomputing (in milliseconds or in dollars), more cache hits only compound your losses**.
 

@@ -1,17 +1,22 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
+import { withBase } from '@/lib/paths';
 
 export const GET: APIRoute = async ({ site }) => {
-  const base = (site ?? new URL('https://kv-prefix-cache-handbook.pages.dev')).toString().replace(/\/$/, '');
+  const siteBase = site ?? new URL('https://notevskii.tech');
   const enChapters = (await getCollection('chapters', (c) => c.data.locale === 'en')).sort(
     (a, b) => a.data.partNumber - b.data.partNumber,
   );
 
   const pairs = [
-    { en: `${base}/en/`, ru: `${base}/ru/`, priority: '1.0' },
+    {
+      en: new URL(withBase('/en/'), siteBase).toString(),
+      ru: new URL(withBase('/ru/'), siteBase).toString(),
+      priority: '1.0',
+    },
     ...enChapters.map((c) => ({
-      en: `${base}/en/chapters/${c.data.chapterSlug}/`,
-      ru: `${base}/ru/chapters/${c.data.chapterSlug}/`,
+      en: new URL(withBase(`/en/chapters/${c.data.chapterSlug}/`), siteBase).toString(),
+      ru: new URL(withBase(`/ru/chapters/${c.data.chapterSlug}/`), siteBase).toString(),
       priority: '0.8',
     })),
   ];

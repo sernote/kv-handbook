@@ -30,7 +30,7 @@ Pure static output (`dist/`) designed for a dedicated standalone domain on Cloud
 
 ## Skill Sync Configuration
 
-By default, `scripts/sync-skill-data.mjs` reads from `/Users/notevskii/.agents/skills/audit-prompt-caching` (read-only). Override with:
+By default, `scripts/sync-skill-data.mjs` reads from `~/.agents/skills/audit-prompt-caching` (read-only). Override with:
 
 ```bash
 SKILL_SOURCE_DIR=/path/to/audit-prompt-caching npm run sync:check

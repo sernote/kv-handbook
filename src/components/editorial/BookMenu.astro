@@ -2,7 +2,7 @@
 import { getCollection } from 'astro:content';
 import { ArrowUpRight, ArrowRight, Search, X, Menu, GitFork, FlaskConical, BookOpen, List } from 'lucide-react';
 import { t, type Locale } from '@/i18n';
-import { localeHome } from '@/lib/paths';
+import { localeHome, withBase } from '@/lib/paths';
 import { practices, partId } from '@/lib/contents';
 import rulesEn from '@/data/synced/rules.en.json';
 import rulesRu from '@/data/synced/rules.ru.json';
@@ -38,7 +38,7 @@ const toPart = (part: number) => current?.data.partNumber === part ? '' : home;
 <header class="masthead">
   <div class="shell masthead-inner">
     <a class="wordmark" href={home} title={dict.site.title}>
-      <img src="/favicon.svg" width="31" height="31" alt="" />
+      <img src={withBase('/favicon.svg')} width="31" height="31" alt="" />
       KV Handbook
     </a>
     <nav aria-label={ru ? 'По книге' : 'Book navigation'} class="primary-nav">
