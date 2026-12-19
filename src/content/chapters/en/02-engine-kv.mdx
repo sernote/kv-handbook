@@ -42,7 +42,7 @@ Those `extra_keys` matter as much as the tokens themselves:
 On owned GPUs, prefix caching does more than cut single-request TTFT — it **flattens cluster `p99` TTFT and relieves concurrent neighbors**. Without it, every cold 100K–250K prefill monopolizes Tensor Cores and injects inter-token latency (ITL) spikes into co-scheduled sessions on that GPU; warm KV blocks remove most cold prefill work, while `chunked prefill` (Part 4) bounds interference whenever a prefix is genuinely cold.
 
 <Callout locale="en" type="warning" title="AP-13: Do not confuse physical block_size with scheduler_block_size">
-On hybrid architectures (Sliding Window Attention or Mamba/DeltaNet, covered in Part 1), vLLM V1 groups layers into separate <code>KVCacheGroup</code> topologies with their own <code>scheduler_block_size</code>. Settings like <code>prefix_cache_retention_interval</code> are validated per group against the resolved scheduler block size — always check your exact <code>vllm --version</code> and resolved startup config rather than assuming uniform 16-token blocks.
+On hybrid architectures (Sliding Window Attention or Mamba/DeltaNet, covered in Part 1), vLLM V1 groups layers into separate <code>KVCacheGroup</code> topologies with their own <code>scheduler_block_size</code>. Settings like <code>prefix_cache_retention_interval</code> are validated per group against the resolved scheduler block size — always check your exact <code>{'vllm --version'}</code> and resolved startup config rather than assuming uniform 16-token blocks.
 </Callout>
 
 ## Interactive Lab: Break & Inspect the Prefix
@@ -109,7 +109,7 @@ Before tuning routers or debating throughput, run a **universal 2-request test**
 **MTP & Speculative Decoding alongside KV caching.** Speculative decoding is a *decode* lever, not a prefill lever. On **dense Transformers**, speculation allocates extra lookahead slots (plus draft-layer KV), while only verified full blocks enter the reusable prefix cache — it does not automatically break APC. On **DeltaNet/Mamba hybrids**, rejecting draft tokens requires rolling back recurrent state: combining APC + MTP relies on state-checkpoint alignment, so verify both prefix cache hits and speculative acceptance rate (`spec_decode` metrics) on your exact engine version.
 
 <Callout locale="en" type="warning" title="Multimodal stall in vLLM: encoder cache">
-On multimodal models, requests can queue up (<code>num_requests_waiting &gt; 0</code>) while <code>kv_cache_usage_perc</code> stays low and <code>/health</code> keeps returning 200 if the <code>encoder cache</code> runs out of residency capacity or per-step encoder compute budget. Do not confuse it with <code>vllm:mm_cache_*</code> metrics, which track the CPU preprocessor cache. In <code>vLLM 0.35.0</code>, <code>--encoder-cache-size</code> sets residency capacity independently of per-step compute (still defaulting from <code>max_num_batched_tokens</code> with a floor of one largest item), carved out of the GPU KV pool. Size it as <code>in-flight MM items × tokens per item</code> bounded by <code>max_pixels</code>. Monitor queues explicitly: default <code>INFO</code> scheduler logs may stay silent when <code>can_allocate()</code> returns false.
+On multimodal models, requests can queue up (<code>num_requests_waiting &gt; 0</code>) while <code>kv_cache_usage_perc</code> stays low and <code>/health</code> keeps returning 200 if the <code>encoder cache</code> runs out of residency capacity or per-step encoder compute budget. Do not confuse it with <code>vllm:mm_cache_*</code> metrics, which track the CPU preprocessor cache. In <code>vLLM 0.35.0</code>, <code>{'--encoder-cache-size'}</code> sets residency capacity independently of per-step compute (still defaulting from <code>max_num_batched_tokens</code> with a floor of one largest item), carved out of the GPU KV pool. Size it as <code>in-flight MM items × tokens per item</code> bounded by <code>max_pixels</code>. Monitor queues explicitly: default <code>INFO</code> scheduler logs may stay silent when <code>can_allocate()</code> returns false.
 </Callout>
 
 ## Experiment E1: Live GPU Measurement
@@ -131,7 +131,7 @@ Even when your application text looks identical to a human, three byte-level bug
 - **Duplicate template renderers:** rendering the same prompt through two slightly different helper paths (e.g., `.strip()` in one path, trailing `\n` in another) triggers [`AP-3`](#ap-3).
 
 <MarginNote locale="en" label="CI Guardrail">
-Never diff “visible text” alone. In CI, compare the exact rendered wire payload up to your cacheable prefix boundary using <code>scripts/prefix_stability_check.py --prefix-bytes N</code> from <code>audit-prompt-caching</code>.
+Never diff “visible text” alone. In CI, compare the exact rendered wire payload up to your cacheable prefix boundary using <code>{'scripts/prefix_stability_check.py --prefix-bytes N'}</code> from <code>audit-prompt-caching</code>.
 </MarginNote>
 
 ## Beyond Strict Prefixes: CacheBlend

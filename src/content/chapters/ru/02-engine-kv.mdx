@@ -42,7 +42,7 @@ $$H_i = \text{Hash}(H_{i-1},\; T_i,\; \text{extra\_keys})$$
 На своём железе префикс-кэш ускоряет не только одиночный TTFT — он **сглаживает кластерный `p99` TTFT и разгружает соседние запросы в очереди**. Без кэша каждый холодный 100K–250K prefill монополизирует Tensor Cores и создаёт всплеск задержки генерации (ITL) для параллельных сессий на GPU; тёплые KV-блоки снимают основную массу холодного prefill, а на реально холодном префиксе помехи соседям ограничивает `chunked prefill` (Часть 4).
 
 <Callout locale="ru" type="warning" title="AP-13: не путайте физический block_size с scheduler_block_size">
-На гибридных архитектурах (Sliding Window Attention или Mamba/DeltaNet — подробно в Части 1) vLLM V1 делит слои на отдельные <code>KVCacheGroup</code> со своим <code>scheduler_block_size</code>. Параметры вроде <code>prefix_cache_retention_interval</code> проверяются отдельно для каждой группы, поэтому перед включением retention сверьте <code>vllm --version</code> и итоговый конфиг запуска.
+На гибридных архитектурах (Sliding Window Attention или Mamba/DeltaNet — подробно в Части 1) vLLM V1 делит слои на отдельные <code>KVCacheGroup</code> со своим <code>scheduler_block_size</code>. Параметры вроде <code>prefix_cache_retention_interval</code> проверяются отдельно для каждой группы, поэтому перед включением retention сверьте <code>{'vllm --version'}</code> и итоговый конфиг запуска.
 </Callout>
 
 ## Интерактивная лаборатория: ломаем и проверяем префикс
@@ -109,7 +109,7 @@ $$H_i = \text{Hash}(H_{i-1},\; T_i,\; \text{extra\_keys})$$
 **MTP и спекулятивный декодинг рядом с KV-кэшем.** Спекуляция ускоряет *decode*. На **плотных трансформерах** она выделяет дополнительные lookahead-слоты и собственный KV для черновых слоёв, но в переиспользуемый префикс-кэш попадают только подтверждённые полные блоки. APC от этого сам не сбрасывается. На **гибридах DeltaNet/Mamba** отброс неподтверждённых draft-токенов требует отката рекуррентного состояния, и совместная работа APC с MTP зависит от выравнивания снимков. На своей версии движка проверяйте и попадание в кэш, и acceptance rate (`spec_decode`-метрики).
 
 <Callout locale="ru" type="warning" title="Мультимодальный застой в vLLM: encoder cache">
-На мультимодальных моделях очередь (<code>num_requests_waiting &gt; 0</code>) может встать при низком <code>kv_cache_usage_perc</code> и живом <code>/health</code>, если кончилось место в <code>encoder cache</code> или вычислительный бюджет энкодера. Не путайте его с метриками <code>vllm:mm_cache_*</code>: они считают CPU-кэш препроцессора. В <code>vLLM 0.35.0</code> флаг <code>--encoder-cache-size</code> задаёт размер буфера независимо от шага вычислений, но память под него всё равно берётся из пула KV. По умолчанию это значение выводится из <code>max_num_batched_tokens</code> с нижней границей в один максимальный элемент. Рассчитывайте ёмкость как <code>число активных MM-элементов × токены на элемент</code> с учётом <code>max_pixels</code>. Следите за очередью явно: при отказе <code>can_allocate()</code> стандартные <code>INFO</code>-логи шедулера могут молчать.
+На мультимодальных моделях очередь (<code>num_requests_waiting &gt; 0</code>) может встать при низком <code>kv_cache_usage_perc</code> и живом <code>/health</code>, если кончилось место в <code>encoder cache</code> или вычислительный бюджет энкодера. Не путайте его с метриками <code>vllm:mm_cache_*</code>: они считают CPU-кэш препроцессора. В <code>vLLM 0.35.0</code> флаг <code>{'--encoder-cache-size'}</code> задаёт размер буфера независимо от шага вычислений, но память под него всё равно берётся из пула KV. По умолчанию это значение выводится из <code>max_num_batched_tokens</code> с нижней границей в один максимальный элемент. Рассчитывайте ёмкость как <code>число активных MM-элементов × токены на элемент</code> с учётом <code>max_pixels</code>. Следите за очередью явно: при отказе <code>can_allocate()</code> стандартные <code>INFO</code>-логи шедулера могут молчать.
 </Callout>
 
 ## Эксперимент E1: живой замер на GPU
@@ -131,7 +131,7 @@ $$H_i = \text{Hash}(H_{i-1},\; T_i,\; \text{extra\_keys})$$
 - **Дублирующиеся рендереры шаблонов:** сборка одного промпта через два похожих хелпера (`.strip()` в одном и лишний `\n` в другом) запускает [`AP-3`](#ap-3).
 
 <MarginNote locale="ru" label="Проверка в CI">
-Не сравнивайте только «видимый текст». В CI проверяйте точный wire-payload до границы кэшируемого префикса через <code>scripts/prefix_stability_check.py --prefix-bytes N</code> из <code>audit-prompt-caching</code>.
+Не сравнивайте только «видимый текст». В CI проверяйте точный wire-payload до границы кэшируемого префикса через <code>{'scripts/prefix_stability_check.py --prefix-bytes N'}</code> из <code>audit-prompt-caching</code>.
 </MarginNote>
 
 ## За пределами строгого префикса: CacheBlend

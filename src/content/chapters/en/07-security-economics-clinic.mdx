@@ -103,7 +103,7 @@ In the [cache clinic](#sim-clinic), compare two **OpenAI Responses API** request
 <CacheScorecardWidget client:visible locale="en" />
 
 <MarginNote locale="en" label="CI Prefix-Stability Gate">
-Add <code>scripts/prefix_stability_check.py --prefix-bytes N</code> from <code>sernote/audit-prompt-caching</code> to your CI pipeline on two rendered turn payloads. Any accidental timestamp, unsorted tool schema, or template whitespace drift inside the first <code>N</code> bytes fails the PR before it reaches production.
+Add <code>{'scripts/prefix_stability_check.py --prefix-bytes N'}</code> from <code>sernote/audit-prompt-caching</code> to your CI pipeline on two rendered turn payloads. Any accidental timestamp, unsorted tool schema, or template whitespace drift inside the first <code>N</code> bytes fails the PR before it reaches production.
 </MarginNote>
 
 ## Final Case Study: 85% Cache Hit Rate — Why Are We Still Losing Money?

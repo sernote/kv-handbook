@@ -103,7 +103,7 @@ $$N_{\mathrm{min}} = \left\lceil \frac{\alpha_w - 1}{1 - \alpha_r} \right\rceil$
 <CacheScorecardWidget client:visible locale="ru" />
 
 <MarginNote locale="ru" label="CI-гейт стабильности префикса">
-Добавьте <code>scripts/prefix_stability_check.py --prefix-bytes N</code> из <code>sernote/audit-prompt-caching</code> в CI на пару отрендеренных запросов. Любая случайная дата, неотсортированная схема или лишний пробел в первых <code>N</code> байтах уронит PR до выкатки в прод.
+Добавьте <code>{'scripts/prefix_stability_check.py --prefix-bytes N'}</code> из <code>sernote/audit-prompt-caching</code> в CI на пару отрендеренных запросов. Любая случайная дата, неотсортированная схема или лишний пробел в первых <code>N</code> байтах уронит PR до выкатки в прод.
 </MarginNote>
 
 ## Финальный кейс: кэш 85%, а мы всё равно теряем деньги
