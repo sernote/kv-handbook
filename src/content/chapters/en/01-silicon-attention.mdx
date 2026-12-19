@@ -37,7 +37,7 @@ In classic attention layers, a KV cache stores **neither** finished answer text 
 <CausalMask locale="en" client:visible />
 
 <Callout locale="en" type="note" title="Myth: a cache hit is completely free">
-Even a 100% HBM prefix hit is not zero-cost: (1) attention over the new suffix $S_{\text{new}}$ still reads the entire cached prefix $S_{\text{prefix}}$ from HBM ($O(S_{\text{new}} \cdot S_{\text{prefix}})$); (2) every generated decode step still streams the full accumulated KV cache out of HBM. A bloated 200K cache therefore still consumes slots and slows decode even at 100% prefix hit.
+Even a 100% HBM prefix hit is not zero-cost: (1) attention over the new suffix $S_{\text{new}}$ still reads the entire cached prefix $S_{\text{prefix}}$ from HBM ($O(S_{\text{new}} \cdot S_{\text{prefix}})$); (2) every generated decode step still streams the full accumulated KV cache out of HBM. A bloated 200K cache therefore still consumes slots and slows decode even at 100% prefix hit. Cloud cache discounts (`0.1×–0.5×`) are not marketing — they reflect skipped prefill matrix FLOPs, while providers still pay to hold KV blocks in scarce HBM, which is why caches carry short TTLs and paid-write surcharges.
 </Callout>
 
 ## Prefill vs Decode & KV Memory Arithmetic
@@ -66,8 +66,13 @@ The practical impact shows up immediately when you compare real 2026 architectur
 *\*For 3:1 hybrids (`Kimi-K3.1-Pro`, `Qwen4-35B-A3B`, `GLM-5.3-Flash`), the figure reflects the main growing KV path across ~1/4 full/sparse-attention layers (sparse indexer keys add ~0.7–6 KiB/tok depending on compression); the remaining ~3/4 linear layers (`KDA` — Kimi Delta Attention / Gated DeltaNet) keep a constant $O(1)$ recurrent state per request. On `DeepSeek-V4.1-Flash`, the global KV footprint (`890 B/tok`, official technical report) combines 4 shared `kv_source_layer_ids`, the Causal Encoder-Decoder (`CED`) layout, `CSA2` (Cross-layer Sparse Attention), and native `FP4` (`E2M1`, 4-bit floating-point) KV quantization — over 200× smaller than classic GQA. Other abbreviations: `MLA` — Multi-head Latent Attention, `DSA` — DeepSeek Sparse Attention, `MSA2` — MiniMax Sparse Attention, `NoPE` — No Positional Encoding.*
 
 <Callout locale="en" type="tip" title="Why long-context caching is not a temporary hotfix">
-Skepticism on modest local hardware is understandable: dense BF16 GQA caches blow up VRAM quickly. That is precisely why 2026 architectures already redesigned KV storage — the table above shows a <strong>>200× reduction</strong> (<code>5.875 GiB → 0.625 GiB → 28 MiB</code> at 32K) via 3:1 linear hybrids and cross-layer FP4 KV. Yet the prefill compute for 100K–250K input tokens has not vanished: prefix caching and state checkpoints remain a permanent layer of the stack, just <strong>17–215× smaller in KV memory</strong> (per the table above).
+Skepticism on modest local hardware is understandable: dense BF16 GQA caches blow up VRAM quickly. That is precisely why 2026 architectures already redesigned KV storage — the table above shows a <strong>>200× reduction</strong> (<code>5.875 GiB → 0.625 GiB → 28 MiB</code> at 32K) via 3:1 linear hybrids and cross-layer FP4 KV. Yet the prefill compute for 100K–250K input tokens has not vanished: prefix caching and state checkpoints remain a permanent layer of the stack, just <strong>9.4–215× smaller in KV memory</strong> (along the chain above).
 </Callout>
+
+**Quick 128K-context capacity estimate (`131,072` tokens).** Take an **NVIDIA RTX PRO 6000 Blackwell (96 GB)** (distinct from the 48 GB RTX 6000 Ada) with a **`60 GiB`** KV budget after weights and reserves:
+- Dense GQA (`144 KiB/tok`, `Qwen3-8B` BF16 above, with YaRN for 128K) uses **`18 GiB`** per full 128K sequence: with no shared blocks, **3** full sequences fit concurrently (`6` with FP8 KV). By contrast, hybrid **`Qwen4-35B-A3B`** (`20 KiB/tok` primary KV) under the same `60 GiB` KV budget (e.g., with 4-bit weights) uses only **`2.5 GiB`** of primary KV at 128K — up to **24** sequences before allocator overhead and fixed $O(1)$ DeltaNet state.
+- With APC enabled, a shared system/repository prefix is stored once, and only unique per-session tails multiply the memory budget.
+- **Memory capacity ≠ SLO-safe concurrency:** the arithmetic above sets only the VRAM ceiling; real concurrency limits require load testing against `p99` ITL. When scaling across multiple GPUs with `TP > n_kv` (e.g., `TP = 4` or `8` on `Qwen4-35B-A3B`'s 10 full layers where `n_kv = 2`), full-attention KV heads are replicated and stop shrinking per GPU beyond `TP = 2`.
 
 ## MHA → GQA/MQA → MLA → Sparse Attention
 

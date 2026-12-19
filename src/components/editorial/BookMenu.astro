@@ -23,13 +23,54 @@ const refs = ru ? 'Источники' : 'References';
 const search = ru ? 'Поиск' : 'Search';
 const github = 'https://github.com/sernote/audit-prompt-caching';
 const rules = ru ? rulesRu.rules : rulesEn.rules;
+const sectionSynonyms: Record<string, string> = {
+  'external-kv-ecosystems': 'L2 L3 L2/L3 RDMA',
+  'compaction-oss-cases': 'компакция /compact',
+  'pd-scale-playbook': 'TPM вытеснение concurrency',
+  'kv-memory-math': 'RTX concurrency 128K',
+  'usage-evidence-contract': 'cached_tokens',
+  'sglang-trtllm': 'vLLM SGLang llama.cpp llama-server Ollama MLX',
+};
+const extractSearchTokens = (raw: string) => {
+  const clean = raw
+    .replace(/^import\s+.*$/gm, ' ')
+    .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+    .replace(/\$[^$\n]+\$/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[*`~#>|]/g, ' ');
+  const tokens = clean.match(/[\p{L}\p{N}][\p{L}\p{N}._/:+-]{1,}/gu) ?? [];
+  return [...new Set(tokens.map(tok => tok.toLowerCase()))].join(' ');
+};
 const entries = chapters.flatMap(({ data, body }) => {
   const n = data.partNumber;
-  const sections = [...(body ?? '').matchAll(/^## (.+)$/gm)];
+  const rawBody = body ?? '';
+  const partsByH2 = rawBody.split(/^## /gm);
+  const introText = partsByH2[0] ?? '';
+  const sections = partsByH2.slice(1).map((chunk, idx) => {
+    const nl = chunk.indexOf('\n');
+    const heading = (nl === -1 ? chunk : chunk.slice(0, nl)).trim();
+    const id = data.sectionIds[idx];
+    const extra = sectionSynonyms[id] ?? '';
+    return {
+      type: 'sections',
+      id,
+      part: n,
+      name: heading.replaceAll('`', ''),
+      search: extractSearchTokens(chunk + ' ' + extra),
+    };
+  });
   return [
-    { type: 'parts', id: 'part-' + n, part: n, name: data.title },
-    ...sections.map((m, idx) => ({ type: 'sections', id: data.sectionIds[idx], part: n, name: m[1].replaceAll('`', '') })),
-    ...practices.filter(p => p.part === n).map(p => ({ type: 'labs', id: p.id, part: n, name: p[locale] })),
+    {
+      type: 'parts',
+      id: 'part-' + n,
+      part: n,
+      name: data.title,
+      search: extractSearchTokens([data.subtitle, introText].filter(Boolean).join(' ')),
+    },
+    ...sections,
+    ...practices.filter(p => p.part === n).map(p => ({ type: 'labs', id: p.id, part: n, name: p[locale], search: '' })),
   ];
 });
 const toPart = (part: number) => current?.data.partNumber === part ? '' : home;
@@ -72,14 +113,14 @@ const toPart = (part: number) => current?.data.partNumber === part ? '' : home;
       <button data-menu-mode="ap"><List size={15} /> AP</button>
     </div>
     <div class="menu-links">
-      {entries.map(({type, id, part, name}) => (
-        <a data-menu-entry={type} data-section={part} href={toPart(part) + '#' + id}>
+      {entries.map(({type, id, part, name, search}) => (
+        <a data-menu-entry={type} data-section={part} data-search={search || undefined} href={toPart(part) + '#' + id}>
           <span class="menu-index">{partId(part)}</span>
           <span>{name}</span><ArrowRight size={16} />
         </a>
       ))}
       {rules.map(r => (
-        <a data-menu-entry="ap" href={toPart(7) + '#' + r.id.toLowerCase()}>
+        <a data-menu-entry="ap" data-search={extractSearchTokens([r.summary, (r as any).search, (r as any).fix].filter(Boolean).join(' '))} href={toPart(7) + '#' + r.id.toLowerCase()}>
           <span class="menu-index">{r.id}</span>
           <span>{r.summary}</span><ArrowRight size={16} />
         </a>
@@ -109,24 +150,44 @@ const toPart = (part: number) => current?.data.partNumber === part ? '' : home;
   const modes = dialog.querySelectorAll<HTMLButtonElement>('[data-menu-mode]');
   const list = dialog.querySelector<HTMLElement>('.menu-links')!;
   const empty = dialog.querySelector<HTMLElement>('[data-menu-empty]')!;
-  const normalize = (s: string) => s.toLowerCase().replaceAll('ё', 'е').replace(/[-‐‑_\s]/g, '');
-  const index = entries.map(item => {
+  const normalize = (s: string) => s.toLowerCase().replaceAll('ё', 'е').replace(/[-‐‑_\s/.]/g, '');
+  const titleIndex = entries.map(item => {
     const target = document.getElementById(item.hash.slice(1));
     const description = item.dataset.menuEntry === 'labs' ? target?.getAttribute('aria-label') : '';
     return normalize([item.textContent, item.hash, description].join(' '));
   });
+  const bodyTokens = entries.map(item =>
+    (item.dataset.search ?? '').split(/\s+/).map(normalize).filter(Boolean)
+  );
   let mode = 'parts';
   let currentPart: string | undefined;
   let currentHash = '';
 
   function filter() {
     const words = input.value.trim().split(/\s+/).map(normalize).filter(Boolean);
+    const titleHits: HTMLAnchorElement[] = [];
+    const bodyHits: HTMLAnchorElement[] = [];
     entries.forEach((item, idx) => {
       const section = mode === 'parts' && item.dataset.menuEntry === 'sections' && item.dataset.section === currentPart;
-      item.hidden = words.length ? !words.every(word => index[idx].includes(word)) : !section && item.dataset.menuEntry !== mode;
+      if (words.length) {
+        const titleHit = words.every(word => titleIndex[idx].includes(word));
+        const bodyHit = !titleHit && words.every(word =>
+          titleIndex[idx].includes(word) || bodyTokens[idx].some(tok => tok.includes(word))
+        );
+        item.hidden = !(titleHit || bodyHit);
+        if (titleHit) titleHits.push(item);
+        else if (bodyHit) bodyHits.push(item);
+      } else {
+        item.hidden = !section && item.dataset.menuEntry !== mode;
+      }
       if (currentHash && item.hash === currentHash) item.setAttribute('aria-current', 'location');
       else item.removeAttribute('aria-current');
     });
+    if (words.length) {
+      [...titleHits, ...bodyHits].forEach(el => list.insertBefore(el, empty));
+    } else {
+      entries.forEach(el => list.insertBefore(el, empty));
+    }
     modes.forEach(b => b.setAttribute('aria-pressed', String(!words.length && b.dataset.menuMode === mode)));
     empty.hidden = entries.some(item => !item.hidden);
     list.scrollTop = 0;

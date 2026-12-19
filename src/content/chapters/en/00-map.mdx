@@ -74,6 +74,8 @@ Before diagnosing a miss, auditing a codebase, or comparing vendors, state expli
 | `gateway_response` | Exact full HTTP/LLM response | LiteLLM, Cloudflare AI Gateway, Mastra | Response hit rate | Counted as prefix hit; stale answers |
 | `semantic_response` | Similar prior response (embeddings) | Vector cache, semantic routers | Cosine threshold hit rate | False-positive semantic collisions, latency overhead |
 
+*Note:* caching MoE expert weights between VRAM and RAM is a separate weight-placement layer, not activation KV caching.
+
 </div>
 </details>
 
@@ -91,6 +93,8 @@ Caching is not always worth the complexity. Before adding cache controls or depl
 4. **Dominant bottleneck:** Is prefill input cost or TTFT actually your bottleneck, or are you dominated by long output decode, external tools, or TPM rate limits?
 5. **Trust & privacy boundary:** Do per-tenant isolation, Zero Data Retention (ZDR), or regional data residency rules slice traffic so finely that reuse collapses?
 
+Even on a **single replica**, the engine's built-in prefix cache (vLLM APC, SGLang Radix) can already pay off when prefixes repeat, cutting repeated prefill (TTFT) and freeing compute slots. An external cache-aware router is needed only when your gateway fronts **`N ≥ 2` independently selectable replicas**.
+
 <MarginNote locale="en" label="Rule of thumb for CTOs">
 If a route is rare, short, unique per user, or 80% output-token spend, answer <strong>“Change needed: no”</strong> and invest engineering time elsewhere. Part 7 codifies this into the full 7-dimension Cache Clinic scorecard.
 </MarginNote>
@@ -100,8 +104,24 @@ If a route is rare, short, unique per user, or 80% output-token spend, answer <s
 This book keeps an **~12% physics / ~88% production practice** ratio:
 
 - **CTO / CAIO / Head of AI:** Read [**Part 0**](#part-0) → [**Part 5**](#part-5) → [**Part 7**](#part-7), plus the 60-second **Decision Summary** at the top of every chapter to evaluate vendor pricing, ZDR/side-channel risk, and build-vs-buy economics.
-- **AI Product / Agent Engineer:** Read [**Part 0**](#part-0) → [**Part 5**](#part-5) → [**Part 6**](#part-6) → [**Part 7**](#part-7) to master provider APIs, MCP tool stability, [AP-15](#ap-15) effort continuity, cache-preserving compaction, and real harness architectures (Claude Code, Codex CLI, Manus, Cline, Aider).
+- **AI Product / Agent Engineer:** Read [**Part 0**](#part-0) → [**Part 5**](#part-5) → [**Part 6**](#part-6) → [**Part 7**](#part-7) to master provider APIs, MCP tool stability, [AP-15](#ap-15) effort continuity, cache-preserving compaction, and real harness architectures (Claude Code, Codex CLI, Manus, Cline, Aider). If your agent targets a self-hosted `vLLM`/`SGLang` server or a local runner, add [**Parts 1 and 2**](#part-1) to your route.
 - **ML / Inference / Platform Engineer:** Read straight through [**Parts 0 → 7**](#part-0), including single-node engine internals, live GPU benchmarks, `MFlashKV` / Mooncake offloading, `llm-d` / Dynamo routing, and `DualPath` disaggregation.
+
+<details class="predict-reveal">
+<summary>Quick map: common question → target section</summary>
+<div class="reveal-body">
+
+- *“Does the model really skip re-running old context through weights? And is the cache discount physics or marketing?”* → [What Is Cached](#what-is-cached)
+- *“How many concurrent 128K requests fit on one GPU?”* → [KV Memory Arithmetic](#kv-memory-math)
+- *“Is prefix caching actually enabled on our self-hosted server (vLLM / SGLang) or local runner?”* → [SGLang RadixAttention, TensorRT-LLM & quick check](#sglang-trtllm)
+- *“When does PD disaggregation help, and when does it increase latency?”* → [PD Disaggregation & DualPath](#pd-disaggregation-dualpath)
+- *“Where should we offload KV (L2/L3 DRAM, NVMe, RDMA) and when does it pay off?”* → [Recompute vs Transfer Roofline](#recompute-vs-transfer) and [External KV Tiers](#external-kv-ecosystems)
+- *“Why is `cached_tokens = 0` and why is our cloud API bill rising?”* → [Two Common Production Surprises](#mystery-zero-cached) and [The Usage Evidence Contract](#usage-evidence-contract)
+- *“What happens to cache after `/compact`, and how do we avoid breaking it with `effort`?”* → [Cache-Preserving Compaction](#compaction-oss-cases) and [AP-15](#effort-continuity-ap15)
+- *“Do we need a cache-aware router on one replica, and when is caching unnecessary?”* → [The Applicability Gate](#applicability-gate)
+
+</div>
+</details>
 
 <Callout locale="en" type="note" title="Companion tools in this book: audit-prompt-caching & Drylay">
 <ul>

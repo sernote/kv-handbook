@@ -114,6 +114,10 @@ In long-context agentic workloads with high external KV hit rates, however, clas
 
 <DualPathInteractive client:visible locale="en" />
 
+**Why PD disaggregation can increase latency.** The network must transfer every KV block of the request that is not yet resident on the chosen Decode node: $\text{KiB/tok} \times (S_{\text{total}} - S_{\text{cached\_on\_D}})$. Even layer-pipelined async transfer can hide at most the actual prefill compute time $T_{\text{prefill}}(S_{\text{uncached}})$.
+
+That creates a counter-intuitive trap: when **APC hit rate is already high on the Prefill node**, warm prefill finishes in tens of milliseconds, leaving nothing to overlap gigabytes of KV transfer to a cold Decode node. Transport time (compare actual bandwidth and latency of **GPUDirect RDMA RoCEv2/InfiniBand** vs **host-staged TCP/PCIe**, not “Ethernet vs RDMA”, since RoCEv2 runs over Ethernet) plus the two-hop handshake add directly to latency — showing up in TTFT when the Decode node emits token 1, or as a pause between tokens 1 and 2 when Prefill emits token 1 early. In production, teams therefore use conditional disaggregation: for short uncached tails or very low concurrency (`1–2` active requests), running prefill directly on the Decode node avoids the transfer penalty.
+
 <MarginNote locale="en" label="When PD disaggregation pays off">
 Do not jump to PD disaggregation on a 2–4 GPU cluster. Start with single-node chunked prefill + APC, then add queue-weighted prefix routing. PD disaggregation and DualPath pay off once long-prefill interference demonstrably breaks decode ITL SLOs at multi-node scale.
 </MarginNote>

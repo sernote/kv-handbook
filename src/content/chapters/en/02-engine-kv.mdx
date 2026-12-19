@@ -92,6 +92,22 @@ Single-node prefix caching is no longer a one-engine story <Cite id="vllm-apc" l
 
 **Practical takeaway:** If you serve a massive shared system prompt alongside noisy short-lived user requests, TensorRT-LLM's **priority-based eviction** (pinning critical system blocks with higher retention priority) solves a classic pain point where plain LRU evicts hot system prefixes during traffic bursts. Meanwhile, SGLang's **LPM scheduling** excels on branching multi-turn agent trees.
 
+### Quick check: is the cache actually on?
+
+Before tuning routers or debating throughput, run a **universal 2-request test**: send two requests with the same long prefix and two different short suffixes to the same model instance, then compare reused token count, prefill latency (TTFT), and decode speed (ITL). Keep the core boundary in mind: **prefix caching fixes prefill (TTFT), not long decode (ITL)** — a 10-minute report or reasoning trace is bound by memory bandwidth. Spilling active 512K KV into host RAM over PCIe (tens of GB/s vs TB/s on GPU VRAM) sharply slows generation even at 100% prefix hit.
+
+| Runtime | Where to verify a hit | Top cause of silent 0% or stalls |
+|---|---|---|
+| **vLLM** *(prod)* | `vllm:prefix_cache_hits_total` / `queries_total` (tokens) in `/metrics`; `cached_tokens` in `/v1/chat/completions` requires `--enable-prompt-tokens-details` | `--no-enable-prefix-caching` left enabled; without the details flag, OpenAI SDK clients will not display `cached_tokens` |
+| **SGLang** *(prod)* | `#cached-token` in `Prefill batch` logs, `sglang:cached_tokens_total`, or `cached_tokens` (requires `--enable-cache-report`) | Forgotten `--disable-radix-cache` or missing `--enable-cache-report` |
+| **llama-server** *(local/dev)* | `timings.cache_n`, `prompt_n`, `prompt_ms` in HTTP JSON response | On hybrids, branching past `--ctx-checkpoints` / `--cache-ram` triggers recompute; `--cache-type-v` (`q8_0`/`q4_0` GGML block formats) requires `--flash-attn on` |
+| **Ollama** *(local/dev)* | `prompt_eval_cached_count` (when available) and lower `prompt_eval_duration` (recent versions include cached tokens in `prompt_eval_count`) | Changing `options.num_ctx` between calls reloads the model and wipes KV; KV compression needs `OLLAMA_FLASH_ATTENTION=1` + `OLLAMA_KV_CACHE_TYPE=q8_0` |
+| **MLX-LM** *(local/dev)* | `usage.prompt_tokens_details.cached_tokens` on `mlx_lm.server` (`LRUPromptCache`, `--prompt-cache-size` / `--prompt-cache-bytes`) | Mixing up offline CLI `--prompt-cache-file`; with `--kv-bits`, account for `--quantized-kv-start` |
+
+*Note:* local runner flags evolve quickly across builds — always confirm real hits with the 2-request test above.
+
+**MTP & Speculative Decoding alongside KV caching.** Speculative decoding is a *decode* lever, not a prefill lever. On **dense Transformers**, speculation allocates extra lookahead slots (plus draft-layer KV), while only verified full blocks enter the reusable prefix cache — it does not automatically break APC. On **DeltaNet/Mamba hybrids**, rejecting draft tokens requires rolling back recurrent state: combining APC + MTP relies on state-checkpoint alignment, so verify both prefix cache hits and speculative acceptance rate (`spec_decode` metrics) on your exact engine version.
+
 ## Experiment E1: Live GPU Measurement
 
 We ran **Experiment E1** (`notebooks/e1_vllm_apc_block_sweep.py`) on a single **NVIDIA L4 (24 GB)** running **vLLM `0.35.0`** (`enforce_eager=False`, CUDA Graphs enabled) with **`Qwen/Qwen3-8B`** (`bfloat16`), sweeping aligned prefixes from **1,024 to 16,384 tokens** (`N = 3` cold runs with `reset_prefix_cache()`, `N = 20` warm runs with a 32-token suffix) across `block_size = 16` and `32`, plus an **unaligned tail probe** (`4,111` / `4,127` tokens) and a **1-token mid-prefix drift probe at 4,096 tokens** (`N = 5` per offset):

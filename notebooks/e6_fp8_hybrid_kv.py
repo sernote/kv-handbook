@@ -240,7 +240,8 @@ def run_benchmark():
             "model": MODEL_HYBRID,
             "resolved_block_size": h_bsize,
             "num_gpu_blocks": h_blocks,
-            "kv_cache_tokens": h_kv_tokens,
+            "kv_cache_tokens": None,
+            "kv_cache_tokens_note": "Group-aware kv_cache_size_tokens differs from num_gpu_blocks * block_size on hybrid architectures",
             "sweep": hybrid_sweep,
         },
     }
