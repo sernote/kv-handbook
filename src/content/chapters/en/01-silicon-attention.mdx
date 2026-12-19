@@ -43,8 +43,8 @@ Even a 100% HBM prefix hit is not zero-cost: (1) attention over the new suffix $
 ## Prefill vs Decode & KV Memory Arithmetic
 
 Every inference request runs in two distinct hardware regimes:
-- **Prefill (compute-bound):** processes all prompt tokens in parallel through large matrix multiplications (GEMM), saturating Tensor Cores. Skipping prefill via prefix caching directly cuts TTFT and GPU compute.
-- **Decode (HBM-bandwidth-bound):** generates one token at a time, streaming the entire model weights *plus* the accumulated KV cache from HBM on every step (arithmetic intensity near 1 FLOP/byte).
+- **Prefill (compute-bound; `pp` in `llama-bench`):** processes all prompt tokens in parallel through large matrix multiplications (GEMM), saturating Tensor Cores. Skipping prefill via prefix caching directly cuts TTFT and GPU compute.
+- **Decode (HBM-bandwidth-bound; `tg` in `llama-bench`):** generates one token at a time, streaming the entire model weights *plus* the accumulated KV cache from HBM on every step (arithmetic intensity near 1 FLOP/byte).
 
 For a standard Transformer with $L$ layers, $n_{\text{kv}}$ key-value heads, head dimension $d_{\text{head}}$, element size $b_{\text{elem}}$ bytes, and sequence length $S$, the KV cache footprint is:
 
@@ -101,7 +101,7 @@ On `Qwen/Qwen3.5-4B`, vLLM V1 resolved **`cache_config.block_size = 576` tokens*
 Three final levers decide how much prefix cache fits in HBM and whether it stays valid:
 1. **FP8 KV quantization (`--kv-cache-dtype fp8`):** in Experiment E6 on `Qwen/Qwen3-8B` (NVIDIA L4, FlashInfer `fp8_e4m3` confirmed in startup logs), switching from BF16 to FP8 increased live GPU KV allocator capacity from **19,968 tokens** (1,248 blocks) to **33,792 tokens** (2,112 blocks — **+69.2% capacity** in the exact same 24 GB VRAM; less than the theoretical `+100%` because model weights, activations, CUDA Graphs, and FP8 scale/alignment overhead keep a fixed share of VRAM); in that sequential run, 8K warm `p50` call latency also edged down from **85.2 ms** to **80.6 ms**. Always validate task quality (especially long-context retrieval and strict JSON tool-calling) and calibrated `kv_cache_scales` when enabling FP8 KV.
 2. **Lossy eviction (`H2O`, `SnapKV`) vs exact prefix reuse:** token-dropping eviction compresses single-request decode memory, but mutates the cached sequence state — making it incompatible with exact multi-turn prefix caching unless applied strictly outside the shared prefix.
-3. **Multimodal prefix hashing ([`AP-3`](#ap-3)):** vLLM hashes multimodal inputs by their processed tensor/media identity. Re-encoding a JPEG at a different quality or resizing an image changes tensor bytes and breaks the hash; a rotating signed URL also breaks the prefix whenever the URL string itself appears in the prompt text or media identifier.
+3. **Multimodal prefix hashing ([`AP-3`](#ap-3)):** vLLM hashes multimodal inputs by their processed tensor/media identity. Re-encoding a JPEG at a different quality or resizing an image changes tensor bytes and breaks the hash; a rotating signed URL also breaks the prefix whenever the URL string itself appears in the prompt text or media identifier. A separate multimodal failure mode is a silent `encoder cache` stall while the KV pool still looks free (diagnostics in [Part 2](#sglang-trtllm)).
 
 <MarginNote locale="en" label="Practical rule for hybrid models">
 If you deploy a hybrid DeltaNet/Mamba model for agents, check the startup log for <code>block_size</code> and align your static system + tools prefix to a multiple of that block size — otherwise up to <code>B − 1</code> tokens are recomputed on every single turn.

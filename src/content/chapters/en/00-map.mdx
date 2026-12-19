@@ -71,7 +71,7 @@ Before diagnosing a miss, auditing a codebase, or comparing vendors, state expli
 | `engine_kv` | Attention KV blocks in GPU HBM | vLLM APC, SGLang Radix, TensorRT-LLM | Prefix hit ratio, prefill TTFT | Prefix drift, block rounding, LRU eviction cliff |
 | `external_kv` | Offloaded / pooled KV tensors | `OffloadingConnector`, Mooncake, LMCache, `MFlashKV` | Tier hit rate, transfer vs recompute ms | Cross-process hash mismatch (anti-pattern [`AP-14`](#ap-14) from `audit-prompt-caching`), PCIe/NIC saturation |
 | `provider_prompt` | Vendor-managed prefix KV | OpenAI, Anthropic, Gemini, Bedrock, DeepSeek | `cached_tokens`, `cache_read_input_tokens` | Paid-write churn, wrapper fallback, usage denominator bugs |
-| `gateway_response` | Exact full HTTP/LLM response | LiteLLM, Cloudflare AI Gateway, Mastra | Response hit rate | Counted as prefix hit; stale answers |
+| `gateway_response` | Exact full HTTP/LLM response | LiteLLM, Cloudflare AI Gateway, Mastra | Response hit rate | Counted as prefix hit; stale answers under sliding TTL without invalidation |
 | `semantic_response` | Similar prior response (embeddings) | Vector cache, semantic routers | Cosine threshold hit rate | False-positive semantic collisions, latency overhead |
 
 *Note:* caching MoE expert weights between VRAM and RAM is a separate weight-placement layer, not activation KV caching.

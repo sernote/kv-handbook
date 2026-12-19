@@ -22,8 +22,8 @@
       "last_reviewed": "2026-12-08",
       "source_sha256": "05fc41833f84079d53d7b49b9ea49fd74a4c5dc78d37edb52ad5956584e3cd9d",
       "official_doc_url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
-      "notes_en": "Explicit cache_control breakpoints and top-level cache_control automatic mode, 5m (1.25×) / 1h (2×) writes, model-specific read rates (Opus/Sonnet 5.5 0.05×, Haiku 5.5 0.1×, Fable 5.2 0.025×), additive usage counters, 20-block lookback boundary, and per-message output_config.effort (mid-conversation-output-config-2026-07-01).",
-      "notes_ru": "Явные точки cache_control и авторежим через верхнеуровневый cache_control, запись 5m (1,25×) / 1h (2×), скидка чтения зависит от модели (Opus/Sonnet 5.5 0,05×, Haiku 5.5 0,1×, Fable 5.2 0,025×), раздельные счётчики usage, порог 20 блоков lookback и per-message output_config.effort (mid-conversation-output-config-2026-07-01)."
+      "notes_en": "Explicit cache_control breakpoints and top-level cache_control automatic mode, 5m (1.25×) / 1h (2×) writes, model-specific read rates (Opus/Sonnet 5.5 0.05×, Haiku 5.5 0.1×, Fable 5.2 0.025×), additive usage counters, 20-position lookback boundary, and per-message output_config.effort (mid-conversation-output-config-2026-07-01).",
+      "notes_ru": "Явные точки cache_control и авторежим через верхнеуровневый cache_control, запись 5m (1,25×) / 1h (2×), скидка чтения зависит от модели (Opus/Sonnet 5.5 0,05×, Haiku 5.5 0,1×, Fable 5.2 0,025×), раздельные счётчики usage, порог 20 позиций lookback и per-message output_config.effort (mid-conversation-output-config-2026-07-01)."
     },
     {
       "id": "gemini",

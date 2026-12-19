@@ -127,8 +127,8 @@ export const CITATIONS: Citation[] = [
     year: '2026',
     title: 'Prompt Caching Documentation',
     url: 'https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching',
-    noteEn: 'Additive cache_read_input_tokens / cache_creation_input_tokens, cache_control breakpoints, and 20-block lookback.',
-    noteRu: 'Раздельные счётчики cache_read/creation_input_tokens, точки cache_control и порог 20 content blocks lookback.',
+    noteEn: 'Additive cache_read_input_tokens / cache_creation_input_tokens, cache_control breakpoints, and 20-position lookback.',
+    noteRu: 'Раздельные счётчики cache_read/creation_input_tokens, точки cache_control и порог 20 позиций lookback.',
   },
   {
     num: 13,

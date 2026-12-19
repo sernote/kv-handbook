@@ -71,7 +71,7 @@ import MarginNote from '@/components/editorial/MarginNote.astro';
 | `engine_kv` | KV-блоки внимания в HBM GPU | vLLM APC, SGLang Radix, TensorRT-LLM | Prefix hit ratio, prefill TTFT | Дрейф префикса, потери на границах блоков, вытеснение по LRU |
 | `external_kv` | Выгруженные или общие KV-тензоры | `OffloadingConnector`, Mooncake, LMCache, `MFlashKV` | Доля чтений с уровня, перенос vs пересчёт (мс) | Несовпадение cross-process хэшей (антипаттерн [`AP-14`](#ap-14) из каталога `audit-prompt-caching`), перегрузка PCIe/NIC |
 | `provider_prompt` | Управляемый префикс-кэш API | OpenAI, Anthropic, Gemini, Bedrock, DeepSeek | `cached_tokens`, `cache_read_input_tokens` | Убыточная платная запись, fallback прокси, ошибки в знаменателе usage |
-| `gateway_response` | Точный готовый ответ LLM | LiteLLM, Cloudflare AI Gateway, Mastra | Response hit rate | Выдают за prefix hit; устаревшие ответы |
+| `gateway_response` | Точный готовый ответ LLM | LiteLLM, Cloudflare AI Gateway, Mastra | Response hit rate | Выдают за prefix hit; устаревшие ответы при скользящем TTL без инвалидации |
 | `semantic_response` | Похожий ответ по эмбеддингам | Векторный кэш, семантические роутеры | Hit rate по порогу сходства | Ложные совпадения смысла, лишняя задержка поиска |
 
 *Примечание:* кэш весов MoE-экспертов между VRAM и RAM относится к управлению весами и к KV-кэшу активаций отношения не имеет.
