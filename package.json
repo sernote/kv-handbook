@@ -4,6 +4,18 @@
   "private": true,
   "type": "module",
   "description": "The Prefix & KV Caching Handbook — bilingual (EN + RU) interactive engineering reference",
+  "license": "MIT",
+  "homepage": "https://notevskii.tech/kv-handbook/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sernote/kv-handbook.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sernote/kv-handbook/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "astro dev",
     "build": "npm run sync:check && npm run check:i18n && npm run check:simulators && npx tsc --noEmit && astro build",

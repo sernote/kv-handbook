@@ -1,0 +1,37 @@
+name: Content Correction
+description: Report a factual error, formula bug, simulator mismatch, or EN/RU translation issue.
+title: "[Correction] "
+labels: ["bug", "documentation"]
+body:
+  - type: dropdown
+    id: locale
+    attributes:
+      label: Edition / scope
+      options:
+        - English (EN)
+        - Russian (RU)
+        - Both EN & RU
+        - Simulator / Chart
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Chapter, section anchor, or permalink
+      placeholder: e.g. /sim/roi or 06-agents-mcp-compaction#ap-15
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What looks wrong?
+      description: Quote the current text or values and explain the issue clearly.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested fix or reference
+      description: Optional proposed wording, calculation, or primary source link.
+    validations:
+      required: false

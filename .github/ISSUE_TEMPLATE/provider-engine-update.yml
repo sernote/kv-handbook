@@ -1,0 +1,34 @@
+name: Provider / Engine Update
+description: Report outdated provider caching rules, pricing tiers, TTLs, or serving engine flags.
+title: "[Update] "
+labels: ["documentation", "needs-triage"]
+body:
+  - type: input
+    id: surface
+    attributes:
+      label: Provider, gateway, or engine
+      placeholder: e.g. Anthropic Claude API, Amazon Bedrock, vLLM 0.35, SGLang
+    validations:
+      required: true
+  - type: input
+    id: page_url
+    attributes:
+      label: Handbook page / anchor
+      placeholder: e.g. https://notevskii.tech/kv-handbook/en/chapters/05-providers-wrappers/#sim-providers
+    validations:
+      required: false
+  - type: textarea
+    id: change
+    attributes:
+      label: What changed?
+      description: Describe the outdated claim and the current verified behavior, pricing multiplier, TTL, or CLI flag.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Primary source link(s)
+      description: Link to official docs, release notes, PR/commit, or reproducible test output.
+      placeholder: https://...
+    validations:
+      required: true

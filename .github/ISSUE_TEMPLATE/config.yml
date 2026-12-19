@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Read the Handbook (EN)
+    url: https://notevskii.tech/kv-handbook/en/
+    about: Open the live English edition of The Prefix & KV Caching Handbook.
+  - name: Read the Handbook (RU)
+    url: https://notevskii.tech/kv-handbook/ru/
+    about: Open the live Russian edition of The Prefix & KV Caching Handbook.
+  - name: GitHub Discussions
+    url: https://github.com/sernote/kv-handbook/discussions
+    about: Ask questions, share production cache notes, or discuss new chapters.
