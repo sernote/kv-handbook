@@ -2,21 +2,18 @@
 
 **English** · [Русский](./README.ru.md)
 
-[![Read in English](https://img.shields.io/badge/Read_in-English-264bed?style=flat-square)](https://notevskii.tech/kv-handbook/en/)
-[![Читать на русском](https://img.shields.io/badge/%D0%A7%D0%B8%D1%82%D0%B0%D1%82%D1%8C_%D0%BD%D0%B0-%D1%80%D1%83%D1%81%D1%81%D0%BA%D0%BE%D0%BC-0f766e?style=flat-square)](https://notevskii.tech/kv-handbook/ru/)
+[![Read Online](https://img.shields.io/badge/Read-Online-264bed?style=flat-square)](https://notevskii.tech/kv-handbook/en/)
 [![Deploy Handbook](https://github.com/sernote/kv-handbook/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/sernote/kv-handbook/actions/workflows/deploy-pages.yml)
 [![License: MIT / CC BY 4.0](https://img.shields.io/badge/License-MIT_%2F_CC_BY_4.0-555555?style=flat-square)](#license)
 
 [![The Prefix & KV Caching Handbook](./public/og/en/home.png)](https://notevskii.tech/kv-handbook/en/)
 
-An interactive, bilingual (**EN + RU**) engineering reference on LLM **Prefix & KV Caching** — from 4 KiB NVMe pages (`MFlashKV`), attention co-design (`MLA`, `Mamba/SWA`), and serving engines (`vLLM`, `SGLang`, `TensorRT-LLM`, `CacheBlend`, `LMCache`, `Mooncake`, `DualPath`) to managed provider APIs, multi-turn MCP agents, security (`PROMPTPEEK`, `KVGov`), and unit economics.
+An interactive engineering reference on LLM **Prefix & KV Caching** — from 4 KiB NVMe pages (`MFlashKV`), attention co-design (`MLA`, `Mamba/SWA`), and serving engines (`vLLM`, `SGLang`, `TensorRT-LLM`, `CacheBlend`, `LMCache`, `Mooncake`, `DualPath`) to managed provider APIs, multi-turn MCP agents, security (`PROMPTPEEK`, `KVGov`), and unit economics.
 
 - **8 chapters** with live math, diagrams, and **24 interactive figures**
 - **2 reproducible GPU benchmarks** measured on NVIDIA L4 (`vLLM 0.35.0`)
 - **Instant search (`⌘K` / `Ctrl+K`)** across chapters, sections, labs, and anti-pattern rules
 - **Print-friendly light layout** that preserves active simulator settings and expands margin notes
-
-Read the full handbook: **[notevskii.tech/kv-handbook/en/](https://notevskii.tech/kv-handbook/en/)** · **[notevskii.tech/kv-handbook/ru/](https://notevskii.tech/kv-handbook/ru/)**
 
 ---
 

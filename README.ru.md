@@ -2,21 +2,18 @@
 
 [English](./README.md) · **Русский**
 
-[![Read in English](https://img.shields.io/badge/Read_in-English-264bed?style=flat-square)](https://notevskii.tech/kv-handbook/en/)
-[![Читать на русском](https://img.shields.io/badge/%D0%A7%D0%B8%D1%82%D0%B0%D1%82%D1%8C_%D0%BD%D0%B0-%D1%80%D1%83%D1%81%D1%81%D0%BA%D0%BE%D0%BC-0f766e?style=flat-square)](https://notevskii.tech/kv-handbook/ru/)
+[![Читать онлайн](https://img.shields.io/badge/%D0%A7%D0%B8%D1%82%D0%B0%D1%82%D1%8C-%D0%BE%D0%BD%D0%BB%D0%B0%D0%B9%D0%BD-0f766e?style=flat-square)](https://notevskii.tech/kv-handbook/ru/)
 [![Deploy Handbook](https://github.com/sernote/kv-handbook/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/sernote/kv-handbook/actions/workflows/deploy-pages.yml)
 [![License: MIT / CC BY 4.0](https://img.shields.io/badge/License-MIT_%2F_CC_BY_4.0-555555?style=flat-square)](#лицензия)
 
 [![Хэндбук по Prefix & KV-кэшированию](./public/og/ru/home.png)](https://notevskii.tech/kv-handbook/ru/)
 
-Интерактивный двуязычный (**EN + RU**) инженерный справочник по **Prefix & KV-кэшированию** в LLM: от 4 KiB страниц NVMe (`MFlashKV`), совместного проектирования внимания (`MLA`, `Mamba/SWA`) и движков инференса (`vLLM`, `SGLang`, `TensorRT-LLM`, `CacheBlend`, `LMCache`, `Mooncake`, `DualPath`) до managed-провайдеров, многошаговых MCP-агентов, безопасности (`PROMPTPEEK`, `KVGov`) и юнит-экономики.
+Интерактивный инженерный справочник по **Prefix & KV-кэшированию** в LLM: от 4 KiB страниц NVMe (`MFlashKV`), совместного проектирования внимания (`MLA`, `Mamba/SWA`) и движков инференса (`vLLM`, `SGLang`, `TensorRT-LLM`, `CacheBlend`, `LMCache`, `Mooncake`, `DualPath`) до managed-провайдеров, многошаговых MCP-агентов, безопасности (`PROMPTPEEK`, `KVGov`) и юнит-экономики.
 
 - **8 частей** с формулами, схемами и **24 интерактивными иллюстрациями**
 - **2 воспроизводимых GPU-бенчмарка** на NVIDIA L4 (`vLLM 0.35.0`)
 - **Быстрый поиск (`⌘K` / `Ctrl+K`)** по главам, разделам, симуляторам и правилам антипаттернов
 - **Печать в светлой теме**: сохраняет текущие настройки симуляторов и раскрывает примечания на полях
-
-Читать книгу: **[notevskii.tech/kv-handbook/ru/](https://notevskii.tech/kv-handbook/ru/)** · **[notevskii.tech/kv-handbook/en/](https://notevskii.tech/kv-handbook/en/)**
 
 ---
 
