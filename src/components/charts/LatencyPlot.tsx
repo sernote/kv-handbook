@@ -48,7 +48,7 @@ export default function LatencyPlot({
   const n = (v: number) => (log ? Math.log(v) : v);
   const x = (v: number) =>
     left + ((right - left) * (n(v) - n(steps[0]))) / (n(steps[steps.length - 1]) - n(steps[0]));
-  const yMin = n(log ? 40 : 0);
+  const yMin = n(log ? Math.min(40, yTicks[0]) : yTicks[0]);
   const yMax = n(yTicks[yTicks.length - 1]);
   const y = (v: number) => bottom - ((bottom - top) * (n(v) - yMin)) / (yMax - yMin);
   const xValue = x(steps[current]);

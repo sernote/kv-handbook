@@ -10,8 +10,8 @@
 
 An interactive engineering reference on LLM **Prefix & KV Caching** — from 4 KiB NVMe pages (`MFlashKV`), attention co-design (`MLA`, `Mamba/SWA`), and serving engines (`vLLM`, `SGLang`, `TensorRT-LLM`, `CacheBlend`, `LMCache`, `Mooncake`, `DualPath`) to managed provider APIs, multi-turn MCP agents, security (`PROMPTPEEK`, `KVGov`), and unit economics.
 
-- **8 chapters** with live math, diagrams, and **24 interactive figures**
-- **2 reproducible GPU benchmarks** measured on NVIDIA L4 (`vLLM 0.35.0`)
+- **8 chapters** with live math, diagrams, and **25 interactive figures**
+- **3 reproducible GPU benchmarks** measured on **NVIDIA RTX PRO 6000 Blackwell (95 GiB)** (`vLLM 0.35.0`)
 - **Instant search (`⌘K` / `Ctrl+K`)** across chapters, sections, labs, and anti-pattern rules
 - **Print-friendly light layout** that preserves active simulator settings and expands margin notes
 
@@ -22,8 +22,8 @@ An interactive engineering reference on LLM **Prefix & KV Caching** — from 4 K
 | Part | Chapter | Key Interactive Labs & Benchmarks |
 |---|---|---|
 | **0** | [The Map: Five Cache Planes & The Applicability Gate](https://notevskii.tech/kv-handbook/en/chapters/00-map/) | Cache bill breakdown, decode vs prefix vs response reuse, five cache planes |
-| **1** | [Silicon, Attention & Model–KV Co-Design](https://notevskii.tech/kv-handbook/en/chapters/01-silicon-attention/) | Causal mask, MHA/GQA/MQA storage, **Experiment E6** (`+69.2%` FP8 KV capacity on `Qwen3-8B`, `576`-token hybrid block cliff on `Qwen3.5-4B`) |
-| **2** | [Inside the Serving Engine: Single-Node KV Reuse](https://notevskii.tech/kv-handbook/en/chapters/02-engine-kv/) | **KV Block Hash Chain vs RadixAttention Simulator**, **Experiment E1** (`59.8×` speedup: `5,790.5 ms → 96.9 ms` `p50` on L4), Drylay timestamp sim |
+| **1** | [Silicon, Attention & Model–KV Co-Design](https://notevskii.tech/kv-handbook/en/chapters/01-silicon-attention/) | Causal mask, MHA/GQA/MQA storage, **Experiment E6** (`2.00×` FP8 KV capacity on `Qwen3-4B-2507`, predicted **`832`-token** hybrid block cliff on `Qwen3.8-27B`) |
+| **2** | [Inside the Serving Engine: Single-Node KV Reuse](https://notevskii.tech/kv-handbook/en/chapters/02-engine-kv/) | **KV Block Hash Chain vs RadixAttention Simulator**, **Experiment E1** (`238.1×` at 64K: `4,986.4 → 20.9 ms`), **Experiment E7** (online `vllm serve` ITL p99 `−97%`), Drylay timestamp sim |
 | **3** | [The Memory Hierarchy & Storage–Model Co-Design](https://notevskii.tech/kv-handbook/en/chapters/03-memory-hierarchy-mflashkv/) | **Offload vs Recompute Roofline Simulator**, `MFlashKV` 4 KiB NVMe page diagram |
 | **4** | [Distributed Serving, PD Disaggregation & Routing](https://notevskii.tech/kv-handbook/en/chapters/04-distributed-routing-dualpath/) | **Multi-Replica Routing & Eviction Simulator**, Drylay session affinity sim, `DualPath` dual-path KV read diagram |
 | **5** | [Managed Providers, Gateways & Wrapper Traps](https://notevskii.tech/kv-handbook/en/chapters/05-providers-wrappers/) | **20-Surface Provider, Wrapper & Engine Matrix**, **Usage JSON Inspector** |
@@ -40,17 +40,18 @@ Every chapter, simulator, benchmark, and anti-pattern rule has a stable short UR
 |---|---|---|
 | Parts | `/p/<0-7>` | [`/p/0`](https://notevskii.tech/kv-handbook/p/0) · [`/p/4`](https://notevskii.tech/kv-handbook/p/4) · [`/ru/p/6`](https://notevskii.tech/kv-handbook/ru/p/6) |
 | Simulators | `/sim/<id>` | [`hash`](https://notevskii.tech/kv-handbook/sim/hash) · [`roofline`](https://notevskii.tech/kv-handbook/sim/roofline) · [`routing`](https://notevskii.tech/kv-handbook/sim/routing) · [`providers`](https://notevskii.tech/kv-handbook/sim/providers) · [`agent`](https://notevskii.tech/kv-handbook/sim/agent) · [`roi`](https://notevskii.tech/kv-handbook/sim/roi) · [`clinic`](https://notevskii.tech/kv-handbook/sim/clinic) |
-| Experiments | `/exp/<id>` | [`/exp/e1`](https://notevskii.tech/kv-handbook/exp/e1) · [`/exp/e6`](https://notevskii.tech/kv-handbook/exp/e6) |
+| Experiments | `/exp/<id>` | [`/exp/e1`](https://notevskii.tech/kv-handbook/exp/e1) · [`/exp/e6`](https://notevskii.tech/kv-handbook/exp/e6) · [`/exp/e7`](https://notevskii.tech/kv-handbook/exp/e7) |
 | Anti-patterns | `/ap/<code>` | [`/ap/1`](https://notevskii.tech/kv-handbook/ap/1) · [`/ap/9b`](https://notevskii.tech/kv-handbook/ap/9b) · [`/ap/15`](https://notevskii.tech/kv-handbook/ap/15) |
 
 ---
 
 ## Reproducible GPU Benchmarks
 
-The scripts behind **Experiments E1 and E6** live in [`notebooks/`](./notebooks/README.md), with raw JSON outputs saved in `src/data/benchmarks/`:
+The scripts behind **Experiments E1, E6, and E7** live in [`notebooks/`](./notebooks/README.md), with raw JSON outputs saved in `src/data/benchmarks/`:
 
-- [`notebooks/e1_vllm_apc_block_sweep.py`](./notebooks/e1_vllm_apc_block_sweep.py) — vLLM APC cold vs warm sweep (`block_size = 16` vs `32`), unaligned tail probe, and 1-token mid-prefix drift on `Qwen/Qwen3-8B`
-- [`notebooks/e6_fp8_hybrid_kv.py`](./notebooks/e6_fp8_hybrid_kv.py) — FP8 vs BF16 KV cache capacity on `Qwen/Qwen3-8B` and hybrid DeltaNet/Attention block-alignment cliff on `Qwen/Qwen3.5-4B`
+- [`notebooks/e1_vllm_apc_block_sweep.py`](./notebooks/e1_vllm_apc_block_sweep.py) — crossed 3-round vLLM APC sweep (`block_size = 16 / 32 / 64`, `1K–64K`), tail probe, 32K quadratic drift on `Qwen/Qwen3-4B-Instruct-2507`, and `Qwen/Qwen3-Coder-30B-A3B-Instruct` 64K control
+- [`notebooks/e6_fp8_hybrid_kv.py`](./notebooks/e6_fp8_hybrid_kv.py) — exact `2.00×` FP8 vs BF16 KV capacity (`util=0.90` + fixed `16 GiB` control + needle check) on `Qwen/Qwen3-4B-Instruct-2507` and `832`-token hybrid block cliff on `Qwen/Qwen3.8-27B`
+- [`notebooks/e7_streaming_itl_interference.py`](./notebooks/e7_streaming_itl_interference.py) — online `vllm serve` streaming TTFT and neighbor `p95/p99` ITL under cold vs warm 32K prefill interference
 
 See [`notebooks/README.md`](./notebooks/README.md) for GPU requirements, dependencies, and exact run commands.
 

@@ -10,8 +10,8 @@
 
 Интерактивный инженерный справочник по **Prefix & KV-кэшированию** в LLM: от 4 KiB страниц NVMe (`MFlashKV`), совместного проектирования внимания (`MLA`, `Mamba/SWA`) и движков инференса (`vLLM`, `SGLang`, `TensorRT-LLM`, `CacheBlend`, `LMCache`, `Mooncake`, `DualPath`) до managed-провайдеров, многошаговых MCP-агентов, безопасности (`PROMPTPEEK`, `KVGov`) и юнит-экономики.
 
-- **8 частей** с формулами, схемами и **24 интерактивными иллюстрациями**
-- **2 воспроизводимых GPU-бенчмарка** на NVIDIA L4 (`vLLM 0.35.0`)
+- **8 частей** с формулами, схемами и **25 интерактивными иллюстрациями**
+- **3 воспроизводимых GPU-бенчмарка** на **NVIDIA RTX PRO 6000 Blackwell (95 ГиБ)** (`vLLM 0.35.0`)
 - **Быстрый поиск (`⌘K` / `Ctrl+K`)** по главам, разделам, симуляторам и правилам антипаттернов
 - **Печать в светлой теме**: сохраняет текущие настройки симуляторов и раскрывает примечания на полях
 
@@ -22,8 +22,8 @@
 | Часть | Глава | Ключевые интерактивы и бенчмарки |
 |---|---|---|
 | **0** | [Карта местности: 5 плоскостей кэширования и порог применимости](https://notevskii.tech/kv-handbook/ru/chapters/00-map/) | Разбор счёта, decode vs prefix vs response reuse, пять плоскостей кэша |
-| **1** | [Кремний, внимание и связка модели с KV-кэшем](https://notevskii.tech/kv-handbook/ru/chapters/01-silicon-attention/) | Причинная маска, память MHA/GQA/MQA, **эксперимент E6** (`+69,2%` ёмкости FP8 KV на `Qwen3-8B`, порог блока `576` токенов на `Qwen3.5-4B`) |
-| **2** | [Внутри движка инференса: переиспользование KV на одном узле](https://notevskii.tech/kv-handbook/ru/chapters/02-engine-kv/) | **Симулятор цепочки хэшей и RadixAttention**, **эксперимент E1** (`59,8×`: `5 790,5 мс → 96,9 мс` `p50` на L4), симуляция timestamp в Drylay |
+| **1** | [Кремний, внимание и связка модели с KV-кэшем](https://notevskii.tech/kv-handbook/ru/chapters/01-silicon-attention/) | Причинная маска, память MHA/GQA/MQA, **эксперимент E6** (`2,00×` ёмкость FP8 KV на `Qwen3-4B-2507`, подтверждённый порог **`832` токена** на `Qwen3.8-27B`) |
+| **2** | [Внутри движка инференса: переиспользование KV на одном узле](https://notevskii.tech/kv-handbook/ru/chapters/02-engine-kv/) | **Симулятор цепочки хэшей и RadixAttention**, **эксперимент E1** (`238,1×` на 64K: `4 986,4 → 20,9 мс`), **эксперимент E7** (`vllm serve`, ITL p99 `−97%`), симуляция timestamp в Drylay |
 | **3** | [Иерархия памяти и связка модели с хранилищем](https://notevskii.tech/kv-handbook/ru/chapters/03-memory-hierarchy-mflashkv/) | **Симулятор Roofline: выгрузка KV против пересчёта**, схема страниц NVMe `MFlashKV` (4 KiB) |
 | **4** | [Распределённый инференс, PD-дизагрегация и роутинг](https://notevskii.tech/kv-handbook/ru/chapters/04-distributed-routing-dualpath/) | **Симулятор роутинга и вытеснения на N репликах**, симуляция session affinity в Drylay, схема `DualPath` |
 | **5** | [Managed-провайдеры, шлюзы и ловушки обёрток](https://notevskii.tech/kv-handbook/ru/chapters/05-providers-wrappers/) | **Матрица 20 провайдеров, шлюзов и движков**, **инспектор JSON `usage`** |
@@ -40,17 +40,18 @@
 |---|---|---|
 | Части | `/ru/p/<0-7>` | [`/ru/p/0`](https://notevskii.tech/kv-handbook/ru/p/0) · [`/ru/p/4`](https://notevskii.tech/kv-handbook/ru/p/4) · [`/p/6`](https://notevskii.tech/kv-handbook/p/6) |
 | Симуляторы | `/ru/sim/<id>` | [`hash`](https://notevskii.tech/kv-handbook/ru/sim/hash) · [`roofline`](https://notevskii.tech/kv-handbook/ru/sim/roofline) · [`routing`](https://notevskii.tech/kv-handbook/ru/sim/routing) · [`providers`](https://notevskii.tech/kv-handbook/ru/sim/providers) · [`agent`](https://notevskii.tech/kv-handbook/ru/sim/agent) · [`roi`](https://notevskii.tech/kv-handbook/ru/sim/roi) · [`clinic`](https://notevskii.tech/kv-handbook/ru/sim/clinic) |
-| Эксперименты | `/ru/exp/<id>` | [`/ru/exp/e1`](https://notevskii.tech/kv-handbook/ru/exp/e1) · [`/ru/exp/e6`](https://notevskii.tech/kv-handbook/ru/exp/e6) |
+| Эксперименты | `/ru/exp/<id>` | [`/ru/exp/e1`](https://notevskii.tech/kv-handbook/ru/exp/e1) · [`/ru/exp/e6`](https://notevskii.tech/kv-handbook/ru/exp/e6) · [`/ru/exp/e7`](https://notevskii.tech/kv-handbook/ru/exp/e7) |
 | Антипаттерны | `/ru/ap/<code>` | [`/ru/ap/1`](https://notevskii.tech/kv-handbook/ru/ap/1) · [`/ru/ap/9b`](https://notevskii.tech/kv-handbook/ru/ap/9b) · [`/ru/ap/15`](https://notevskii.tech/kv-handbook/ru/ap/15) |
 
 ---
 
 ## Воспроизводимые GPU-бенчмарки
 
-Скрипты для **экспериментов E1 и E6** лежат в [`notebooks/`](./notebooks/README.md), а сохранённые JSON-результаты — в `src/data/benchmarks/`:
+Скрипты для **экспериментов E1, E6 и E7** лежат в [`notebooks/`](./notebooks/README.md), а сохранённые JSON-результаты — в `src/data/benchmarks/`:
 
-- [`notebooks/e1_vllm_apc_block_sweep.py`](./notebooks/e1_vllm_apc_block_sweep.py) — холодный и тёплый прогон vLLM APC (`block_size = 16` против `32`), невыровненный хвост и сдвиг одного токена в середине префикса на `Qwen/Qwen3-8B`
-- [`notebooks/e6_fp8_hybrid_kv.py`](./notebooks/e6_fp8_hybrid_kv.py) — ёмкость FP8 против BF16 KV на `Qwen/Qwen3-8B` и порог выравнивания блока на гибридной `Qwen/Qwen3.5-4B`
+- [`notebooks/e1_vllm_apc_block_sweep.py`](./notebooks/e1_vllm_apc_block_sweep.py) — перекрёстные 3 раунда vLLM APC (`block_size = 16 / 32 / 64`, `1K–64K`), тест хвоста, нелинейный дрейф 32K на `Qwen/Qwen3-4B-Instruct-2507` и контроль 64K на `Qwen/Qwen3-Coder-30B-A3B-Instruct`
+- [`notebooks/e6_fp8_hybrid_kv.py`](./notebooks/e6_fp8_hybrid_kv.py) — точный прирост `2,00×` от FP8 KV (`util=0.90` + контроль `16 ГиБ` + проверка retrieval) на `Qwen/Qwen3-4B-Instruct-2507` и порог `832` токена на `Qwen/Qwen3.8-27B`
+- [`notebooks/e7_streaming_itl_interference.py`](./notebooks/e7_streaming_itl_interference.py) — онлайн-стриминг `vllm serve`: TTFT и `p95/p99` ITL соседей при холодном и тёплом 32K prefill
 
 Требования к GPU, зависимости и команды запуска описаны в [`notebooks/README.md`](./notebooks/README.md).
 

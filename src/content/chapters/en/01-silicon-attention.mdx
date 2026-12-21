@@ -22,9 +22,9 @@ import BenchmarkE6Chart from '@/components/charts/BenchmarkE6Chart';
 
 <DecisionSummary
   locale="en"
-  cost="Model architecture (MLA vs GQA vs dense MHA) and KV precision (FP8 vs BF16) change KV memory footprint and serving capacity by 1.7× to 10×."
+  cost="Model architecture (MLA vs GQA vs dense MHA) and KV precision (FP8 vs BF16) change KV memory footprint and serving capacity by 2× to 10×."
   latency="Prefill is compute-bound (GEMM), while decode is HBM-bandwidth-bound; shrinking KV directly raises batch capacity and decode throughput."
-  risk="Hybrid DeltaNet/Mamba models enforce large aligned block grids (576 tokens on Qwen3.5-4B in vLLM 0.35.0): prefixes shorter than one block get 0% cache reuse."
+  risk="Hybrid DeltaNet/Mamba models enforce large aligned block grids (832 tokens on Qwen3.8-27B in vLLM 0.35.0): prefixes shorter than one block get 0% cache reuse."
   takeaway="Inspect KV bytes per token and resolved hybrid block_size before picking a model for long-context or multi-turn agent workloads."
 />
 
@@ -55,8 +55,9 @@ The practical impact shows up immediately when you compare real 2026 architectur
 | Model / Architecture | Attention type | KV precision | KV per token | KV per 32K request |
 |---|---|---|---|---|
 | `Qwen/Qwen3-235B-A22B` *(GQA baseline)* | GQA (94L, 4 KV heads, $d=128$) | BF16 (2 B) | `188 KiB/tok` | **5.875 GiB** |
-| `Qwen/Qwen3-8B` *(E1/E6 L4 ref)* | GQA (36L, 8 KV heads, $d=128$) | BF16 (2 B) | `144 KiB/tok` | **4.50 GiB** |
-| `Qwen/Qwen3-8B` *(E6 L4 ref)* | GQA (36L, 8 KV heads, $d=128$) | FP8 (1 B) | `72 KiB/tok` | **2.25 GiB** |
+| `Qwen/Qwen3-4B-Instruct-2507` *(E1/E6/E7 Blackwell ref)* | GQA (36L, 8 KV heads, $d=128$) | BF16 (2 B) | `144 KiB/tok` | **4.50 GiB** |
+| `Qwen/Qwen3-4B-Instruct-2507` *(E6A Blackwell ref)* | GQA (36L, 8 KV heads, $d=128$) | FP8 (1 B) | `72 KiB/tok` | **2.25 GiB** |
+| `Qwen/Qwen3.8-27B` *(E6B Blackwell ref)* | **Hybrid 3:1 DeltaNet + GQA** (16 full L, 4 KV heads, $d=256$ + 48 DeltaNet L) | BF16 (2 B) | `64 KiB/tok`\* | **2.00 GiB**\* |
 | `zai-org/GLM-5.3` <Cite id="glm53" locale="en" /> | **MLA + DSA** (78L, latent $512$ + RoPE $64$) | BF16 (2 B) | `87.75 KiB/tok` | **2.742 GiB** |
 | `moonshotai/Kimi-K3.1-Pro` <Cite id="kimi-k31" locale="en" /> | **Hybrid 3:1 KDA + Gated DSA** (24 MLA L, $512+64$ + 69 KDA L) | BF16 (2 B) | `27 KiB/tok`\* | **0.844 GiB**\* |
 | `Qwen/Qwen4-35B-A3B` <Cite id="qwen4-35b" locale="en" /> | **Hybrid 3:1 DeltaNet + Sparse GQA** (10 full L, 2 KV heads, $d=256$ + 30 DeltaNet L) | BF16 (2 B) | `20 KiB/tok`\* | **0.625 GiB**\* |
@@ -85,21 +86,27 @@ Attention design over the past three years has largely been a campaign against t
 
 ## Hybrid & Recurrent Models (SWA, Mamba, Linear Attention)
 
-In **Experiment E6** (`notebooks/e6_fp8_hybrid_kv.py`) on a single **NVIDIA L4 (24 GB)** running **vLLM `0.35.0`** (`Qwen/Qwen3.5-4B`, CUDA Graphs, measuring single-token offline `LLM.generate(max_tokens=1)` latency), we grew the shared prefix by 560 tokens — from **2,304** to **2,864**. Warm latency jumped **2.6× slower** (**47.2 ms → 121.9 ms**). Earlier in the same sweep, adding just 16 shared tokens (**560 → 576**) had cut latency nearly **3×** (**116.9 ms → 46.1 ms**). Why?
+In **Experiment E6B** (`notebooks/e6_fp8_hybrid_kv.py`) on a single **NVIDIA RTX PRO 6000 Blackwell (95 GiB, `sm_120`)** running **vLLM `0.35.0`** (`Qwen/Qwen3.8-27B`, `FLASHINFER` + `GDN_ATTN`, `language_model_only=True`, `max_num_seqs=64`), we added **one single token** to a shared prefix — from **831** to **832**. Warm call latency dropped **3.04×** (**136.4 ms → 44.9 ms**). Later in the same sweep, adding 16 tokens (**4,144 → 4,160**) cut latency **3.12×** (**141.0 ms → 45.2 ms**).
 
-The answer lies in hybrid architectures that combine linear/recurrent layers (Mamba or Gated DeltaNet) with periodic full-attention or Sliding Window Attention (SWA) layers. Unlike pure attention KV blocks, **recurrent SSM/DeltaNet states cannot be sliced arbitrarily at every 16 tokens**. In vLLM V1, the Hybrid KV Cache Manager <Cite id="vllm-apc" locale="en" /> groups layers into separate `KVCacheGroups` and aligns `scheduler_block_size` to a much larger common unit so recurrent checkpoints stay consistent across groups (unless sub-block shared-prefix checkpoints such as `--enable-mamba-shared-prefix-checkpoint` are enabled).
+Unlike pure attention KV blocks, **recurrent SSM/DeltaNet states cannot be sliced arbitrarily every 16 or 64 tokens**. In vLLM V1, the Hybrid KV Cache Manager <Cite id="vllm-apc" locale="en" /> aligns the attention page size to at least the recurrent state footprint per layer so checkpoints stay consistent across `KVCacheGroups`. You can **predict that block threshold directly from `config.json` before ever booting the GPU**. On `Qwen/Qwen3.8-27B` (48 DeltaNet layers, 16 full-attention layers, 48 V / 16 K linear heads of dim 128, FP32 recurrent state, BF16 conv state with kernel 4):
+- One DeltaNet layer state takes $48 \times 128^2 \times 4 + (2 \times 16 + 48) \times 128 \times 3 \times 2 = \mathbf{3,207,168\text{ B}}$.
+- One token of one full-attention layer (`4` KV heads, `d = 256`, BF16) takes $2 \times 4 \times 256 \times 2 = \mathbf{4,096\text{ B}}$.
+- Ratio: $3,207,168 / 4,096 = \mathbf{783}$ tokens — rounded up to FlashInfer GDN's 64-token checkpoint grid gives **`832` tokens**.
 
-On `Qwen/Qwen3.5-4B`, vLLM V1 resolved **`cache_config.block_size = 576` tokens** instead of 16 — explaining every point on the curve:
-- **560 shared tokens** (16 tokens short of one full block — even though `560 + 32` suffix = `592` tokens can populate one block on a cold call, changing the suffix leaves **0 shared full 576-token blocks**): warm call latency stayed at **116.9 ms** vs **115.4 ms** cold (**0.99×**).
-- **576 shared tokens:** block 0 unlocked immediately — warm latency dropped to **46.1 ms** (**2.87×**) and held flat at **46.4 ms** (2 blocks) and **47.2 ms** (4 blocks, **8.12×**).
-- **2,864 shared tokens** (`4 × 576 + 560`): recomputing the 560-token unaligned tail jumped warm latency from **47.2 ms** back up to **121.9 ms** (+2.6×).
+vLLM's startup log confirmed the calculation to the exact token: *`Setting attention block size to 832 tokens… Padding mamba page size by 6.26%`* (`832 / 783 − 1 = 6.26%`). Every point on the measured curve follows that grid:
+- **831 shared tokens (`B − 1`):** `num_cached_tokens = 0`, warm latency stayed at **136.4 ms** vs **135.4 ms** cold (**0.99×**).
+- **832 shared tokens (`B`):** block 0 unlocked immediately — `num_cached_tokens = 832`, warm latency fell to **44.9 ms** (**3.02×**) and stayed flat at **45.0 ms** (`2B = 1,664`), **45.1 ms** (`4B = 3,328`), and **45.2 ms** (`5B = 4,160`, **12.95×**).
+- **Unaligned partial tails (`1,663` and `4,144`):** warm `p50` bounced back up to **138.0 ms** and **141.0 ms**. Even more subtly, the *first* warm call right after cold returned `num_cached_tokens = 0`, and only calls 2–20 hit `832` / `3,328` — a reminder to test real multi-turn sequences instead of assuming cold always commits partial blocks.
+- **Operational ceiling:** default `max_num_seqs=1024` failed startup on 95 GiB because the pool only held **604 Mamba cache blocks** (we ran with `max_num_seqs=64`, leaving `29.31 GiB` = `577` hybrid blocks).
+
+*Historical L4 note:* applying the exact same formula to `Qwen/Qwen3.5-4B` (archived in `src/data/benchmarks/e6-fp8-hybrid-l4.json`) gives `524 → 576` tokens, matching our earlier NVIDIA L4 measurement verbatim (`560` tokens = `116.9 ms` vs `576` tokens = `46.1 ms`).
 
 <BenchmarkE6Chart client:visible locale="en" />
 
 ## KV Quantization, Compression & Multimodal Prefixes
 
 Three final levers decide how much prefix cache fits in HBM and whether it stays valid:
-1. **FP8 KV quantization (`--kv-cache-dtype fp8`):** in Experiment E6 on `Qwen/Qwen3-8B` (NVIDIA L4, FlashInfer `fp8_e4m3` confirmed in startup logs), switching from BF16 to FP8 increased live GPU KV allocator capacity from **19,968 tokens** (1,248 blocks) to **33,792 tokens** (2,112 blocks — **+69.2% capacity** in the exact same 24 GB VRAM; less than the theoretical `+100%` because model weights, activations, CUDA Graphs, and FP8 scale/alignment overhead keep a fixed share of VRAM); in that sequential run, 8K warm `p50` call latency also edged down from **85.2 ms** to **80.6 ms**. Always validate task quality (especially long-context retrieval and strict JSON tool-calling) and calibrated `kv_cache_scales` when enabling FP8 KV.
+1. **FP8 KV quantization (`--kv-cache-dtype fp8`):** in **Experiment E6A** on `Qwen/Qwen3-4B-Instruct-2507` (RTX PRO 6000 Blackwell, `FLASHINFER [kv_cache=fp8]`, `block_size = 64`), switching from BF16 to FP8 doubled KV capacity **exactly 2.00× (`+100.0%`)** both at `gpu_memory_utilization=0.90` (**530,944 → 1,061,888 tokens**, `8,296 → 16,592` blocks in `72.91 GiB`) and in a fixed **`16 GiB` KV-pool control** (**116,480 → 232,960 tokens**, `1,820 → 3,640` blocks). At 64K, the compute/bandwidth trade-off shows clearly: cold prefill gets **4.9% slower** (**4,968.3 → 5,213.2 ms**, FP8 quantization writes), while warm reads get **12.8% faster** (**21.10 → 18.41 ms**, half the KV bytes streamed). Quality still needs checking: on our 6-probe needle-in-a-haystack test (`16K` and `32K`), BF16 matched **6/6** exact uppercase codes, while uncalibrated FP8 (`scale=1.0`) matched **5/6** — drifting to lowercase on `32K@90%` (`zw-5591-foxtrot`) and repeating the code on `16K@50%`. Always validate task quality and calibrate `kv_cache_scales` before enabling FP8 KV in production. *(Our earlier L4 snapshot showed `+69.2%` rather than `+100%` because the committed KV pool itself differed between BF16 and FP8; the fixed-pool control separates true compression from allocator sizing.)*
 2. **Lossy eviction (`H2O`, `SnapKV`) vs exact prefix reuse:** token-dropping eviction compresses single-request decode memory, but mutates the cached sequence state — making it incompatible with exact multi-turn prefix caching unless applied strictly outside the shared prefix.
 3. **Multimodal prefix hashing ([`AP-3`](#ap-3)):** vLLM hashes multimodal inputs by their processed tensor/media identity. Re-encoding a JPEG at a different quality or resizing an image changes tensor bytes and breaks the hash; a rotating signed URL also breaks the prefix whenever the URL string itself appears in the prompt text or media identifier. A separate multimodal failure mode is a silent `encoder cache` stall while the KV pool still looks free (diagnostics in [Part 2](#sglang-trtllm)).
 

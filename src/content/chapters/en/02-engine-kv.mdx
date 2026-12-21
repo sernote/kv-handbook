@@ -8,7 +8,7 @@ summary: "Practical deep dive into how single-node inference engines hash, match
 status: "complete"
 readingPaths: ["infra"]
 simulators: ["KV-Block Hash Chain vs Radix Tree"]
-experiments: ["E1: vLLM APC Block Sweep (Live)"]
+experiments: ["E1: vLLM APC Block Sweep (Live)", "E7: Streaming ITL Interference (Live)"]
 sectionIds: ["vllm-apc", "interactive-hash-lab", "sglang-trtllm", "benchmark-e1", "tokenization-drift", "cacheblend-non-prefix"]
 ---
 
@@ -18,13 +18,14 @@ import MarginNote from '@/components/editorial/MarginNote.astro';
 import Cite from '@/components/editorial/Cite.astro';
 import KvBlockHashSimulator from '@/components/simulators/KvBlockHashSimulator';
 import BenchmarkE1Chart from '@/components/charts/BenchmarkE1Chart';
+import BenchmarkE7Chart from '@/components/charts/BenchmarkE7Chart';
 import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 <DecisionSummary
   locale="en"
-  cost="Only full blocks save prefill work. With 16-token blocks, a 15-token match saves nothing. A 16-token match lets the engine reuse the first block."
-  latency="In E1 on an NVIDIA L4 with Qwen3-8B, a 16K prefix and one output token took 5,790.5 ms cold and 96.9 ms warm (p50), a 59.8× speedup."
-  risk="A separate 4K experiment changed the first token. The call took 1,239.3 ms, close to the 1,231.5 ms cold baseline. Without edits it took 78.2 ms."
+  cost="Only full blocks save prefill work. With 64-token blocks (the vLLM 0.35.0 default), a 63-token match saves nothing. Moving to token 64 unlocks the first block."
+  latency="In E1 on RTX PRO 6000 Blackwell with Qwen3-4B-2507, 64K cold took 4,986.4 ms vs 20.9 ms warm p50 (238.1× speedup). In online E7, warm APC cuts neighbor ITL p99 by 97%."
+  risk="In online streaming (E7), cold 32K prefills every 2 s spiked concurrent decode ITL p99 by 77× (to 574.4 ms) and cut throughput 83.5% even with chunked prefill enabled."
   takeaway="Lock down canonical rendering, match block granularity to your workload, and verify block-level hit telemetry before scaling GPU replicas."
 />
 
@@ -85,7 +86,7 @@ Single-node prefix caching is no longer a one-engine story <Cite id="vllm-apc" l
 | Dimension | vLLM (V1 APC) | SGLang (RadixAttention) | NVIDIA TensorRT-LLM (`kv_cache_reuse`) |
 |---|---|---|---|
 | **Index structure** | Content-addressed paged block hash chain | Radix tree over token sequences | Paged block tree with priority metadata |
-| **Match granularity** | Full `block_size` (16 / 32 tokens) | Token-level at `--page-size 1` (page-aligned at `--page-size 16/64`) | Block-level + **Early KV Cache Reuse** |
+| **Match granularity** | Full `block_size` (16 / 32 / 64 tokens; default `64` in `vLLM 0.35.0`) | Token-level at `--page-size 1` (page-aligned at `--page-size 16/64`) | Block-level + **Early KV Cache Reuse** |
 | **Eviction policy** | Reference-counted LRU free queue | LRU over radix tree leaves | **Priority-Based Eviction** + retention durations |
 | **Scheduling bias** | FCFS / priority + chunked prefill | **Longest Prefix Match (LPM)** batching | Priority + early reuse for concurrent arrivals |
 | **Hybrid / SWA support** | `KVCacheGroups` + Mamba sub-block checkpoints | HiCache + radix tree | SWA `enable_branch_snapshot` + hybrid tracking |
@@ -112,16 +113,27 @@ Before tuning routers or debating throughput, run a **universal 2-request test**
 On multimodal models, requests can queue up (<code>num_requests_waiting &gt; 0</code>) while <code>kv_cache_usage_perc</code> stays low and <code>/health</code> keeps returning 200 if the <code>encoder cache</code> runs out of residency capacity or per-step encoder compute budget. Do not confuse it with <code>vllm:mm_cache_*</code> metrics, which track the CPU preprocessor cache. In <code>vLLM 0.35.0</code>, <code>{'--encoder-cache-size'}</code> sets residency capacity independently of per-step compute (still defaulting from <code>max_num_batched_tokens</code> with a floor of one largest item), carved out of the GPU KV pool. Size it as <code>in-flight MM items × tokens per item</code> bounded by <code>max_pixels</code>. Monitor queues explicitly: default <code>INFO</code> scheduler logs may stay silent when <code>can_allocate()</code> returns false.
 </Callout>
 
-## Experiment E1: Live GPU Measurement
+## Live GPU Experiments: E1 (APC Sweep) & E7 (Streaming ITL)
 
-We ran **Experiment E1** (`notebooks/e1_vllm_apc_block_sweep.py`) on a single **NVIDIA L4 (24 GB)** running **vLLM `0.35.0`** (`enforce_eager=False`, CUDA Graphs enabled) with **`Qwen/Qwen3-8B`** (`bfloat16`), sweeping aligned prefixes from **1,024 to 16,384 tokens** (`N = 3` cold runs with `reset_prefix_cache()`, `N = 20` warm runs with a 32-token suffix) across `block_size = 16` and `32`, plus an **unaligned tail probe** (`4,111` / `4,127` tokens) and a **1-token mid-prefix drift probe at 4,096 tokens** (`N = 5` per offset):
+### Experiment E1: APC Block-Size Sweep & Drift (1K–64K)
+
+We ran **Experiment E1** (`notebooks/e1_vllm_apc_block_sweep.py`) on a single **NVIDIA RTX PRO 6000 Blackwell Server Edition (95 GiB, 600 W, `sm_120`)** with **CUDA `13.0`**, **vLLM `0.35.0`**, explicit **`FLASHINFER`** backend *(auto-selected `FLASH_ATTN` hits `cudaErrorUnsupportedPtxVersion` on Driver `580.82.07`)*, CUDA Graphs enabled, and **`Qwen/Qwen3-4B-Instruct-2507`** (`bfloat16`, native 262K context, exact same `144 KiB/tok` KV footprint as `Qwen3-8B`). To eliminate sequential drift, each `(block_size, mode)` ran in an isolated subprocess across **3 crossed round orders** (`[16, 32, 64]`, `[32, 64, 16]`, `[64, 16, 32]`) with identical `prompt_token_ids`, strict `reset_prefix_cache()` assertions, and logged `num_cached_tokens`:
 
 <BenchmarkE1Chart client:visible locale="en" />
 
-Three concrete observations from the measured curves:
-1. **Offline single-token call latency stays nearly flat on warm hits while cold prefill climbs steeply:** E1 times synchronous `LLM.generate(max_tokens=1)` end-to-end (including a ~73 ms host/IPC floor, not streaming server TTFT). At 16K tokens (`block_size = 16`), cold latency is **5,790.5 ms** vs warm **96.9 ms** `p50` (`97.5 ms` `p95`, **59.8× speedup**). From 1K to 4K, cold prefill scales nearly linearly (GEMM-bound at ~0.29 ms/tok); quadratic attention visibly bends the curve between 8K and 16K (~0.35 ms/tok).
-2. **`block_size = 16` vs `32` — and a classic benchmarking trap caught in our own L4 run:** on aligned 16K prefixes, `block_size = 32` is ~1.8 ms faster on warm reads (`95.1 ms` vs `96.9 ms`), yet on paper it showed a tempting `65.0×` vs `59.8×` speedup. Checking the cold baseline broke the illusion: the sequential second pass (`bs = 32`) ran 7–11% slower on cold prefill (`6,185 ms` vs `5,790 ms`) — most likely thermal throttling or sequential-run drift on the 72W L4 (the notebook did not log GPU temperature or clocks, so treat this as a hypothesis and a warning against comparing sequential runs without checking cold baselines). On the unaligned `4,127`-token probe (`4,096 + 31`), `block_size = 16` recomputes 15 tail tokens (`78.4 ms`) while `block_size = 32` recomputes 31 tail tokens (`78.7 ms`); keep `block_size = 16` as the default.
-3. **Mid-prefix drift scales linearly with position:** changing **one single token** at 0% of a warmed 4K prefix (`78.2 ms` warm) immediately jumps TTFT back to **1,239.3 ms** (full cold baseline `1,231.5 ms`). Moving that single change to 50% cuts it to **712.0 ms**; moving it to 95% brings it down to **124.2 ms**. Every dynamic token pushed *later* directly buys back prefill latency.
+Key findings from the measured curves:
+1. **Rock-solid cold baselines and a real block-size effect at 64K:** across all 9 cold runs (`3 × 3` rounds), 64K cold latency stayed within **4,978–4,997 ms** (`<0.3%` variance). Larger blocks deliver genuine warm-read savings at long contexts: at 64K, warm `p50` drops from **27.9 ms (`B=16`, `178.7×`)** to **23.0 ms (`B=32`, `216.4×`)** and **20.9 ms (`B=64`, `238.1×`)** thanks to fewer block-table entries. On our large-model **64K control** (`Qwen/Qwen3-Coder-30B-A3B-Instruct`, `56.9 GiB` BF16, `B=64`, `22.31 GiB` KV), cold took **6,201.5 ms** vs **31.8 ms** warm `p50` (**`195.0×`**, exact `65,536` cached).
+2. **Exact tail quantization verified via `num_cached_tokens`:** on the unaligned **`4,159`-token** probe, `B=16` cached `4,144` (**15** recomputed, `10.2 ms`), `B=32` cached `4,128` (**31** recomputed, `10.3 ms`), and `B=64` cached `4,096` (**63** recomputed, `11.0 ms`). *(Historical L4 trap: our earlier L4 sweep falsely showed `B=32` speeding up `65.0×` vs `59.8×` only because cold prefill drifted 7–11% slower on the second pass — archived in `src/data/benchmarks/e1-vllm-apc-l4.json`.)*
+3. **32K single-token drift is non-linear:** changing one token at `0%` of a warmed `32K` prefix (`15.1 ms` warm) spikes latency to **1,615.5 ms**. Moving that single edit to `25%` (`8,192` cached) cuts it by only **14%** (**1,395.2 ms**); moving it to `75%` (`24,576` cached) saves **63.5%** (**590.0 ms**); `95%` (`31,104` cached) drops to **162.3 ms**. Quadratic attention punishes early mutations far harder than late ones. At `4K` (`B=64`), editing `#63` caches **`0`** tokens (`110.0 ms`), while editing `#64` immediately saves **`64`** tokens (`107.1 ms`).
+
+### Experiment E7: Online Streaming TTFT & Neighbor ITL Interference
+
+Offline `LLM.generate(max_tokens=1)` cannot measure how cold prefill disturbs concurrent users. In **Experiment E7** (`notebooks/e7_streaming_itl_interference.py`), we launched **`vllm serve`** (`Qwen/Qwen3-4B-Instruct-2507`, `BF16`, `FLASHINFER`, `block_size=64`, **chunked prefill ON** at `max_num_batched_tokens=8192`) and ran three identical **35-second** streaming windows with **8 concurrent decode streams** (`256→256` tokens), injecting **18 requests of 32K tokens** every `2.0 s` in conditions B and C (`0` HTTP errors, `0` preemptions):
+
+<BenchmarkE7Chart client:visible locale="en" />
+
+- **Cold 32K prefills (`B`, `0%` hit) wreck neighboring decode streams even with chunked prefill enabled:** background `ITL p99` jumped **77×** (from **7.47 ms** control to **574.4 ms** client SSE; Prometheus server `p99` **9.9 → 639.1 ms**), background `TTFT p95` rose **3.4×** (**69.4 → 235.7 ms**), and total decode throughput collapsed **−83.5%** (**38,912 → 6,432** generated tokens).
+- **Warm APC (`C`, `94.3%` hit ratio, `32,768` cached per 32K arrival) almost restores isolation:** neighbor `ITL p99` dropped **97%** to **17.2 ms** (Prometheus `23.0 ms`), throughput recovered **5.5×** to **35,104 tokens**, and the 32K requests streamed their first token **56× faster** (**1,645.8 → 29.2 ms** `p50`). Prefix caching is a **concurrency and tail-latency defense**, not merely a single-request shortcut.
 
 ## Tokenization, Chat Templates & Serialization Drift (AP-2 / AP-3)
 

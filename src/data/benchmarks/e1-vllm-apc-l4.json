@@ -1,0 +1,178 @@
+{
+  "experiment_id": "E1",
+  "timestamp_utc": "2026-12-08T19:04:20.666753+00:00",
+  "gpu_name": "NVIDIA L4",
+  "gpu_vram_mb": 23034,
+  "cuda_version": "13.0",
+  "torch_version": "2.14.0+cu130",
+  "vllm_version": "0.35.0",
+  "model": "Qwen/Qwen3-8B",
+  "enforce_eager": false,
+  "suffix_tokens": 32,
+  "cold_runs": 3,
+  "warm_runs": 20,
+  "drift_runs": 5,
+  "block_sweep": [
+    {
+      "block_size": 16,
+      "prefix_tokens": 1024,
+      "cold_ttft_ms": 303.79,
+      "cold_samples_ms": [300.97, 303.79, 326.96],
+      "warm_p50_ms": 73.39,
+      "warm_p95_ms": 73.64,
+      "speedup": 4.14
+    },
+    {
+      "block_size": 16,
+      "prefix_tokens": 2048,
+      "cold_ttft_ms": 617.7,
+      "cold_samples_ms": [618.31, 605.66, 617.7],
+      "warm_p50_ms": 74.52,
+      "warm_p95_ms": 75.03,
+      "speedup": 8.29
+    },
+    {
+      "block_size": 16,
+      "prefix_tokens": 4096,
+      "cold_ttft_ms": 1179.62,
+      "cold_samples_ms": [1177.35, 1181.34, 1179.62],
+      "warm_p50_ms": 77.52,
+      "warm_p95_ms": 77.93,
+      "speedup": 15.22
+    },
+    {
+      "block_size": 16,
+      "prefix_tokens": 8192,
+      "cold_ttft_ms": 2525.23,
+      "cold_samples_ms": [2515.4, 2525.23, 2528.92],
+      "warm_p50_ms": 84.38,
+      "warm_p95_ms": 85.05,
+      "speedup": 29.93
+    },
+    {
+      "block_size": 16,
+      "prefix_tokens": 16384,
+      "cold_ttft_ms": 5790.49,
+      "cold_samples_ms": [5756.75, 5790.49, 5827.0],
+      "warm_p50_ms": 96.85,
+      "warm_p95_ms": 97.46,
+      "speedup": 59.79
+    },
+    {
+      "block_size": 32,
+      "prefix_tokens": 1024,
+      "cold_ttft_ms": 336.85,
+      "cold_samples_ms": [325.0, 336.85, 352.4],
+      "warm_p50_ms": 73.04,
+      "warm_p95_ms": 73.69,
+      "speedup": 4.61
+    },
+    {
+      "block_size": 32,
+      "prefix_tokens": 2048,
+      "cold_ttft_ms": 666.95,
+      "cold_samples_ms": [675.57, 656.93, 666.95],
+      "warm_p50_ms": 74.59,
+      "warm_p95_ms": 75.25,
+      "speedup": 8.94
+    },
+    {
+      "block_size": 32,
+      "prefix_tokens": 4096,
+      "cold_ttft_ms": 1283.62,
+      "cold_samples_ms": [1283.56, 1283.62, 1283.68],
+      "warm_p50_ms": 77.56,
+      "warm_p95_ms": 78.47,
+      "speedup": 16.55
+    },
+    {
+      "block_size": 32,
+      "prefix_tokens": 8192,
+      "cold_ttft_ms": 2715.29,
+      "cold_samples_ms": [2714.62, 2715.29, 2731.42],
+      "warm_p50_ms": 83.55,
+      "warm_p95_ms": 84.38,
+      "speedup": 32.5
+    },
+    {
+      "block_size": 32,
+      "prefix_tokens": 16384,
+      "cold_ttft_ms": 6185.11,
+      "cold_samples_ms": [6185.11, 6189.66, 6149.5],
+      "warm_p50_ms": 95.12,
+      "warm_p95_ms": 95.97,
+      "speedup": 65.03
+    }
+  ],
+  "unaligned_tail_probe": [
+    {
+      "block_size": 16,
+      "prefix_tokens": 4111,
+      "expected_tail_loss_tokens": 15,
+      "effective_suffix_tokens": 47,
+      "warm_p50_ms": 78.25,
+      "warm_p95_ms": 80.66
+    },
+    {
+      "block_size": 16,
+      "prefix_tokens": 4127,
+      "expected_tail_loss_tokens": 15,
+      "effective_suffix_tokens": 47,
+      "warm_p50_ms": 78.44,
+      "warm_p95_ms": 79.38
+    },
+    {
+      "block_size": 32,
+      "prefix_tokens": 4111,
+      "expected_tail_loss_tokens": 15,
+      "effective_suffix_tokens": 47,
+      "warm_p50_ms": 78.44,
+      "warm_p95_ms": 79.0
+    },
+    {
+      "block_size": 32,
+      "prefix_tokens": 4127,
+      "expected_tail_loss_tokens": 31,
+      "effective_suffix_tokens": 63,
+      "warm_p50_ms": 78.66,
+      "warm_p95_ms": 79.47
+    }
+  ],
+  "drift_probe_4k": [
+    {
+      "offset_pct": 0,
+      "mutated_token_idx": 0,
+      "ttft_ms": 1239.32,
+      "cold_baseline_ms": 1231.5,
+      "warm_baseline_ms": 78.21
+    },
+    {
+      "offset_pct": 25,
+      "mutated_token_idx": 1024,
+      "ttft_ms": 953.0,
+      "cold_baseline_ms": 1231.5,
+      "warm_baseline_ms": 78.21
+    },
+    {
+      "offset_pct": 50,
+      "mutated_token_idx": 2048,
+      "ttft_ms": 712.04,
+      "cold_baseline_ms": 1231.5,
+      "warm_baseline_ms": 78.21
+    },
+    {
+      "offset_pct": 75,
+      "mutated_token_idx": 3072,
+      "ttft_ms": 371.35,
+      "cold_baseline_ms": 1231.5,
+      "warm_baseline_ms": 78.21
+    },
+    {
+      "offset_pct": 95,
+      "mutated_token_idx": 3891,
+      "ttft_ms": 124.21,
+      "cold_baseline_ms": 1231.5,
+      "warm_baseline_ms": 78.21
+    }
+  ]
+}
