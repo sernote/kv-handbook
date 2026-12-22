@@ -39,14 +39,14 @@ export default function BenchmarkE7Chart({ locale }: { locale: Locale }) {
   const narrative =
     tab === 'itl'
       ? ru
-        ? `Даже с включённым chunked prefill (8 192) холодный 32K-запрос раз в 2 с разгоняет p99 ITL соседей в ${itlSpike}× (до 574,4 мс). Тёплый APC срезает хвост на ${itlDrop}%.`
+        ? `Даже с включённым chunked prefill (8 192) холодный 32K-запрос раз в 2 с увеличивает p99 ITL соседей в ${itlSpike} раз (до 574,4 мс). Тёплый APC срезает хвост на ${itlDrop}%.`
         : `Even with chunked prefill (8,192), a cold 32K arrival every 2 s spikes neighbor ITL p99 by ${itlSpike}× (to 574.4 ms). Warm APC cuts that tail by ${itlDrop}%.`
       : tab === 'throughput'
         ? ru
-          ? `На холодном 32K трафике генерация фоновых потоков проседает на 83,5%. С тёплым префиксом пропускная способность восстанавливается в ${tpGain}×.`
+          ? `На холодном 32K трафике генерация фоновых потоков проседает на 83,5%. С тёплым префиксом пропускная способность восстанавливается в ${tpGain} раза.`
           : `Under cold 32K arrivals, background decode output drops 83.5%. Warm APC restores ${tpGain}× throughput.`
         : ru
-          ? `Сами 32K-запросы в живом HTTP-стриминге отвечают в ${ttftGain}× быстрее: 29,2 мс вместо 1 645,8 мс.`
+          ? `Сами 32K-запросы в живом HTTP-стриминге отвечают в ${ttftGain} раз быстрее: 29,2 мс вместо 1 645,8 мс.`
           : `The 32K requests themselves stream their first token ${ttftGain}× faster: 29.2 ms instead of 1,645.8 ms.`;
 
   return (
@@ -71,13 +71,13 @@ export default function BenchmarkE7Chart({ locale }: { locale: Locale }) {
         />
       }
       narrative={narrative}
-      caption={`${data.gpu_name} · ${data.model} · vllm serve (vLLM 0.35.0) · FLASHINFER · block_size=64 · chunked prefill (8 192) · ${data.timestamp_utc.slice(0, 10)}. ${
+      caption={`${data.gpu_name} · ${data.model} · vllm serve (vLLM 0.35.0) · FLASHINFER · block_size=64 · chunked prefill (${fmt(8192, 0)}) · ${data.timestamp_utc.slice(0, 10)}. ${
         ru
           ? '8 фоновых потоков (256→256 ток.) + 18 запросов на 32K каждые 2,0 с. Ошибок HTTP: 0, вытеснений: 0.'
           : '8 concurrent decode streams (256→256 tok) + 18 32K arrivals every 2.0 s. HTTP errors: 0, preemptions: 0.'
       }`}
     >
-      <div className="drift-bars">
+      <div className="drift-bars metric-bars">
         <div className="fig-label">
           <span>{ru ? 'Сценарий' : 'Condition'}</span>
           <span>
@@ -113,11 +113,11 @@ export default function BenchmarkE7Chart({ locale }: { locale: Locale }) {
         <div>
           <dt>{ru ? 'Фон TTFT p95 (B→C)' : 'BG TTFT p95 (B→C)'}</dt>
           <dd>
-            {ms(cold.bg_ttft_summary.p95_ms)} → {ms(warm.bg_ttft_summary.p95_ms)}
+            {fmt(cold.bg_ttft_summary.p95_ms)} → {fmt(warm.bg_ttft_summary.p95_ms)} {unit}
           </dd>
         </div>
         <div>
-          <dt>{ru ? 'Ошибки / preempts' : 'Errors / preempts'}</dt>
+          <dt>{ru ? 'Ошибки / вытеснения' : 'Errors / preempts'}</dt>
           <dd>0 / 0</dd>
         </div>
       </dl>
@@ -125,30 +125,42 @@ export default function BenchmarkE7Chart({ locale }: { locale: Locale }) {
         <summary>
           {ru ? 'Полная таблица клиентских и серверных метрик' : 'Full client & Prometheus server metrics'}
         </summary>
-        <table className="bench-table">
-          <thead>
-            <tr>
-              <th>{ru ? 'Сценарий' : 'Condition'}</th>
-              <th>{ru ? 'Фон ITL p95/p99' : 'BG ITL p95/p99'}</th>
-              <th>Prom ITL p99</th>
-              <th>{ru ? 'Фон TTFT p95' : 'BG TTFT p95'}</th>
-              <th>{ru ? 'Ток. gen' : 'Gen tok'}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[ctrl, cold, warm].map((c) => (
-              <tr key={c.name}>
-                <th>{c.name === 'A_control' ? 'A' : c.name === 'B_cold_32k_prefill' ? 'B (cold)' : 'C (warm)'}</th>
-                <td>
-                  {fmt(c.bg_itl_summary.p95_ms)} / {fmt(c.bg_itl_summary.p99_ms)} {unit}
-                </td>
-                <td>{ms(c.prometheus_deltas.itl_approx_p99_ms ?? 0)}</td>
-                <td>{ms(c.bg_ttft_summary.p95_ms)}</td>
-                <td>{fmt(c.prometheus_deltas.generation_tokens_total, 0)}</td>
+        <div className="bench-table-scroll">
+          <table className="bench-table">
+            <thead>
+              <tr>
+                <th>{ru ? 'Сценарий' : 'Condition'}</th>
+                <th>{ru ? 'Фон ITL p95/p99' : 'BG ITL p95/p99'}</th>
+                <th>Prom ITL p99</th>
+                <th>{ru ? 'Фон TTFT p95' : 'BG TTFT p95'}</th>
+                <th>{ru ? 'Токены' : 'Gen tok'}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {[ctrl, cold, warm].map((c) => (
+                <tr key={c.name}>
+                  <th>
+                    {c.name === 'A_control'
+                      ? 'A'
+                      : c.name === 'B_cold_32k_prefill'
+                        ? ru
+                          ? 'B (холодный)'
+                          : 'B (cold)'
+                        : ru
+                          ? 'C (тёплый)'
+                          : 'C (warm)'}
+                  </th>
+                  <td>
+                    {fmt(c.bg_itl_summary.p95_ms)} / {fmt(c.bg_itl_summary.p99_ms)} {unit}
+                  </td>
+                  <td>{ms(c.prometheus_deltas.itl_approx_p99_ms ?? 0)}</td>
+                  <td>{ms(c.bg_ttft_summary.p95_ms)}</td>
+                  <td>{fmt(c.prometheus_deltas.generation_tokens_total, 0)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </details>
     </FigureStage>
   );

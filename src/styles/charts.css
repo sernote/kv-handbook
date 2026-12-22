@@ -70,6 +70,9 @@
 .drift-bars > div { display: grid; grid-template-columns: minmax(0, 155px) minmax(20%, 1fr) 85px; gap: 15px; padding-block: 12px; }
 .drift-bars > .fig-label { display: flex; }
 .drift-bars > div:nth-child(2), .drift-bars > div:last-child { border-block: 1px solid var(--border-subtle); }
+.drift-bars.metric-bars > div:nth-child(2), .drift-bars.metric-bars > div:last-child { border-block: none; }
+.drift-bars.metric-bars > div:not(.fig-label):not(:last-child) { border-bottom: 1px solid var(--border-subtle); }
+.bench-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .drift-bars .bar { height: 18px; background: var(--blank); border-radius: 3px; }
 .drift-bars i { height: 100%; display: block; border-radius: inherit; }
 .drift-bars strong { text-align: right; font: 600 14px var(--font-mono); }

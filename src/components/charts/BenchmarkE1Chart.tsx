@@ -23,6 +23,7 @@ export default function BenchmarkE1Chart({ locale }: { locale: Locale }) {
   const row = active[index];
   const unit = ru ? 'мс' : 'ms';
   const fmt = (n: number, digits = 1) => n.toLocaleString(locale, { maximumFractionDigits: digits });
+  const timesRu = (s: string) => (s.includes(',') || (/[234]$/.test(s) && !/1[234]$/.test(s)) ? 'раза' : 'раз');
   const ms = (n: number) => fmt(n) + ' ' + unit;
 
   const traces: Trace[] = [
@@ -46,7 +47,7 @@ export default function BenchmarkE1Chart({ locale }: { locale: Locale }) {
   const narrative =
     tab === 'sweep'
       ? ru
-        ? `При префиксе ${sizes[index]}K и блоке ${bs} тёплый вызов в ${fmt(row.speedup)} раза быстрее холодного.`
+        ? `При префиксе ${sizes[index]}K и блоке ${bs} тёплый вызов в ${fmt(row.speedup)} ${timesRu(fmt(row.speedup))} быстрее холодного.`
         : `At ${sizes[index]}K with ${bs}-token blocks, the warm call is ${fmt(row.speedup)}× faster than cold.`
       : driftLen === '32768'
         ? ru
@@ -59,7 +60,7 @@ export default function BenchmarkE1Chart({ locale }: { locale: Locale }) {
   const driftBars: [string, number, string][] = [
     [ru ? 'Холодная база' : 'Cold baseline', driftData.cold_baseline_p50_ms, 'neutral'],
     ...driftOffsets.map((r): [string, number, string] => [
-      `${r.label.replace('block0_last ', '').replace('block1_first ', '')} · ${fmt(r.actual_cached_tokens[0], 0)} ${ru ? 'ток' : 'tok'}`,
+      `${r.label.replace(/^block\d+_\w+\s*\(([^)]+)\)$/, '$1')} · ${fmt(r.actual_cached_tokens[0], 0)} ${ru ? 'ток' : 'tok'}`,
       r.ttft_p50_ms,
       'orange',
     ]),

@@ -98,7 +98,7 @@ export const EXPERIMENT_PERMALINKS: Record<
     titleEn: 'Experiment E7: Online Streaming ITL Interference (vllm serve)',
     titleRu: 'Эксперимент E7: помехи холодного prefill на ITL соседей (vllm serve)',
     descEn: 'Live vllm serve streaming benchmark: cold 32K prefills spike neighbor ITL p99 77× to 574.4 ms despite chunked prefill; warm APC cuts it by 97% to 17.2 ms.',
-    descRu: 'Живой streaming-замер vllm serve: холодный 32K prefill разгоняет p99 ITL соседей в 77× (до 574,4 мс) даже с chunked prefill; тёплый APC снижает хвост на 97% до 17,2 мс.',
+    descRu: 'Живой streaming-замер vllm serve: холодный 32K prefill увеличивает p99 ITL соседей в 77 раз (до 574,4 мс) даже с chunked prefill; тёплый APC снижает хвост на 97% до 17,2 мс.',
   },
 };
 

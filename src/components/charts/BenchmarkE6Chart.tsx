@@ -20,6 +20,7 @@ export default function BenchmarkE6Chart({ locale }: { locale: Locale }) {
   const hybrid = tab === 'hybrid';
   const row = sweep[index];
   const fmt = (value: number, digits = 1) => value.toLocaleString(locale, { maximumFractionDigits: digits });
+  const timesRu = (s: string) => (s.includes(',') || (/[234]$/.test(s) && !/1[234]$/.test(s)) ? 'раза' : 'раз');
   const unit = ru ? 'мс' : 'ms';
   const gain = fmt(100 * (fp.kv_cache_tokens / bf.kv_cache_tokens - 1), 0);
   const gainFix = fmt(100 * (fpFix.kv_cache_tokens / bfFix.kv_cache_tokens - 1), 0);
@@ -28,14 +29,14 @@ export default function BenchmarkE6Chart({ locale }: { locale: Locale }) {
 
   const explanation = !hybrid
     ? ru
-      ? `При одинаковом пуле VRAM FP8 вмещает ровно вдвое (+${gain}%) больше токенов: и при util=0,90, и в контроле на 16 ГиБ (+${gainFix}%).`
+      ? `При одинаковом пуле VRAM FP8 вмещает ровно вдвое (+${gain}%) больше токенов: и при util=0.90, и в контроле на 16 ГиБ (+${gainFix}%).`
       : `FP8 fits exactly twice (+${gain}%) as many tokens in the same VRAM pool — both at util=0.90 and in the fixed 16 GiB control (+${gainFix}%).`
     : tailLost
       ? ru
         ? `Из ${fmt(row.prefix_tokens, 0)} токенов ${fmt(tailLost, 0)} остались за границей последнего полного блока (${size}). Движок пересчитывает их снова.`
         : `${fmt(tailLost, 0)} of ${fmt(row.prefix_tokens, 0)} tokens fall past the last complete ${size}-token block. The engine recomputes them.`
       : ru
-        ? `Все ${fmt(row.prefix_tokens, 0)} токенов укладываются в полные блоки по ${size}. Повторный вызов быстрее холодного в ${fmt(row.speedup)} раза.`
+        ? `Все ${fmt(row.prefix_tokens, 0)} токенов укладываются в полные блоки по ${size}. Повторный вызов быстрее холодного в ${fmt(row.speedup)} ${timesRu(fmt(row.speedup))}.`
         : `All ${fmt(row.prefix_tokens, 0)} tokens fit into full ${size}-token blocks. The warm call is ${fmt(row.speedup)}× faster than cold.`;
 
   return (
@@ -149,7 +150,7 @@ export default function BenchmarkE6Chart({ locale }: { locale: Locale }) {
             <div className="capacity-row" key={r.kv_label}>
               <div>
                 <span>
-                  {r.kv_label.toUpperCase()} · {fmt(r.num_gpu_blocks, 0)} {ru ? 'блоков' : 'blocks'} (util=0,90)
+                  {r.kv_label.toUpperCase()} · {fmt(r.num_gpu_blocks, 0)} {ru ? 'блоков' : 'blocks'} (util=0.90)
                 </span>
                 <strong>
                   {fmt(r.kv_cache_tokens, 0)} {ru ? 'токенов' : 'tokens'}
@@ -167,7 +168,7 @@ export default function BenchmarkE6Chart({ locale }: { locale: Locale }) {
           ))}
           <p className="plot-alt" style={{ marginTop: 0, marginBottom: 14 }}>
             {ru
-              ? `Контроль 16 ГиБ: BF16 ${fmt(bfFix.kv_cache_tokens, 0)} ток. (${fmt(bfFix.num_gpu_blocks, 0)} бл.) → FP8 ${fmt(fpFix.kv_cache_tokens, 0)} ток. (${fmt(fpFix.num_gpu_blocks, 0)} бл., 2,00×).`
+              ? `Контроль 16 ГиБ: BF16 ${fmt(bfFix.kv_cache_tokens, 0)} ток. (${fmt(bfFix.num_gpu_blocks, 0)} блоков) → FP8 ${fmt(fpFix.kv_cache_tokens, 0)} ток. (${fmt(fpFix.num_gpu_blocks, 0)} блоков, 2,00×).`
               : `Fixed 16 GiB control: BF16 ${fmt(bfFix.kv_cache_tokens, 0)} tok (${fmt(bfFix.num_gpu_blocks, 0)} blk) → FP8 ${fmt(fpFix.kv_cache_tokens, 0)} tok (${fmt(fpFix.num_gpu_blocks, 0)} blk, 2.00×).`}
           </p>
           <table className="bench-table">
@@ -206,7 +207,7 @@ export default function BenchmarkE6Chart({ locale }: { locale: Locale }) {
             </summary>
             <div>
               {ru
-                ? 'BF16 вернул все 6 кодов в точном верхнем регистре. Некалиброванный FP8 (scale=1,0) на 32K@90% выдал код в нижнем регистре (zw-5591-foxtrot), а на 16K@50% продублировал его.'
+                ? 'BF16 вернул все 6 кодов в точном верхнем регистре. Некалиброванный FP8 (scale=1.0) на 32K@90% выдал код в нижнем регистре (zw-5591-foxtrot), а на 16K@50% продублировал его.'
                 : 'BF16 returned all 6 exact uppercase codes. Uncalibrated FP8 (scale=1.0) drifted to lowercase on 32K@90% (zw-5591-foxtrot) and repeated the code on 16K@50%.'}
             </div>
           </details>

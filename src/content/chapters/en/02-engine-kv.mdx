@@ -132,8 +132,8 @@ Offline `LLM.generate(max_tokens=1)` cannot measure how cold prefill disturbs co
 
 <BenchmarkE7Chart client:visible locale="en" />
 
-- **Cold 32K prefills (`B`, `0%` hit) wreck neighboring decode streams even with chunked prefill enabled:** background `ITL p99` jumped **77×** (from **7.47 ms** control to **574.4 ms** client SSE; Prometheus server `p99` **9.9 → 639.1 ms**), background `TTFT p95` rose **3.4×** (**69.4 → 235.7 ms**), and total decode throughput collapsed **−83.5%** (**38,912 → 6,432** generated tokens).
-- **Warm APC (`C`, `94.3%` hit ratio, `32,768` cached per 32K arrival) almost restores isolation:** neighbor `ITL p99` dropped **97%** to **17.2 ms** (Prometheus `23.0 ms`), throughput recovered **5.5×** to **35,104 tokens**, and the 32K requests streamed their first token **56× faster** (**1,645.8 → 29.2 ms** `p50`). Prefix caching is a **concurrency and tail-latency defense**, not merely a single-request shortcut.
+- **Cold 32K prefills (`B`, `0%` hit) degrade neighboring decode streams even with chunked prefill enabled:** background `ITL p99` jumped **77×** (from **7.47 ms** control to **574.4 ms** client SSE; Prometheus server `p99` **9.9 → 639.1 ms**), background `TTFT p95` rose **3.4×** (**69.4 → 235.7 ms**), and total decode throughput collapsed **−83.5%** (**38,912 → 6,432** generated tokens).
+- **Warm APC (`C`, `94.3%` hit ratio, `32,768` cached per 32K arrival) almost restores isolation:** neighbor `ITL p99` dropped **97%** to **17.2 ms** (Prometheus `23.0 ms`), throughput recovered **5.5×** to **35,104 tokens**, and the 32K requests streamed their first token **56× faster** (**1,645.8 → 29.2 ms** `p50`). Prefix caching protects shared concurrency and tail latency across the whole pool.
 
 ## Tokenization, Chat Templates & Serialization Drift (AP-2 / AP-3)
 
