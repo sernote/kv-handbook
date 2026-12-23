@@ -14,7 +14,7 @@ An interactive engineering reference on LLM **Prefix & KV Caching** — from 4 K
 - **3 reproducible GPU benchmarks** measured on **NVIDIA RTX PRO 6000 Blackwell (95 GiB)** (`vLLM 0.35.0`)
 - **Instant search (`⌘K` / `Ctrl+K`)** across chapters, sections, labs, and anti-pattern rules
 - **Print-friendly light layout** that preserves active simulator settings and expands margin notes
-- **Agent-ready progressive disclosure** via [`/llms.txt`](https://notevskii.tech/kv-handbook/llms.txt), clean Markdown chapters (`index.md`), reference sheets (`providers.md`, `anti-patterns.md`, `benchmarks.md`), and [`/en/agent/`](https://notevskii.tech/kv-handbook/en/agent/)
+- **Agent-ready Markdown & JSON layer** via [`/llms.txt`](https://notevskii.tech/kv-handbook/llms.txt), per-chapter `index.md`, and reference sheets (`providers.md`, `anti-patterns.md`, `benchmarks.md`)
 
 ---
 

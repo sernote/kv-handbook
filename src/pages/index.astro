@@ -6,7 +6,6 @@ const ruPath = localeHome('ru');
 const llmsPath = withBase('/llms.txt');
 const enMdPath = withBase('/en/index.md');
 const ruMdPath = withBase('/ru/index.md');
-const agentPath = withBase('/en/agent/');
 const siteBase = Astro.site ?? new URL('https://notevskii.tech');
 const enUrl = new URL(enPath, siteBase).toString();
 const ruUrl = new URL(ruPath, siteBase).toString();
@@ -55,7 +54,7 @@ const description =
   <body style="font-family: system-ui, -apple-system, sans-serif; padding: 2rem; color: #151820; background: #fafaf7;">
     <p>Redirecting to <a href={enPath} style="color: #264bed; font-weight: 600;">English</a> · <a href={ruPath} style="color: #264bed; font-weight: 600;">Русский</a></p>
     <p style="margin-top: 0.75rem; font-size: 0.9rem; color: #4b5563;">
-      For AI Agents: <a href={llmsPath} style="color: #264bed;">llms.txt</a> · <a href={enMdPath} style="color: #264bed;">en/index.md</a> · <a href={ruMdPath} style="color: #264bed;">ru/index.md</a> · <a href={agentPath} style="color: #264bed;">Agent Guide</a>
+      For AI Agents: <a href={llmsPath} style="color: #264bed;">llms.txt</a> · <a href={enMdPath} style="color: #264bed;">en/index.md</a> · <a href={ruMdPath} style="color: #264bed;">ru/index.md</a>
     </p>
   </body>
 </html>

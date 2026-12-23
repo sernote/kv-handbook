@@ -11,16 +11,15 @@ interface Props {
   title: string;
   description?: string;
   chapterSlug?: string;
-  agentPage?: boolean;
   ogImage?: string;
 }
 
-const { locale, title, description, chapterSlug, agentPage, ogImage } = Astro.props;
+const { locale, title, description, chapterSlug, ogImage } = Astro.props;
 const dict = t(locale);
 const pageTitle = title === dict.site.title ? title : `${title} — ${dict.site.title}`;
 const pageDesc = description ?? dict.site.subtitle;
-const enAlt = agentPage ? withBase('/en/agent/') : chapterSlug ? chapterUrl('en', chapterSlug) : localeHome('en');
-const ruAlt = agentPage ? withBase('/ru/agent/') : chapterSlug ? chapterUrl('ru', chapterSlug) : localeHome('ru');
+const enAlt = chapterSlug ? chapterUrl('en', chapterSlug) : localeHome('en');
+const ruAlt = chapterSlug ? chapterUrl('ru', chapterSlug) : localeHome('ru');
 const siteBase = Astro.site ?? new URL('https://notevskii.tech');
 const enAltUrl = new URL(enAlt, siteBase).toString();
 const ruAltUrl = new URL(ruAlt, siteBase).toString();
@@ -79,7 +78,7 @@ const ogImageUrl = new URL(ogImagePath, siteBase).toString();
   </head>
   <body id="top">
     <a href="#main" class="skip">{locale === 'ru' ? 'Перейти к книге' : 'Skip to content'}</a>
-    <BookMenu locale={locale} chapterSlug={chapterSlug} agentPage={agentPage} />
+    <BookMenu locale={locale} chapterSlug={chapterSlug} />
     <main id="main">
       <slot />
     </main>
