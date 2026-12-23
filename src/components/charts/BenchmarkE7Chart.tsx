@@ -39,8 +39,8 @@ export default function BenchmarkE7Chart({ locale }: { locale: Locale }) {
   const narrative =
     tab === 'itl'
       ? ru
-        ? `Даже с включённым chunked prefill (8 192) холодный 32K-запрос раз в 2 с увеличивает p99 ITL соседей в ${itlSpike} раз (до 574,4 мс). Тёплый APC срезает хвост на ${itlDrop}%.`
-        : `Even with chunked prefill (8,192), a cold 32K arrival every 2 s spikes neighbor ITL p99 by ${itlSpike}× (to 574.4 ms). Warm APC cuts that tail by ${itlDrop}%.`
+        ? `При нагрузке ~82% GPU от холодного 32K prefill (бюджет 8 192) p99 ITL соседей вырастает в ${itlSpike} раз (до 574,4 мс). Тёплый APC срезает хвост на ${itlDrop}% (до 17,2 мс — в 2,3 раза выше контроля).`
+        : `At ~82% GPU prefill load (8,192 chunk budget), cold 32K arrivals spike neighbor ITL p99 ${itlSpike}× (to 574.4 ms). Warm APC cuts that tail by ${itlDrop}% (to 17.2 ms — still 2.3× above control).`
       : tab === 'throughput'
         ? ru
           ? `На холодном 32K трафике генерация фоновых потоков проседает на 83,5%. С тёплым префиксом пропускная способность восстанавливается в ${tpGain} раза.`
@@ -111,9 +111,9 @@ export default function BenchmarkE7Chart({ locale }: { locale: Locale }) {
           </dd>
         </div>
         <div>
-          <dt>{ru ? 'Фон TTFT p95 (B→C)' : 'BG TTFT p95 (B→C)'}</dt>
+          <dt>{ru ? '32K TTFT p50 (B→C)' : '32K TTFT p50 (B→C)'}</dt>
           <dd>
-            {fmt(cold.bg_ttft_summary.p95_ms)} → {fmt(warm.bg_ttft_summary.p95_ms)} {unit}
+            {fmt(cold.pf_ttft_summary!.p50_ms)} → {fmt(warm.pf_ttft_summary!.p50_ms)} {unit}
           </dd>
         </div>
         <div>
@@ -132,7 +132,7 @@ export default function BenchmarkE7Chart({ locale }: { locale: Locale }) {
                 <th>{ru ? 'Сценарий' : 'Condition'}</th>
                 <th>{ru ? 'Фон ITL p95/p99' : 'BG ITL p95/p99'}</th>
                 <th>Prom ITL p99</th>
-                <th>{ru ? 'Фон TTFT p95' : 'BG TTFT p95'}</th>
+                <th>{ru ? 'Фон. запросов' : 'BG reqs'}</th>
                 <th>{ru ? 'Токены' : 'Gen tok'}</th>
               </tr>
             </thead>
@@ -154,7 +154,7 @@ export default function BenchmarkE7Chart({ locale }: { locale: Locale }) {
                     {fmt(c.bg_itl_summary.p95_ms)} / {fmt(c.bg_itl_summary.p99_ms)} {unit}
                   </td>
                   <td>{ms(c.prometheus_deltas.itl_approx_p99_ms ?? 0)}</td>
-                  <td>{ms(c.bg_ttft_summary.p95_ms)}</td>
+                  <td>{fmt(c.bg_completed, 0)}</td>
                   <td>{fmt(c.prometheus_deltas.generation_tokens_total, 0)}</td>
                 </tr>
               ))}

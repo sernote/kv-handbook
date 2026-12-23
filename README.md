@@ -14,6 +14,7 @@ An interactive engineering reference on LLM **Prefix & KV Caching** — from 4 K
 - **3 reproducible GPU benchmarks** measured on **NVIDIA RTX PRO 6000 Blackwell (95 GiB)** (`vLLM 0.35.0`)
 - **Instant search (`⌘K` / `Ctrl+K`)** across chapters, sections, labs, and anti-pattern rules
 - **Print-friendly light layout** that preserves active simulator settings and expands margin notes
+- **Agent-ready progressive disclosure** via [`/llms.txt`](https://notevskii.tech/kv-handbook/llms.txt), clean Markdown chapters (`index.md`), reference sheets (`providers.md`, `anti-patterns.md`, `benchmarks.md`), and [`/en/agent/`](https://notevskii.tech/kv-handbook/en/agent/)
 
 ---
 
@@ -22,8 +23,8 @@ An interactive engineering reference on LLM **Prefix & KV Caching** — from 4 K
 | Part | Chapter | Key Interactive Labs & Benchmarks |
 |---|---|---|
 | **0** | [The Map: Five Cache Planes & The Applicability Gate](https://notevskii.tech/kv-handbook/en/chapters/00-map/) | Cache bill breakdown, decode vs prefix vs response reuse, five cache planes |
-| **1** | [Silicon, Attention & Model–KV Co-Design](https://notevskii.tech/kv-handbook/en/chapters/01-silicon-attention/) | Causal mask, MHA/GQA/MQA storage, **Experiment E6** (`2.00×` FP8 KV capacity on `Qwen3-4B-2507`, predicted **`832`-token** hybrid block cliff on `Qwen3.8-27B`) |
-| **2** | [Inside the Serving Engine: Single-Node KV Reuse](https://notevskii.tech/kv-handbook/en/chapters/02-engine-kv/) | **KV Block Hash Chain vs RadixAttention Simulator**, **Experiment E1** (`238.1×` at 64K: `4,986.4 → 20.9 ms`), **Experiment E7** (online `vllm serve` ITL p99 `−97%`), Drylay timestamp sim |
+| **1** | [Silicon, Attention & Model–KV Co-Design](https://notevskii.tech/kv-handbook/en/chapters/01-silicon-attention/) | Causal mask, MHA/GQA/MQA storage, **Experiment E6** (`2.00×` FP8 KV capacity on `Qwen3-4B-2507`, predicted & confirmed **`832`-token** hybrid block cliff on `Qwen3.8-27B`) |
+| **2** | [Inside the Serving Engine: Single-Node KV Reuse](https://notevskii.tech/kv-handbook/en/chapters/02-engine-kv/) | **KV Block Hash Chain vs RadixAttention Simulator**, **Experiment E1** (`238.1×` offline single-request speedup at 64K: `4,986.4 → 20.9 ms`), **Experiment E7** (online `vllm serve` ITL p99 `−97%`), Drylay timestamp sim |
 | **3** | [The Memory Hierarchy & Storage–Model Co-Design](https://notevskii.tech/kv-handbook/en/chapters/03-memory-hierarchy-mflashkv/) | **Offload vs Recompute Roofline Simulator**, `MFlashKV` 4 KiB NVMe page diagram |
 | **4** | [Distributed Serving, PD Disaggregation & Routing](https://notevskii.tech/kv-handbook/en/chapters/04-distributed-routing-dualpath/) | **Multi-Replica Routing & Eviction Simulator**, Drylay session affinity sim, `DualPath` dual-path KV read diagram |
 | **5** | [Managed Providers, Gateways & Wrapper Traps](https://notevskii.tech/kv-handbook/en/chapters/05-providers-wrappers/) | **20-Surface Provider, Wrapper & Engine Matrix**, **Usage JSON Inspector** |

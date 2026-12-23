@@ -50,17 +50,26 @@ Test your intuition below: **`1× NVIDIA H100 SXM`**, **`Qwen3-8B BF16`**, **`16
 
 1. **`1× H100` + `Qwen3-8B BF16` + `S3 (2.5 GB/s)` at `16K`:** recompute (`~632 ms`) beats S3 restore (`~991 ms`). Because every read is slower than recomputing, raising `R` from `1×` to `20×` deepens the net balance `R × (T_recompute − T_read) − T_write` from **`−1.76 s`** down to **`−8.59 s`**.
 2. **Switch the model to `Kimi-K3.1-Pro` (`27 KiB/tok`) or `DeepSeek-V4.1-Flash` and the tier to `Host CPU DRAM` (`32K`):** offload wins cleanly across the entire curve.
-3. **Drag `R` down to `1×` on fast DRAM:** even when restore beats recompute, write-once churn can eat back the gain — keep this equation in mind, because Part 7 solves the exact same balance in dollars.
+3. **Drag `R` down to `0×` on fast DRAM:** at `R = 1×`, fast DRAM already covers the write across all preset combos; dragging `R` to `0×` (written once and evicted before any reuse) leaves pure offload loss (`−T_write`). Keep the critical-path nuance in mind: `R × (T_recompute − T_read) − T_write` tracks *amortized I/O and cluster cost*; when async DMA hides `T_write` off the critical path, single-request TTFT sees only `T_recompute − T_read`, while memory bandwidth and SSD wear still pay for every unused write.
 
 </div>
 </details>
+
+**Model vs live silicon (E1 validation):** plugging `Qwen3-4B-Instruct-2507` (`N = 4B`, `L = 36`, `d = 4,096`) into `calcRecomputeMs` at `359 TFLOPS` effective throughput matches our Blackwell E1 32K single-token drift curve closely:
+
+| Edit position on 32K | Roofline model | Measured E1 (`p50`) |
+|---|---|---|
+| `25%` (`8,192` cached) | `1,381 ms` | `1,395 ms` |
+| `50%` (`16,384` cached) | `1,032 ms` | `1,045 ms` |
+| `75%` (`24,576` cached) | `572 ms` | `590 ms` |
+| `95%` (`31,104` cached) | `127 ms` | `162 ms` |
 
 ## Case Study: MiniMax MFlashKV (Storage–Model Co-Design)
 
 Standard KV offloading treats the model and the SSD as two unrelated layers, which leads to tiny unaligned random reads, Linux VFS overhead, and GPU stalls. **MiniMax MFlashKV** <Cite id="mflashkv" locale="en" /> solves million-token contexts by co-designing quantized KV layout, sparse attention, and direct NVMe I/O:
 
 - **4 KiB NVMe page alignment:** instead of storing separate full K and V heads, all 128 query heads share **one 256-dimensional FP8 vector per token** (64 dimensions for RoPE and 192 dimensions for value without separate K/V storage). Sixteen tokens therefore pack into `16 × 256 × 1 B (FP8) = 4,096 B` — one native 4 KiB SSD page per layer, eliminating read amplification.
-- **Tiered residency:** GPU HBM keeps the index, initial attention-sink blocks, the recent sliding window, and hot prefill prefixes; cold long-context history lives on local NVMe and is fetched selectively during sparse decode.
+- **Tiered residency:** GPU HBM keeps the index, initial attention-sink blocks, the recent sliding window, and hot prefill prefixes; cold long-context history lives on a disaggregated NVMe SSD pool accessed over RDMA and is fetched selectively during sparse decode.
 - **Two-layer predictive lookahead:** co-designed with sparse attention (`MSA2`), the runtime predicts which cold blocks layer $l+2$ will need and prefetches them while layer $l$ computes — hiding I/O latency whenever the NVMe fetch finishes inside the compute window.
 - **GPU-driven async NVMe I/O:** bypasses CPU scheduling and the Linux VFS stack.
 

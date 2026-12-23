@@ -55,5 +55,5 @@ Living bibliography for **The Prefix & KV Caching Handbook**, mapping public aut
 - **Conference Talk Aggregator** — [giftsofprometheus.com/agent](https://giftsofprometheus.com/agent) (AI Engineer, BAAI, Yunqi talks & transcripts).
 
 ### Part 7 — Security, Economics & The Cache Clinic
-- **Timing Side-Channels:** *PROMPTPEEK* (NDSS 2025), *Auditing Prompt Caching in Language Model APIs* (arXiv:2502.07776), *EarlyBird*, *InputSnatch*, *PrefixWall*.
-- **Defenses:** *KVGov* (cryptographic per-principal salts), vLLM `cache_salt`, ZDR & data residency boundaries.
+- **Timing Side-Channels:** *PROMPTPEEK* (NDSS 2025), *Auditing Prompt Caching in Language Model APIs* (arXiv:2502.07776), *EarlyBird*, *InputSnatch*.
+- **Defenses:** *CacheSolidarity* (`arXiv:2603.10726`), *KVGov* (`arXiv:2608.09225`, evaluated in simulation), vLLM `cache_salt`, ZDR & data residency boundaries.

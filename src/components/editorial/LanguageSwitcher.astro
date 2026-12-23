@@ -1,10 +1,10 @@
 ---
 import type { Locale } from '@/i18n';
-import { chapterUrl, localeHome } from '@/lib/paths';
-interface Props { locale: Locale; chapterSlug?: string }
-const { locale, chapterSlug } = Astro.props;
+import { chapterUrl, localeHome, withBase } from '@/lib/paths';
+interface Props { locale: Locale; chapterSlug?: string; agentPage?: boolean }
+const { locale, chapterSlug, agentPage } = Astro.props;
 const target = locale === 'en' ? 'ru' : 'en';
-const link = chapterSlug ? chapterUrl(target, chapterSlug) : localeHome(target);
+const link = agentPage ? withBase(`/${target}/agent/`) : chapterSlug ? chapterUrl(target, chapterSlug) : localeHome(target);
 ---
 
 <a href={link} hreflang={target} lang={target} data-lang-switcher class="language-link"

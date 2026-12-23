@@ -5,17 +5,17 @@
   "providers_count": 20,
   "clinic_steps_count": 6,
   "file_hashes": {
-    "references/rules.json": "a4b6b789c2111a052aed00863da62f826405da1521e1a5fdbf028922d12a8181",
-    "references/openai.md": "de60ddbe328911ed40371a298fb65ad03f1c5edc0d2481e4f3cf431505ead1b9",
-    "references/anthropic.md": "05fc41833f84079d53d7b49b9ea49fd74a4c5dc78d37edb52ad5956584e3cd9d",
-    "references/gemini.md": "4949e54f609f4956b652320ed01d6ba5fbb778de546b282ecea93a77e2240978",
-    "references/bedrock.md": "6c25fabb9cb7b64e81af163de394bba6584f7b89a9500e23a3b1e9d00e47789f",
-    "references/azure-openai.md": "d0566c357c478afcedbfac8647d0e6865e3fca6179a199f55aad6bb0688c5421",
+    "references/rules.json": "833006f1e3fca810d2fcc4efb7cbea9993601f788915027baf6ea69e6bc76afb",
+    "references/openai.md": "f786f9e1bb81ea23ed3259c74a5afbd82823a8e1049f48df5125a9f179676217",
+    "references/anthropic.md": "4d8ab197c3a23ed7d25348bcbc6ac2df95a15b17103d06bbcf0ed1ca1eee91e9",
+    "references/gemini.md": "6959bc146577ac86c54510496026e728762d98886a11f4fa92c69a8a15700d5a",
+    "references/bedrock.md": "79aa57b88daf720a26c9caee52aab9893ecb8db8bbdedf9d03c714868e16e4e4",
+    "references/azure-openai.md": "c0dfa82c79ffe1ef7b2b155729e26b047e652628d8cddc5cc2f2e390de3eeaf0",
     "references/openrouter.md": "0e5d5bf5294e86f7847632a411993d762f293cd90fa6a8fb76b23a0e603223af",
     "references/deepseek.md": "aa641ab35733daa02db7f1baf5505f833f2a48243312bc3353d59bdb44f7c501",
     "references/moonshot.md": "6e2ae9ec3cd314a2cee88dbe211ee950a320a793ec53e2cd053600d32e3e19b5",
     "references/qwen.md": "205629ac2096b757748631410c4b619e418e696a97f1b071e2da73fc558d9975",
-    "references/minimax.md": "6924a2e72d2ed4cc9d0c017028d870479e3dcb6e62e6711169ef28dcc6e6b157",
+    "references/minimax.md": "87f756e79a3bdf68992a62033d848129b0405e3e2766842705ce7fdec61e05a3",
     "references/mistral.md": "79a205f88f2492f5a83af25f1f35bcd7de638b91d6b8dece0d819f9906d771da",
     "references/xai.md": "3dcba159f00cc48681abc38affa22c0ba898a037896eace8fb4d0730e36b4f61",
     "references/tencent.md": "3a68183838aeea08efd0a3736aab3d2a0f3839211803615eee01cdb5a6515a8d",
@@ -27,5 +27,5 @@
     "references/vercel-ai-sdk.md": "bb7726282ac23f19fbce2332146ff46b7d89d52a2ca600bb0407ea0998f3d833",
     "references/mastra.md": "7ada6a4ed4bb16d1f6022a421f055548362526428f90d59e253999e954fffe55"
   },
-  "synced_at": "2026-12-08T19:09:21.964Z"
+  "synced_at": "2026-12-23T08:49:45.140Z"
 }

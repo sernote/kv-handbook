@@ -85,9 +85,9 @@ export const CITATIONS: Citation[] = [
     id: 'mflashkv',
     authors: 'MiniMax',
     year: '2026',
-    title: 'MiniMax-M4: Scaling Model Intelligence Under Compute Constraints (MFlashKV)',
-    url: 'https://arxiv.org/abs/2612.11484',
-    noteEn: '4 KiB NVMe SSD page alignment via shared 256-dim FP8 KV vector + 2-layer sparse lookahead prefetch.',
+    title: 'MFlashKV: Disaggregated NVMe KV-Cache Offloading for Million-Token Inference (MiniMax-M4)',
+    url: 'https://arxiv.org/abs/2612.09588',
+    noteEn: '4 KiB NVMe SSD page alignment via shared 256-dim FP8 KV vector over RDMA + 2-layer sparse lookahead prefetch.',
     noteRu: 'Выравнивание под 4 KiB страницы NVMe через общий 256-мерный вектор FP8 + lookahead на 2 слоя вперёд.',
   },
   {

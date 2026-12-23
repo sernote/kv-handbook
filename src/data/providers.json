@@ -8,7 +8,7 @@
       "mode": "both",
       "source_ref": "references/openai.md",
       "last_reviewed": "2026-12-08",
-      "source_sha256": "de60ddbe328911ed40371a298fb65ad03f1c5edc0d2481e4f3cf431505ead1b9",
+      "source_sha256": "f786f9e1bb81ea23ed3259c74a5afbd82823a8e1049f48df5125a9f179676217",
       "official_doc_url": "https://developers.openai.com/api/docs/guides/prompt-caching",
       "notes_en": "1,024-token floor on GPT-5.6+; Chat (prompt_tokens_details) vs Responses (input_tokens_details), GPT-5.6+ prompt_cache_options.ttl (30m 1.25×, 12h 2.5×) vs legacy pre-5.6 prompt_cache_retention (24h), prompt_cache_key for routing affinity/accounting (not machine pinning), and configuration_update for AP-15.",
       "notes_ru": "Порог 1 024 токена на GPT-5.6+; Chat (prompt_tokens_details) и Responses (input_tokens_details), на GPT-5.6+ prompt_cache_options.ttl (30m 1,25×, 12h 2,5×) против legacy prompt_cache_retention (24h до 5.6), prompt_cache_key для routing affinity и учёта (без жёсткого пина к узлу), configuration_update против AP-15."
@@ -20,7 +20,7 @@
       "mode": "both",
       "source_ref": "references/anthropic.md",
       "last_reviewed": "2026-12-08",
-      "source_sha256": "05fc41833f84079d53d7b49b9ea49fd74a4c5dc78d37edb52ad5956584e3cd9d",
+      "source_sha256": "4d8ab197c3a23ed7d25348bcbc6ac2df95a15b17103d06bbcf0ed1ca1eee91e9",
       "official_doc_url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
       "notes_en": "Explicit cache_control breakpoints and top-level cache_control automatic mode, 5m (1.25×) / 1h (2×) writes, model-specific read rates (Opus/Sonnet 5.5 0.05×, Haiku 5.5 0.1×, Fable 5.2 0.025×), additive usage counters, 20-position lookback boundary, and per-message output_config.effort (mid-conversation-output-config-2026-07-01).",
       "notes_ru": "Явные точки cache_control и авторежим через верхнеуровневый cache_control, запись 5m (1,25×) / 1h (2×), скидка чтения зависит от модели (Opus/Sonnet 5.5 0,05×, Haiku 5.5 0,1×, Fable 5.2 0,025×), раздельные счётчики usage, порог 20 позиций lookback и per-message output_config.effort (mid-conversation-output-config-2026-07-01)."
@@ -32,7 +32,7 @@
       "mode": "both",
       "source_ref": "references/gemini.md",
       "last_reviewed": "2026-10-07",
-      "source_sha256": "4949e54f609f4956b652320ed01d6ba5fbb778de546b282ecea93a77e2240978",
+      "source_sha256": "6959bc146577ac86c54510496026e728762d98886a11f4fa92c69a8a15700d5a",
       "official_doc_url": "https://ai.google.dev/gemini-api/docs/caching",
       "notes_en": "Gemini 4 and Interactions API use implicit caching (usage.total_cached_tokens inside total_input_tokens); supported generateContent models also offer explicit Context Caching objects with TTL/storage billing (usageMetadata.cachedContentTokenCount inside promptTokenCount).",
       "notes_ru": "Gemini 4 и Interactions API используют автоматический кэш (usage.total_cached_tokens внутри total_input_tokens); поддерживаемые модели generateContent также дают явные объекты Context Caching с оплатой хранения (usageMetadata.cachedContentTokenCount внутри promptTokenCount)."
@@ -44,7 +44,7 @@
       "mode": "both",
       "source_ref": "references/bedrock.md",
       "last_reviewed": "2026-10-06",
-      "source_sha256": "6c25fabb9cb7b64e81af163de394bba6584f7b89a9500e23a3b1e9d00e47789f",
+      "source_sha256": "79aa57b88daf720a26c9caee52aab9893ecb8db8bbdedf9d03c714868e16e4e4",
       "official_doc_url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html",
       "notes_en": "Converse uses cachePoint, native Claude InvokeModel uses cache_control, and Amazon Nova also offers implicit latency reuse; verify model, region, and cross-region inference profile separately from direct vendor APIs.",
       "notes_ru": "Converse использует cachePoint, нативный Claude InvokeModel — cache_control, а Amazon Nova также поддерживает автоматическое переиспользование; сверять модель, регион и cross-region профиль отдельно от прямых API."
@@ -56,7 +56,7 @@
       "mode": "both",
       "source_ref": "references/azure-openai.md",
       "last_reviewed": "2026-09-12",
-      "source_sha256": "d0566c357c478afcedbfac8647d0e6865e3fca6179a199f55aad6bb0688c5421",
+      "source_sha256": "c0dfa82c79ffe1ef7b2b155729e26b047e652628d8cddc5cc2f2e390de3eeaf0",
       "official_doc_url": "https://learn.microsoft.com/en-us/azure/ai-services/openai/how-to/prompt-caching",
       "notes_en": "Deployment- and region-scoped caching: GPT-5.6 Standard supports explicit breakpoints, GPT-5.6 Provisioned (PTU) uses automatic caching, and GPT-6+ PTU supports breakpoints with capacity accounting; deployment geography governs data residency.",
       "notes_ru": "Кэширование привязано к deployment и региону: GPT-5.6 Standard поддерживает явные точки, GPT-5.6 Provisioned (PTU) — автоматический режим, GPT-6+ PTU — явные точки с учётом в capacity; география deployment задаёт границу data residency."
@@ -116,7 +116,7 @@
       "mode": "both",
       "source_ref": "references/minimax.md",
       "last_reviewed": "2026-09-12",
-      "source_sha256": "6924a2e72d2ed4cc9d0c017028d870479e3dcb6e62e6711169ef28dcc6e6b157",
+      "source_sha256": "87f756e79a3bdf68992a62033d848129b0405e3e2766842705ce7fdec61e05a3",
       "official_doc_url": "https://platform.minimax.io/docs",
       "notes_en": "OpenAI/Anthropic-compatible endpoints with prefix caching; research also pioneered MFlashKV 4 KiB NVMe page-aligned KV offloading.",
       "notes_ru": "OpenAI/Anthropic-совместимые эндпоинты с префикс-кэшем; команда также опубликовала исследовательскую архитектуру MFlashKV с выравниванием KV под 4 КиБ страницы NVMe."

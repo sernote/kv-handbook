@@ -58,20 +58,24 @@ export default function OffloadRooflineSimulator({ locale }: { locale: Locale })
   const delta = time(Math.abs(result.recomputeMs - result.restoreMs));
   const crossover = result.crossoverTokens === null ? undefined : result.crossoverTokens / 1024;
   const label = ru
-    ? `При ${size}K ${faster ? 'чтение' : 'пересчёт'} быстрее на ${delta}. ${
-        net > 0
-          ? 'Затраты на запись окупились.'
-          : faster
-            ? 'Пока выгода от чтения не покрывает запись.'
-            : 'Каждое повторное чтение увеличивает потери.'
-      }`
-    : `At ${size}K, ${faster ? 'restoring KV' : 'recomputation'} is faster by ${delta}. ${
-        net > 0
-          ? 'The write pays for itself.'
-          : faster
-            ? 'The reads do not yet pay for the write.'
-            : 'Each additional read increases the loss.'
-      }`;
+    ? reads === 0
+      ? `При R = 0× запись (${time(result.writeMs)}) не используется ни разу — чистая потеря на выгрузку.`
+      : `При ${size}K ${faster ? 'чтение' : 'пересчёт'} быстрее на ${delta}. ${
+          net > 0
+            ? 'Затраты на запись окупились.'
+            : faster
+              ? 'Пока выгода от чтения не покрывает запись.'
+              : 'Каждое повторное чтение увеличивает потери.'
+        }`
+    : reads === 0
+      ? `At R = 0×, the write (${time(result.writeMs)}) is never reused — pure offload overhead.`
+      : `At ${size}K, ${faster ? 'restoring KV' : 'recomputation'} is faster by ${delta}. ${
+          net > 0
+            ? 'The write pays for itself.'
+            : faster
+              ? 'The reads do not yet pay for the write.'
+              : 'Each additional read increases the loss.'
+        }`;
   return (
     <FigureStage
       id="sim-roofline"
@@ -188,7 +192,7 @@ export default function OffloadRooflineSimulator({ locale }: { locale: Locale })
         </label>
         <label>
           {ru ? 'Чтений на запись · R' : 'Reads per write · R'} <b>{reads}×</b>
-          <input type="range" min="1" max="20" value={reads} onChange={(e) => setReads(+e.target.value)} />
+          <input type="range" min="0" max="20" value={reads} onChange={(e) => setReads(+e.target.value)} />
         </label>
       </div>
       <div className="time-equation" aria-live="polite">

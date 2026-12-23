@@ -158,8 +158,8 @@
       "default_severity": "medium",
       "summary": "Смена уровня effort или reasoning между запросами одного кэшируемого диалога.",
       "search": "reasoning.effort, reasoning_effort, output_config.effort, thinking budget_tokens, configuration_update, role system output_config.",
-      "fix": "Держать request-level effort/thinking постоянным; в стандартном single-agent gpt-6/gpt-6-astra/gpt-6-sol/gpt-6-luna/gpt-6.1-sol добавлять элемент configuration_update; в claude-fable-5-2/claude-mythos-5-2/Fable 5.1/Mythos 5.1/Opus 5/claude-opus-5-5/claude-sonnet-5-5/claude-haiku-5-5 добавлять сообщение role: system только с effort и beta-заголовком mid-conversation-output-config; на claude-sonnet-5-5/claude-haiku-5-5 менять effort только при adaptive thinking.",
-      "avoid": "Переключать верхнеуровневый effort на каждом шаге, применять configuration_update в pro mode или на неподдерживаемых моделях, отправлять per-message output_config моделям без его поддержки, менять per-message effort в режимах between_tools (claude-sonnet-5-5) или disabled thinking (claude-haiku-5-5), либо считать смену effort бесплатной без подтверждения в cache-read телеметрии.",
+      "fix": "Держать request-level effort/thinking постоянным; в стандартном single-agent gpt-6/gpt-6-astra/gpt-6-sol/gpt-6-luna/gpt-6.1-sol добавлять элемент configuration_update (другие GPT-6+/алиасы: не подтверждено); в claude-fable-5-2/claude-mythos-5-2/Fable 5.1/Mythos 5.1/Opus 5/claude-opus-5-5/claude-sonnet-5-5/claude-haiku-5-5 добавлять сообщение role: system только с effort (beta-заголовок mid-conversation-output-config).",
+      "avoid": "Переключать верхнеуровневый effort на каждом шаге; применять configuration_update в pro mode или на моделях до GPT-6; отправлять per-message effort моделям вне списка либо менять его в режимах between_tools (Sonnet 5.5) и disabled thinking (Haiku 5.5) — менять effort только при adaptive thinking; считать смену effort бесплатной без подтверждения в cache-read телеметрии.",
       "validation": "Поля чтения кэша сохраняются на следующем шаге после изменения; usage разбит по уровню effort и типу изменения."
     }
   ]

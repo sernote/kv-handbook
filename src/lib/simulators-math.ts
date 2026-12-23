@@ -214,11 +214,12 @@ export function runRoutingSim(
   for (let i = 0; i < totalReqs; i++) {
     const arrivalMs = i * 85;
     if (workload === 'shared-system') {
-      const prefix = i % 2 === 0 ? 'sys-coding' : 'sys-support';
+      const prefix = hashStr(`req-${i}`) % 2 === 0 ? 'sys-coding' : 'sys-support';
       requests.push({ session: `sess-${i}`, prefix, arrivalMs });
     } else if (workload === 'multi-turn') {
-      // 20 concurrent dialogues so 4 replicas × 3 tight slots = 12 < 20 genuinely hits Eviction Cliff
-      const dlg = i % 20;
+      // 19 concurrent dialogues (prime, coprime to 2/4/8 replicas) so round-robin doesn't accidentally act sticky,
+      // while 4 replicas × 3 tight slots = 12 < 19 still genuinely hits Eviction Cliff
+      const dlg = i % 19;
       requests.push({ session: `dlg-${dlg}`, prefix: `dlg-${dlg}`, arrivalMs });
     } else {
       const isHot = i % 10 < 7;

@@ -1,6 +1,6 @@
 ---
 import { ArrowUpRight, Layers } from 'lucide-react';
-import { chapterUrl, localeHome } from '@/lib/paths';
+import { chapterUrl, localeHome, withBase } from '@/lib/paths';
 import { partId, practices } from '@/lib/contents';
 import { t, type Locale } from '@/i18n';
 interface Props {
@@ -17,6 +17,7 @@ const ru = locale === 'ru';
 const dict = t(locale);
 const Heading = standalone ? 'h1' : 'h2';
 const labs = practices.filter(p => p.part === partNumber);
+const mdHref = withBase(`/${locale}/chapters/${chapterSlug}/index.md`);
 ---
 <header class="opener">
   <div class="opener-meta">
@@ -24,9 +25,14 @@ const labs = practices.filter(p => p.part === partNumber);
       {dict.ui.partPrefix} {partId(partNumber)}
       {status !== 'complete' && <span>{dict.status[status]}</span>}
     </span>
-    <a href={standalone ? localeHome(locale) + '#part-' + partNumber : chapterUrl(locale, chapterSlug)}>
-      {standalone ? (ru ? 'Вся книга' : 'Full book') : (ru ? 'Отдельная страница' : 'Standalone chapter')} <ArrowUpRight size={15} />
-    </a>
+    <div style="display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+      <a href={mdHref} title={ru ? 'Открыть чистый Markdown для AI-агента' : 'Open clean Markdown for AI agents'}>
+        Markdown
+      </a>
+      <a href={standalone ? localeHome(locale) + '#part-' + partNumber : chapterUrl(locale, chapterSlug)}>
+        {standalone ? (ru ? 'Вся книга' : 'Full book') : (ru ? 'Отдельная страница' : 'Standalone chapter')} <ArrowUpRight size={15} />
+      </a>
+    </div>
   </div>
   <Heading>{title}</Heading>
   <p>{subtitle}</p>

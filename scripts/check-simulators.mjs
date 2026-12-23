@@ -39,6 +39,11 @@ assert(!ex1.offloadWins, `Roofline Ex1 (H100 + Qwen3-8B + S3 @ 16K): expected re
 const ex2 = mod.calcRoofline('h100', 'kimi-k31-pro', 'dram-pcie', 32768, 6);
 assert(ex2.offloadWins, `Roofline Ex2 (H100 + Kimi-K3.1-Pro + DRAM @ 32K): expected offload to win`);
 
+const ex3zero = mod.calcRoofline('h100', 'kimi-k31-pro', 'dram-pcie', 32768, 0);
+assert(
+  ex3zero.amortizedNetSavingsMs < 0 && Math.abs(ex3zero.amortizedNetSavingsMs + ex3zero.writeMs) < 1e-6,
+  `Roofline R=0: expected netSavings == -writeMs (${(-ex3zero.writeMs).toFixed(1)}ms), got ${ex3zero.amortizedNetSavingsMs.toFixed(1)}ms`,
+);
 const ex3a = mod.calcRoofline('h100', 'kimi-k31-pro', 'dram-pcie', 32768, 1);
 const ex3b = mod.calcRoofline('h100', 'kimi-k31-pro', 'dram-pcie', 32768, 10);
 assert(ex3b.amortizedNetSavingsMs > ex3a.amortizedNetSavingsMs, 'Roofline Ex3: reuseCount slider must change amortizedNetSavingsMs');
@@ -86,12 +91,24 @@ for (const run of [hotPure, hotQueue, hotRoundRobin]) {
   }
 }
 
+const sharedRr = mod.runRoutingSim('round-robin', 8, 'shared-system', 'balanced');
 const sharedPrefix = mod.runRoutingSim('prefix-queue', 8, 'shared-system', 'balanced');
-assert(sharedPrefix.hitRatePct > sharedSticky.hitRatePct, `Shared System (N=8): Prefix+Queue (${sharedPrefix.hitRatePct}%) should beat Sticky (${sharedSticky.hitRatePct}%)`);
+const sharedPure = mod.runRoutingSim('prefix-pure', 8, 'shared-system', 'balanced');
+assert(
+  sharedRr.hitRatePct === 75 && sharedPrefix.hitRatePct === 88 && sharedPure.hitRatePct === 97,
+  `Shared System (N=8): expected RR=75%, Prefix+Queue=88%, Prefix-Pure=97%, got ${sharedRr.hitRatePct}/${sharedPrefix.hitRatePct}/${sharedPure.hitRatePct}`,
+);
+
+const mtRr = mod.runRoutingSim('round-robin', 4, 'multi-turn', 'balanced');
+const mtQueue = mod.runRoutingSim('prefix-queue', 4, 'multi-turn', 'balanced');
+assert(
+  mtRr.hitRatePct === 0 && mtQueue.hitRatePct === 66 && mtQueue.p99 === 1620,
+  `Multi-Turn (N=4, balanced): expected RR=0% and Prefix+Queue=66%/1620ms, got RR=${mtRr.hitRatePct}%, PQ=${mtQueue.hitRatePct}%/${mtQueue.p99}ms`,
+);
 
 for (const pol of ['round-robin', 'sticky-session', 'prefix-pure', 'prefix-queue']) {
   const cliff = mod.runRoutingSim(pol, 4, 'multi-turn', 'tight');
-  assert(cliff.totalEvictions > 0, `Eviction Cliff (20 dialogues, 4x3=12 slots): ${pol} should have evictions > 0, got ${cliff.totalEvictions}`);
+  assert(cliff.totalEvictions > 0, `Eviction Cliff (19 dialogues, 4x3=12 slots): ${pol} should have evictions > 0, got ${cliff.totalEvictions}`);
 }
 
 // 3. Phase 3 Simulator checks (Agent Loop, Honest ROI, Prefix Clinic)

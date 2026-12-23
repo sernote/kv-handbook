@@ -30,8 +30,7 @@ export default function ProviderMatrixWidget({ locale }: { locale: Locale }) {
   ];
   const q = query.toLowerCase().trim();
   const filtered = plane !== 'all' || mode !== 'all' || !!q;
-  const visible = providers.filter((p) => {
-    if (!filtered && !all && !core.has(p.id)) return false;
+  const matched = providers.filter((p) => {
     if (plane !== 'all' && p.plane !== plane) return false;
     if (mode !== 'all' && p.mode !== mode && p.mode !== 'both') return false;
     const words =
@@ -46,6 +45,7 @@ export default function ProviderMatrixWidget({ locale }: { locale: Locale }) {
         .includes(q)
     );
   });
+  const visibleCount = filtered || all ? matched.length : matched.filter((p) => core.has(p.id)).length;
   const reset = () => {
     setPlane('all');
     setMode('all');
@@ -85,7 +85,7 @@ export default function ProviderMatrixWidget({ locale }: { locale: Locale }) {
         locale={locale}
         query={query}
         onInput={setQuery}
-        count={visible.length}
+        count={visibleCount}
         total={providers.length}
         hint={ru ? 'Имя, режим, поле usage' : 'Name, parameter or usage field'}
       />
@@ -112,8 +112,14 @@ export default function ProviderMatrixWidget({ locale }: { locale: Locale }) {
         <span>{auto}</span>
         <span>{explicit}</span>
       </div>
-      {visible.map((p) => (
-        <details className="provider-item" key={p.id} open={notes || (!!q && visible.length === 1)}>
+      {matched.map((p) => {
+        const isExtra = !filtered && !all && !core.has(p.id);
+        return (
+          <details
+            className={isExtra ? 'provider-item is-extra' : 'provider-item'}
+            key={p.id}
+            open={notes || (!!q && matched.length === 1)}
+          >
           <summary>
             <span>{p.name}</span>
             {p.mode === 'engine' ? (
@@ -145,9 +151,10 @@ export default function ProviderMatrixWidget({ locale }: { locale: Locale }) {
             </div>
           </div>
         </details>
-      ))}
-      {!visible.length && <NoMatches locale={locale} reset={reset} />}
-      {visible.length > 0 && !filtered && (
+        );
+      })}
+      {!matched.length && <NoMatches locale={locale} reset={reset} />}
+      {matched.length > 0 && !filtered && (
         <button type="button" className="directory-more" onClick={() => setAll(!all)}>
           {all
             ? ru

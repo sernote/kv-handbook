@@ -18,7 +18,8 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "npm run sync:check && npm run check:i18n && npm run check:simulators && npx tsc --noEmit && astro build",
+    "build": "npm run sync:check && npm run check:i18n && npm run check:simulators && npx tsc --noEmit && astro build && npm run build:agent",
+    "build:agent": "node scripts/generate-agent-docs.mjs",
     "preview": "astro preview",
     "sync:skill": "node scripts/sync-skill-data.mjs",
     "sync:check": "node scripts/sync-skill-data.mjs --check",

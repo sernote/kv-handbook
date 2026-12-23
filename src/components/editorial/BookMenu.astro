@@ -9,8 +9,8 @@ import rulesRu from '@/data/synced/rules.ru.json';
 import LanguageSwitcher from './LanguageSwitcher.astro';
 import ThemeToggle from './ThemeToggle';
 
-interface Props { locale: Locale; chapterSlug?: string }
-const { locale, chapterSlug } = Astro.props;
+interface Props { locale: Locale; chapterSlug?: string; agentPage?: boolean }
+const { locale, chapterSlug, agentPage } = Astro.props;
 const ru = locale === 'ru';
 const dict = t(locale);
 const home = localeHome(locale);
@@ -87,14 +87,15 @@ const toPart = (part: number) => current?.data.partNumber === part ? '' : home;
     <nav aria-label={ru ? 'По книге' : 'Book navigation'} class="primary-nav">
       <a href={home + '#contents'}>{contents}</a>
       <button data-open-menu="labs" aria-haspopup="dialog">{lab}</button>
-      <a href={(Astro.url.pathname.includes('404') ? home : '') + '#references'}>{refs}</a>
+      <a href={(Astro.url.pathname.includes('404') || agentPage ? home : '') + '#references'}>{refs}</a>
+      <a href={withBase(`/${locale}/agent/`)}>{ru ? 'Агентам' : 'Agents'}</a>
     </nav>
     <div class="masthead-actions">
       <button data-open-menu="search" class="search-key" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
         <Search size={17} /><span>{search}</span><kbd data-shortcut>⌘ K</kbd>
       </button>
       <a class="header-icon source-code" href={github} target="_blank" rel="noopener noreferrer" aria-label={dict.site.skillCta} title={dict.site.skillCta}><GitFork size={19} /></a>
-      <LanguageSwitcher locale={locale} chapterSlug={chapterSlug} />
+      <LanguageSwitcher locale={locale} chapterSlug={chapterSlug} agentPage={agentPage} />
       <ThemeToggle client:load label={dict.ui.toggleTheme} />
       <button class="header-icon mobile-menu" data-open-menu="parts" aria-label={contents} aria-haspopup="dialog"><Menu size={21} /></button>
     </div>

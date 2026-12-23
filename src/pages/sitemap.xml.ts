@@ -14,6 +14,11 @@ export const GET: APIRoute = async ({ site }) => {
       ru: new URL(withBase('/ru/'), siteBase).toString(),
       priority: '1.0',
     },
+    {
+      en: new URL(withBase('/en/agent/'), siteBase).toString(),
+      ru: new URL(withBase('/ru/agent/'), siteBase).toString(),
+      priority: '0.7',
+    },
     ...enChapters.map((c) => ({
       en: new URL(withBase(`/en/chapters/${c.data.chapterSlug}/`), siteBase).toString(),
       ru: new URL(withBase(`/ru/chapters/${c.data.chapterSlug}/`), siteBase).toString(),

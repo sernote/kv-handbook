@@ -73,6 +73,7 @@
 .drift-bars.metric-bars > div:nth-child(2), .drift-bars.metric-bars > div:last-child { border-block: none; }
 .drift-bars.metric-bars > div:not(.fig-label):not(:last-child) { border-bottom: 1px solid var(--border-subtle); }
 .bench-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.provider-item.is-extra { display: none; }
 .drift-bars .bar { height: 18px; background: var(--blank); border-radius: 3px; }
 .drift-bars i { height: 100%; display: block; border-radius: inherit; }
 .drift-bars strong { text-align: right; font: 600 14px var(--font-mono); }
