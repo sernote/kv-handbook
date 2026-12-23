@@ -1,6 +1,6 @@
 ---
-import { ArrowUpRight, Copy, Layers } from 'lucide-react';
-import { chapterUrl, localeHome, withBase } from '@/lib/paths';
+import { ArrowUpRight, Layers } from 'lucide-react';
+import { chapterUrl, localeHome } from '@/lib/paths';
 import { partId, practices } from '@/lib/contents';
 import { t, type Locale } from '@/i18n';
 interface Props {
@@ -17,7 +17,6 @@ const ru = locale === 'ru';
 const dict = t(locale);
 const Heading = standalone ? 'h1' : 'h2';
 const labs = practices.filter(p => p.part === partNumber);
-const mdHref = withBase(`/${locale}/chapters/${chapterSlug}/index.md`);
 ---
 <header class="opener">
   <div class="opener-meta">
@@ -25,21 +24,9 @@ const mdHref = withBase(`/${locale}/chapters/${chapterSlug}/index.md`);
       {dict.ui.partPrefix} {partId(partNumber)}
       {status !== 'complete' && <span>{dict.status[status]}</span>}
     </span>
-    <div class="opener-meta-actions">
-      <button
-        type="button"
-        class="copy-ai-btn"
-        data-copy-md={mdHref}
-        data-copied={ru ? 'Скопировано' : 'Copied'}
-        aria-label={ru ? 'Скопировать главу в Markdown для ИИ' : 'Copy chapter Markdown for AI'}
-      >
-        <Copy size={14} />
-        <span>{ru ? 'Для ИИ' : 'Copy for AI'}</span>
-      </button>
-      <a href={standalone ? localeHome(locale) + '#part-' + partNumber : chapterUrl(locale, chapterSlug)}>
-        {standalone ? (ru ? 'Вся книга' : 'Full book') : (ru ? 'Отдельная страница' : 'Standalone chapter')} <ArrowUpRight size={15} />
-      </a>
-    </div>
+    <a href={standalone ? localeHome(locale) + '#part-' + partNumber : chapterUrl(locale, chapterSlug)}>
+      {standalone ? (ru ? 'Вся книга' : 'Full book') : (ru ? 'Отдельная страница' : 'Standalone chapter')} <ArrowUpRight size={15} />
+    </a>
   </div>
   <Heading>{title}</Heading>
   <p>{subtitle}</p>
@@ -48,29 +35,3 @@ const mdHref = withBase(`/${locale}/chapters/${chapterSlug}/index.md`);
     {labs.map(p => <a href={'#' + p.id}>{p[locale]}</a>)}
   </nav>}
 </header>
-
-<script>
-  document.addEventListener('click', async (e) => {
-    const btn = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('[data-copy-md]') : null;
-    if (!btn) return;
-    const mdUrl = btn.dataset.copyMd;
-    if (!mdUrl) return;
-    const span = btn.querySelector('span');
-    const prev = span?.textContent ?? '';
-    try {
-      const res = await fetch(mdUrl);
-      const text = res.ok ? await res.text() : new URL(mdUrl, location.origin).href;
-      await navigator.clipboard.writeText(text);
-    } catch {
-      try {
-        await navigator.clipboard.writeText(new URL(mdUrl, location.origin).href);
-      } catch {}
-    }
-    if (span) {
-      span.textContent = btn.dataset.copied || 'Copied';
-      setTimeout(() => {
-        if (span.textContent === (btn.dataset.copied || 'Copied')) span.textContent = prev;
-      }, 1800);
-    }
-  });
-</script>

@@ -27,11 +27,10 @@
 .reading-column { width: 100%; max-width: 884px; min-width: 0; margin-inline: auto; overflow-wrap: anywhere; }
 [data-chapter-section] { margin-bottom: clamp(64px, 8vw, 114px); }
 [data-chapter-section] + [data-chapter-section] { border-top: 1px solid var(--text-primary); padding-top: 45px; }
-.opener-meta, .opener-meta a, .opener-meta button, .opener nav, .pager a span { display: flex; align-items: center; }
+.opener-meta, .opener-meta a, .opener nav, .pager a span { display: flex; align-items: center; }
 .opener-meta { gap: 12px; justify-content: space-between; }
-.opener-meta-actions { display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.opener-meta :is(a, button) { gap: 6px; font-size: 13px; color: var(--text-muted); cursor: pointer; }
-.opener-meta :is(a, button):hover, .pager a:hover { color: var(--accent); }
+.opener-meta a { gap: 6px; font-size: 13px; color: var(--text-muted); }
+.opener-meta a:hover, .pager a:hover { color: var(--accent); }
 .opener :is(h1, h2), #references h2 {
   margin: 18px 0; font: 600 clamp(36px, 3.65vw, 53px)/1.1 var(--font-serif);
   letter-spacing: -.036em; text-wrap: balance;
@@ -149,7 +148,7 @@
   .reader { margin-top: 58px; }
   .reader.standalone { margin-top: 28px; }
   .opener :is(h1, h2), #references h2 { margin-block: 14px; font-size: clamp(30px, 7.8vw, 37px); }
-  .opener-meta :is(a, button), .opener nav { font-size: 12px; }
+  .opener-meta a, .opener nav { font-size: 12px; }
   .opener p { font-size: 16px; }
   .opener nav { align-items: start; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; }
   .opener nav a { grid-column: 2; font-size: 13px; }
