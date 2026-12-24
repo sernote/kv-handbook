@@ -84,20 +84,21 @@ function cases(locale: Locale): Record<Slug, Comparison> {
       ],
     },
     'api-vs-gpu-day': {
-      title: ru ? 'Что выгоднее за сутки — API или своя GPU?' : 'Which costs less over a day, API or GPU?',
+      title: ru ? 'Что дешевле за сутки — API или своя GPU?' : 'Which costs less over a day, API or GPU?',
       labels: [ru ? 'Внешний API' : 'External API', ru ? 'Своя GPU 24/7' : 'Dedicated GPU 24/7'],
       notes: ru
         ? [
             'Ночью запросов меньше. При оплате за токены вместе с трафиком снижаются и расходы. Средняя стоимость часа за сутки — $3,22.',
-            'Своя GPU сокращает p95 до первого токена на 70%, но при средней загрузке 18% обходится на 55% дороже API. В счёт входят и часы простоя.',
+            'Своя GPU сокращает p95 до первого токена на 70%, но генерирует медленнее: p95 полного ответа выше на 69%. При средней загрузке 18% она обходится на 55% дороже API: простой тоже оплачивается.',
           ]
         : [
             'Traffic falls at night. Token-based charges follow demand, averaging $3.22 per hour across the day.',
-            'The dedicated GPU cuts p95 time to first token by 70%. At 18% utilization it costs 55% more than the API because idle hours are billed too.',
+            'The dedicated GPU cuts p95 time to first token by 70% but decodes more slowly, so p95 end-to-end latency is 69% higher. At 18% average utilization it costs 55% more than the API because idle hours are billed too.',
           ],
       metrics: [
-        [cost, ru ? '$3,22' : '$3.22', ru ? '$5,00' : '$5.00', ru ? '+$1,78' : '+$1.78', 'drift'],
-        ['TTFT p95', '1×', ru ? '0,3×' : '0.3×', '−70%', 'hit'],
+        [ru ? 'В среднем за час' : 'Average per hour', ru ? '$3,22' : '$3.22', ru ? '$5,00' : '$5.00', ru ? '+$1,78' : '+$1.78', 'drift'],
+        ['TTFT p95', ru ? '0,79 с' : '0.79 s', ru ? '0,24 с' : '0.24 s', ru ? '−0,55 с' : '−0.55 s', 'hit'],
+        [ru ? 'Полный ответ p95' : 'End-to-end p95', ru ? '8,8 с' : '8.8 s', ru ? '14,8 с' : '14.8 s', ru ? '+6 с' : '+6 s', 'drift'],
         [ru ? 'Загрузка GPU' : 'GPU utilization', '—', '18%', '—', 'neutral'],
       ],
     },
@@ -177,12 +178,18 @@ function Example({ slug, alt, ru }: { slug: Slug; alt: boolean; ru: boolean }) {
           <span>
             {alt ? '$5' : ru ? '$3,22' : '$3.22'} × 24 {ru ? 'ч' : 'h'}
           </span>
-          <strong>{alt ? '$120' : ru ? '≈ $77,28' : '≈ $77.28'}</strong>
+          <strong>{alt ? '$120' : '≈ $77'}</strong>
           <div className="cost-track">
             <span style={{ width: alt ? '100%' : '64.4%', background: alt ? 'var(--orange)' : 'var(--blue)' }} />
           </div>
           <span className="fig-caption">
-            {ru ? 'Расходы за сутки по средней ставке' : 'Daily spend at average hourly rate'}
+            {alt
+              ? ru
+                ? 'Фиксированная ставка, включая простой'
+                : 'Flat rate, idle hours included'
+              : ru
+                ? 'Оплата за токены; $3,22 — среднее за час'
+                : 'Billed per token; $3.22 is the hourly average'}
           </span>
         </div>
       </div>

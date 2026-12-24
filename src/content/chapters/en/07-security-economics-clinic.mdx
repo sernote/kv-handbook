@@ -75,9 +75,11 @@ Estimate the impact below: a reasoning agent has a 90% cacheable prefix (8K inpu
 </div>
 </details>
 
-For **build-vs-buy (API vs dedicated GPU)**, daily utilization decides the winner: pay-per-token API with prompt caching scales down to zero overnight, while an always-on GPU cuts p95 TTFT dramatically yet bills idle off-peak hours too. Owned hardware typically beats a cached API only once sustained daily utilization (or strict ZDR/latency requirements) outweighs off-peak idle cost:
+For **build-vs-buy (API vs dedicated GPU)**, the daily load profile matters. Pay-per-token API spend falls with overnight traffic, while an always-on GPU bills idle hours too. In this example it speeds up the first token but takes longer to finish the full response. A dedicated GPU wins on cost only at sufficiently high, steady utilization; data-isolation or TTFT requirements can be separate reasons to choose it:
 
 <DrylayEmbed client:visible locale="en" slug="api-vs-gpu-day" />
+
+*Assumed scenario rates: API `$0.50 / $0.05 / $1.50` per 1M tokens (input / cache read / output), GPU `$5/hr`.*
 
 ## The Complete AP-1–AP-15 Anti-Pattern Catalog
 

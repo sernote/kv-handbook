@@ -76,17 +76,13 @@ Three production routing architectures make different trade-offs across those th
 
 - **`vllm-router` (approximate prefix tree from request history):** records routed string prefixes in a radix tree as predictions — not engine-confirmed KV residency. A worker may evict blocks between turns, or the router may prune its tree while GPU blocks are still warm. Offloading KV to RAM or NVMe belongs to the engine and external storage layer ([Part 3](#external-kv-ecosystems)); the router only picks a worker.
   - **Endpoint gotcha:** in some revisions, the standard HTTP `/v1/chat/completions` path inspected only `session_params.session_id` (hashing an empty string when omitted, so identical chat requests missed), whereas `/v1/completions` extracted `prompt`. Always verify your deployed revision and what string the policy actually inspects.
-  - **Local load visibility:** `load()` reads a process-local worker counter — blind to sibling router replicas or direct bypass traffic — and the best prefix worker in debug logs can differ from the worker actually chosen when load imbalance triggers a fallback.
+  - **Local load visibility:** each router process counts only the requests it forwarded itself, so it doesn't see traffic from sibling router replicas or requests that hit workers directly. When load is too uneven, the router sends the request to the least-loaded worker, even if another one holds the best prefix match.
 - **llm-d Endpoint Picker (EPP):** Kubernetes-native routing built on the Gateway API Inference Extension, where configurable scorer plugins combine prefix-cache affinity with live KV-cache utilization and waiting queue length.
 - **NVIDIA Dynamo (KV Router + FlashIndexer):** combines KV-cache overlap, active prefill/decode block load, and configurable cost weights. In **KV-events mode**, workers stream block creation/eviction events (in vLLM, bounded replay relies on `producer epoch` and `sequence`, while Dynamo also supports snapshot recovery from its local indexer); a TTL-based fallback exists without events. Multi-router replica sync is best-effort with bounded queues, so failover still requires testing.
 
 ## Production Operations & The Routing Outcome Gate
 
 High hit rate on a router dashboard proves almost nothing until you tie **four events per request**: what the router knew at decision time, which worker it picked, what KV the worker actually reused, and when the client received the first content token and terminal completion.
-
-<Callout locale="en" type="danger" title="HTTP 200 and circuit-breaker success do not mean a finished stream">
-Standalone <code>vllm-router</code> can return <code>HTTP 200</code> and record <code>success</code> in <code>vllm_router_cb_outcomes_total</code> even when an SSE stream aborts mid-response without <code>finish_reason</code> or <code>[DONE]</code>. Never treat upstream headers or circuit-breaker counters as client TTFT or stream completion rate.
-</Callout>
 
 Three operational rules prevent false conclusions in production:
 1. **Separate three failure classes:** pre-first-token upstream error (safe to retry within deadline), mid-stream abort after partial text reached the client (requires an explicit application contract), and client disconnect (requires cancellation propagation so the worker frees KV and slots). Always separate **user requests** from **retry attempts** in metrics.
