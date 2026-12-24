@@ -32,8 +32,8 @@ jobs:
 
       - name: Build static site
         env:
-          SITE_URL: https://notevskii.tech
-          BASE_PATH: /kv-handbook
+          SITE_URL: https://kvhandbook.tech
+          BASE_PATH: /
         run: npx astro sync && npm run build
 
       - name: Configure Pages

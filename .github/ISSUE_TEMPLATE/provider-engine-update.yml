@@ -14,7 +14,7 @@ body:
     id: page_url
     attributes:
       label: Handbook page / anchor
-      placeholder: e.g. https://notevskii.tech/kv-handbook/en/chapters/05-providers-wrappers/#sim-providers
+      placeholder: e.g. https://kvhandbook.tech/en/chapters/05-providers-wrappers/#sim-providers
     validations:
       required: false
   - type: textarea

@@ -9,8 +9,8 @@ import rehypeWrapTables from './src/lib/rehype-wrap-tables.mjs';
 import rehypeGlossary from './src/lib/rehype-glossary.mjs';
 
 export default defineConfig({
-  site: process.env.SITE_URL || 'https://notevskii.tech',
-  base: process.env.BASE_PATH ?? '/kv-handbook',
+  site: process.env.SITE_URL || 'https://kvhandbook.tech',
+  base: process.env.BASE_PATH ?? '/',
   output: 'static',
   integrations: [mdx(), react()],
   markdown: {

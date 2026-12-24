@@ -22,7 +22,7 @@ const pageTitle = title === dict.site.title ? title : `${title} — ${dict.site.
 const pageDesc = description ?? dict.site.subtitle;
 const enAlt = chapterSlug ? chapterUrl('en', chapterSlug) : localeHome('en');
 const ruAlt = chapterSlug ? chapterUrl('ru', chapterSlug) : localeHome('ru');
-const siteBase = Astro.site ?? new URL('https://notevskii.tech');
+const siteBase = Astro.site ?? new URL('https://kvhandbook.tech');
 const enAltUrl = new URL(enAlt, siteBase).toString();
 const ruAltUrl = new URL(ruAlt, siteBase).toString();
 const canonicalUrl = locale === 'ru' ? ruAltUrl : enAltUrl;

@@ -18,8 +18,8 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
-const SITE = (process.env.SITE_URL || 'https://notevskii.tech').replace(/\/$/, '');
-const BASE = (process.env.BASE_PATH ?? '/kv-handbook').replace(/\/$/, '');
+const SITE = (process.env.SITE_URL || 'https://kvhandbook.tech').replace(/\/$/, '');
+const BASE = (process.env.BASE_PATH ?? '/').replace(/\/$/, '');
 const FULL_BASE = `${SITE}${BASE}`;
 
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));

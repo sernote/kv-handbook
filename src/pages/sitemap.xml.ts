@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 import { withBase } from '@/lib/paths';
 
 export const GET: APIRoute = async ({ site }) => {
-  const siteBase = site ?? new URL('https://notevskii.tech');
+  const siteBase = site ?? new URL('https://kvhandbook.tech');
   const enChapters = (await getCollection('chapters', (c) => c.data.locale === 'en')).sort(
     (a, b) => a.data.partNumber - b.data.partNumber,
   );

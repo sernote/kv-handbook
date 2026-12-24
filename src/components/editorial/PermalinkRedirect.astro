@@ -13,7 +13,7 @@ interface Props {
 const { locale, title, description, targetPath, ogImage } = Astro.props;
 const dict = t(locale);
 const fullTitle = `${title} — ${dict.site.title}`;
-const siteBase = Astro.site ?? new URL('https://notevskii.tech');
+const siteBase = Astro.site ?? new URL('https://kvhandbook.tech');
 const resolvedTarget = withBase(targetPath);
 const canonicalPath = resolvedTarget.split('#')[0];
 const canonicalUrl = new URL(canonicalPath, siteBase).toString();
