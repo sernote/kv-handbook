@@ -6,6 +6,7 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import remarkSectionIds from './src/lib/remark-section-ids.mjs';
 import rehypeWrapTables from './src/lib/rehype-wrap-tables.mjs';
+import rehypeGlossary from './src/lib/rehype-glossary.mjs';
 
 export default defineConfig({
   site: process.env.SITE_URL || 'https://notevskii.tech',
@@ -14,7 +15,7 @@ export default defineConfig({
   integrations: [mdx(), react()],
   markdown: {
     remarkPlugins: [remarkMath, remarkSectionIds],
-    rehypePlugins: [rehypeKatex, rehypeWrapTables],
+    rehypePlugins: [rehypeKatex, rehypeWrapTables, rehypeGlossary],
     shikiConfig: {
       themes: {
         light: 'github-light',

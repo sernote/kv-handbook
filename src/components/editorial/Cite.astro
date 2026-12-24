@@ -24,6 +24,7 @@ const cite = CITATIONS_BY_ID[id];
     const preview = ref.querySelector<HTMLElement>('[role="tooltip"]')!;
     function show() {
       if (!matchMedia('(hover: hover)').matches) return;
+      window.dispatchEvent(new CustomEvent('handbook:dismiss-glossary'));
       const r = ref.getBoundingClientRect();
       const width = preview.offsetWidth;
       preview.style.left = Math.max(12, Math.min(innerWidth - width - 12, r.left + (r.width - width) / 2)) + 'px';

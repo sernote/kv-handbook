@@ -3,6 +3,7 @@ import '@/styles/global.css';
 import { t, type Locale } from '@/i18n';
 import { chapterUrl, localeHome, withBase } from '@/lib/paths';
 import BookMenu from '@/components/editorial/BookMenu.astro';
+import GlossaryPopover from '@/components/editorial/GlossaryPopover.astro';
 import { ArrowUp, ArrowUpRight } from 'lucide-react';
 import manifest from '@/data/synced/manifest.json';
 
@@ -12,9 +13,10 @@ interface Props {
   description?: string;
   chapterSlug?: string;
   ogImage?: string;
+  glossary?: boolean;
 }
 
-const { locale, title, description, chapterSlug, ogImage } = Astro.props;
+const { locale, title, description, chapterSlug, ogImage, glossary = true } = Astro.props;
 const dict = t(locale);
 const pageTitle = title === dict.site.title ? title : `${title} — ${dict.site.title}`;
 const pageDesc = description ?? dict.site.subtitle;
@@ -95,5 +97,6 @@ const ogImageUrl = new URL(ogImagePath, siteBase).toString();
         <a href="#top">{locale === 'ru' ? 'Наверх' : 'Back to top'} <ArrowUp size={15} /></a>
       </div>
     </footer>
+    {glossary && <GlossaryPopover locale={locale} />}
   </body>
 </html>

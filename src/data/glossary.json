@@ -1,0 +1,990 @@
+[
+  {
+    "id": "ttft",
+    "termEn": "TTFT",
+    "termRu": "TTFT",
+    "expansion": "Time to First Token",
+    "defEn": "Latency from sending a request to receiving the first output token — the primary metric reduced by prefix caching.",
+    "defRu": "Время от отправки запроса до получения первого токена ответа — главная метрика, которую сокращает префикс-кэш.",
+    "chapterSlug": "02-engine-kv",
+    "anchor": "benchmark-e1",
+    "linkLabelEn": "Part 2 · Live GPU benchmarks",
+    "linkLabelRu": "Часть 2 · Живые замеры на GPU",
+    "patterns": [
+      {
+        "regex": "TTFT",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "itl",
+    "termEn": "ITL",
+    "termRu": "ITL",
+    "expansion": "Inter-Token Latency",
+    "defEn": "Time between consecutive output tokens; set mainly by decode memory bandwidth, though cold prefills from concurrent requests cause spikes that prefix caching removes.",
+    "defRu": "Пауза между соседними токенами ответа; зависит в основном от полосы памяти на decode, но чужой холодный prefill даёт всплески, которые префикс-кэш убирает.",
+    "chapterSlug": "02-engine-kv",
+    "anchor": "benchmark-e7",
+    "linkLabelEn": "Part 2 · Experiment E7",
+    "linkLabelRu": "Часть 2 · Эксперимент E7",
+    "patterns": [
+      {
+        "regex": "ITL",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "chunked-prefill",
+    "termEn": "Chunked Prefill",
+    "termRu": "Chunked Prefill",
+    "expansion": "Bounded prefill batching",
+    "defEn": "Splits a long cold prefill into bounded token chunks so decode steps can interleave and avoid stalling concurrent users.",
+    "defRu": "Нарезка длинного холодного prefill на чанки, чтобы подмешивать шаги decode и ограничивать паузы соседним сессиям.",
+    "chapterSlug": "02-engine-kv",
+    "anchor": "benchmark-e7",
+    "linkLabelEn": "Part 2 · Experiment E7",
+    "linkLabelRu": "Часть 2 · Эксперимент E7",
+    "extUrl": "https://arxiv.org/abs/2403.02310",
+    "extLabelEn": "Sarathi-Serve paper",
+    "extLabelRu": "Статья Sarathi-Serve",
+    "patterns": [
+      {
+        "regex": "chunked prefill",
+        "flags": "giu"
+      }
+    ]
+  },
+  {
+    "id": "prefill",
+    "termEn": "Prefill",
+    "termRu": "Prefill",
+    "expansion": "Prompt processing phase",
+    "defEn": "Initial forward pass over the entire input prompt that computes KV tensors; compute-bound on GPU Tensor Cores (GEMM).",
+    "defRu": "Первичный прогон всего входного промпта и расчёт KV-тензоров; упирается в вычисления GPU (GEMM).",
+    "chapterSlug": "01-silicon-attention",
+    "anchor": "what-is-cached",
+    "linkLabelEn": "Part 1 · What is cached",
+    "linkLabelRu": "Часть 1 · Что именно кэшируется",
+    "patterns": [
+      {
+        "regex": "prefill",
+        "flags": "giu"
+      }
+    ]
+  },
+  {
+    "id": "decode",
+    "termEn": "Decode",
+    "termRu": "Decode",
+    "expansion": "Autoregressive generation",
+    "defEn": "Token-by-token output generation that reads model weights and the full KV cache on every step; bound by memory bandwidth.",
+    "defRu": "Пошаговая генерация ответа по одному токену за проход; читает веса и весь KV-кэш на каждом шаге, упираясь в полосу памяти.",
+    "chapterSlug": "01-silicon-attention",
+    "anchor": "what-is-cached",
+    "linkLabelEn": "Part 1 · What is cached",
+    "linkLabelRu": "Часть 1 · Что именно кэшируется",
+    "patterns": [
+      {
+        "regex": "decode",
+        "flags": "giu"
+      }
+    ]
+  },
+  {
+    "id": "kv-cache",
+    "termEn": "KV Cache",
+    "termRu": "KV-кэш",
+    "expansion": "Key–Value tensors",
+    "defEn": "Stored Key and Value attention matrices of past tokens so the model never recomputes them on subsequent steps.",
+    "defRu": "Сохранённые матрицы Key и Value прошлых токенов, чтобы не пересчитывать их на каждом новом шаге внимания.",
+    "chapterSlug": "01-silicon-attention",
+    "anchor": "what-is-cached",
+    "linkLabelEn": "Part 1 · KV memory math",
+    "linkLabelRu": "Часть 1 · Что именно кэшируется",
+    "patterns": [
+      {
+        "regex": "KV-кэш(?:а|е|ем|у)?",
+        "flags": "gu"
+      },
+      {
+        "regex": "KV[- ]cache",
+        "flags": "giu"
+      }
+    ]
+  },
+  {
+    "id": "hbm",
+    "termEn": "HBM",
+    "termRu": "HBM",
+    "expansion": "High Bandwidth Memory",
+    "defEn": "Ultra-fast stacked GPU memory (terabytes per second) holding model weights, activations, and the active KV cache on datacenter GPUs.",
+    "defRu": "Сверхбыстрая многослойная видеопамять датацентровых GPU (единицы ТБ/с), в которой лежат веса модели, активации и активный KV-кэш.",
+    "chapterSlug": "01-silicon-attention",
+    "anchor": "kv-memory-math",
+    "linkLabelEn": "Part 1 · KV memory budget",
+    "linkLabelRu": "Часть 1 · Расчёт памяти KV",
+    "extUrl": "https://en.wikipedia.org/wiki/High_Bandwidth_Memory",
+    "extLabelEn": "Wikipedia · HBM",
+    "extLabelRu": "Wikipedia · HBM",
+    "patterns": [
+      {
+        "regex": "HBM",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "gemm",
+    "termEn": "GEMM",
+    "termRu": "GEMM",
+    "expansion": "General Matrix Multiply",
+    "defEn": "Dense matrix multiplication executed on GPU Tensor Cores — the main compute bottleneck during long cold prefill.",
+    "defRu": "Плотное матричное умножение на Tensor Cores GPU — главный вычислительный упор на длинном холодном prefill.",
+    "chapterSlug": "01-silicon-attention",
+    "anchor": "what-is-cached",
+    "linkLabelEn": "Part 1 · Silicon & Attention",
+    "linkLabelRu": "Часть 1 · Кремний и внимание",
+    "extUrl": "https://docs.nvidia.com/deeplearning/performance/dl-performance-matrix-multiplication/index.html",
+    "extLabelEn": "NVIDIA GEMM Guide",
+    "extLabelRu": "Гайд NVIDIA по GEMM",
+    "patterns": [
+      {
+        "regex": "GEMM",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "gqa",
+    "termEn": "GQA",
+    "termRu": "GQA",
+    "expansion": "Grouped-Query Attention (incl. MQA)",
+    "defEn": "Shares one Key/Value head across a group of Query heads (or all of them in MQA), cutting KV-cache memory by 4–8× with minimal quality loss.",
+    "defRu": "Несколько Query-голов делят одну пару Key/Value (в крайнем случае MQA — все головы), сокращая KV-кэш в 4–8 раз почти без потери качества.",
+    "chapterSlug": "01-silicon-attention",
+    "anchor": "attention-evolution",
+    "linkLabelEn": "Part 1 · MHA → GQA → MLA",
+    "linkLabelRu": "Часть 1 · Эволюция внимания",
+    "extUrl": "https://arxiv.org/abs/2305.13245",
+    "extLabelEn": "GQA paper",
+    "extLabelRu": "Статья GQA",
+    "patterns": [
+      {
+        "regex": "GQA",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "mla",
+    "termEn": "MLA",
+    "termRu": "MLA",
+    "expansion": "Multi-head Latent Attention",
+    "defEn": "Compresses K and V into a single low-rank latent vector per token (DeepSeek, GLM, Kimi), shrinking KV memory by ~5–10× vs MHA/GQA.",
+    "defRu": "Сжимает K и V в компактный латентный вектор на токен (DeepSeek, GLM, Kimi), уменьшая KV-кэш в ~5–10 раз относительно MHA/GQA.",
+    "chapterSlug": "01-silicon-attention",
+    "anchor": "attention-evolution",
+    "linkLabelEn": "Part 1 · MHA → GQA → MLA",
+    "linkLabelRu": "Часть 1 · Эволюция внимания",
+    "extUrl": "https://arxiv.org/abs/2405.04434",
+    "extLabelEn": "DeepSeek-V2 paper",
+    "extLabelRu": "Статья DeepSeek-V2",
+    "patterns": [
+      {
+        "regex": "MLA",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "mha",
+    "termEn": "MHA",
+    "termRu": "MHA",
+    "expansion": "Multi-Head Attention",
+    "defEn": "Classic attention with a dedicated Key/Value head for every Query head — the heaviest KV-cache footprint.",
+    "defRu": "Классическое внимание со своей парой Key/Value на каждую Query-голову — самый тяжёлый формат по памяти KV.",
+    "chapterSlug": "01-silicon-attention",
+    "anchor": "attention-evolution",
+    "linkLabelEn": "Part 1 · MHA → GQA → MLA",
+    "linkLabelRu": "Часть 1 · Эволюция внимания",
+    "extUrl": "https://arxiv.org/abs/1706.03762",
+    "extLabelEn": "Attention Is All You Need",
+    "extLabelRu": "Статья Transformer",
+    "patterns": [
+      {
+        "regex": "MHA",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "deltanet",
+    "termEn": "DeltaNet",
+    "termRu": "DeltaNet",
+    "expansion": "Gated linear-attention layer",
+    "defEn": "Gated linear-attention recurrent layer with fixed per-sequence state; in hybrid models, engines like vLLM align it to larger KV block grids.",
+    "defRu": "Рекуррентный слой линейного внимания с фиксированным состоянием на запрос; в гибридных моделях движки вроде vLLM выравнивают его по крупной сетке KV-блоков.",
+    "chapterSlug": "01-silicon-attention",
+    "anchor": "hybrid-mamba-swa",
+    "linkLabelEn": "Part 1 · Hybrid 832-tok cliff",
+    "linkLabelRu": "Часть 1 · Порог 832 токена",
+    "extUrl": "https://arxiv.org/abs/2412.06464",
+    "extLabelEn": "Gated DeltaNet paper",
+    "extLabelRu": "Статья Gated DeltaNet",
+    "patterns": [
+      {
+        "regex": "DeltaNet",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "kda",
+    "termEn": "KDA",
+    "termRu": "KDA",
+    "expansion": "Kimi Delta Attention",
+    "defEn": "Gated linear-attention hybrid layer (used in Kimi-K3.1 and GLM-5.3-Flash) that replaces most full-attention layers to shrink KV memory.",
+    "defRu": "Слой линейного внимания (в Kimi-K3.1 и GLM-5.3-Flash), заменяющий большинство полных attention-слоёв ради экономии памяти KV.",
+    "chapterSlug": "01-silicon-attention",
+    "anchor": "hybrid-mamba-swa",
+    "linkLabelEn": "Part 1 · Hybrid models",
+    "linkLabelRu": "Часть 1 · Гибридные модели",
+    "extUrl": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
+    "extLabelEn": "Kimi-K3.1-Pro config",
+    "extLabelRu": "Конфиг Kimi-K3.1-Pro",
+    "patterns": [
+      {
+        "regex": "KDA",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "fp8",
+    "termEn": "FP8 KV",
+    "termRu": "FP8 KV",
+    "expansion": "8-bit floating-point KV",
+    "defEn": "Stores KV tensors in 1 byte instead of 2 (BF16), doubling VRAM cache capacity at the cost of scale calibration and quality checks.",
+    "defRu": "Хранит KV-тензоры в 1 байте вместо 2 (BF16), ровно вдвое увеличивая ёмкость кэша ценой калибровки скейлов и проверки качества.",
+    "chapterSlug": "01-silicon-attention",
+    "anchor": "quantization-multimodal",
+    "linkLabelEn": "Part 1 · Experiment E6A",
+    "linkLabelRu": "Часть 1 · Эксперимент E6A",
+    "extUrl": "https://arxiv.org/abs/2209.05433",
+    "extLabelEn": "FP8 Formats paper",
+    "extLabelRu": "Статья FP8 Formats",
+    "patterns": [
+      {
+        "regex": "FP8",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "apc",
+    "termEn": "APC",
+    "termRu": "APC",
+    "expansion": "Automatic Prefix Caching",
+    "defEn": "Content-addressed reuse of full PagedAttention KV blocks in vLLM keyed by chained token hashes and extra_keys.",
+    "defRu": "Контентно-адресуемое переиспользование полных KV-блоков в vLLM по цепочке хэшей токенов и extra_keys.",
+    "chapterSlug": "02-engine-kv",
+    "anchor": "vllm-apc",
+    "linkLabelEn": "Part 2 · vLLM APC",
+    "linkLabelRu": "Часть 2 · vLLM APC",
+    "extUrl": "https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/",
+    "extLabelEn": "vLLM Docs",
+    "extLabelRu": "Доки vLLM",
+    "patterns": [
+      {
+        "regex": "APC",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "cache-salt",
+    "termEn": "cache_salt",
+    "termRu": "cache_salt",
+    "expansion": "Per-tenant prefix hash salt",
+    "defEn": "Tenant or user secret mixed into the root KV block hash (H₀) so separate tenants never share prefix blocks or leak prompts via timing.",
+    "defRu": "Секретная соль тенанта, подмешиваемая в корневой хэш блока (H₀), чтобы разные клиенты не делили KV-блоки и не текли по таймингам.",
+    "chapterSlug": "02-engine-kv",
+    "anchor": "vllm-apc",
+    "linkLabelEn": "Part 2 · vLLM APC",
+    "linkLabelRu": "Часть 2 · vLLM APC",
+    "extUrl": "https://docs.vllm.ai/en/latest/features/automatic_prefix_caching/",
+    "extLabelEn": "vLLM Docs",
+    "extLabelRu": "Доки vLLM",
+    "patterns": [
+      {
+        "regex": "cache_salt",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "radix-attention",
+    "termEn": "RadixAttention",
+    "termRu": "RadixAttention",
+    "expansion": "SGLang prefix tree",
+    "defEn": "SGLang's radix-tree KV index over token sequences with leaf-level LRU eviction and Longest Prefix Match scheduling.",
+    "defRu": "Индексация префиксов в SGLang через радикс-дерево по токенам с вытеснением LRU по листьям и LPM-батчингом.",
+    "chapterSlug": "02-engine-kv",
+    "anchor": "sglang-trtllm",
+    "linkLabelEn": "Part 2 · SGLang vs vLLM",
+    "linkLabelRu": "Часть 2 · SGLang и TRT-LLM",
+    "extUrl": "https://arxiv.org/abs/2312.07104",
+    "extLabelEn": "SGLang paper",
+    "extLabelRu": "Статья SGLang",
+    "patterns": [
+      {
+        "regex": "RadixAttention",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "bpe",
+    "termEn": "BPE",
+    "termRu": "BPE",
+    "expansion": "Byte Pair Encoding",
+    "defEn": "Subword tokenization algorithm where a single extra space or newline at a boundary changes token IDs and breaks downstream hashes.",
+    "defRu": "Алгоритм разбиения текста на токены: лишний пробел или перенос на границе меняет token ID и ломает кэш с этого места.",
+    "chapterSlug": "02-engine-kv",
+    "anchor": "tokenization-drift",
+    "linkLabelEn": "Part 2 · Tokenization drift",
+    "linkLabelRu": "Часть 2 · Дрейф токенизации",
+    "extUrl": "https://huggingface.co/learn/llm-course/chapter6/5",
+    "extLabelEn": "HF Course · BPE",
+    "extLabelRu": "Курс HF · BPE",
+    "patterns": [
+      {
+        "regex": "BPE",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "cacheblend",
+    "termEn": "CacheBlend",
+    "termRu": "CacheBlend",
+    "expansion": "Non-prefix KV fusion",
+    "defEn": "Stitches pre-computed KV blocks from arbitrary RAG chunk orderings and selectively recomputes ~10–20% most divergent tokens.",
+    "defRu": "Сшивает предвычисленные KV-блоки при разном порядке RAG-чанков и выборочно пересчитывает ~10–20% самых расходящихся токенов.",
+    "chapterSlug": "02-engine-kv",
+    "anchor": "cacheblend-non-prefix",
+    "linkLabelEn": "Part 2 · CacheBlend",
+    "linkLabelRu": "Часть 2 · CacheBlend",
+    "extUrl": "https://arxiv.org/abs/2405.16444",
+    "extLabelEn": "CacheBlend paper",
+    "extLabelRu": "Статья CacheBlend",
+    "patterns": [
+      {
+        "regex": "CacheBlend",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "rdma",
+    "termEn": "RDMA",
+    "termRu": "RDMA",
+    "expansion": "Remote Direct Memory Access",
+    "defEn": "Transfers KV tensors directly between GPUs or storage nodes over InfiniBand / RoCE without copying through host CPU.",
+    "defRu": "Прямая пересылка KV-тензоров между GPU и узлами хранилища по InfiniBand / RoCE в обход CPU.",
+    "chapterSlug": "03-memory-hierarchy-mflashkv",
+    "anchor": "external-kv-ecosystems",
+    "linkLabelEn": "Part 3 · External KV fabric",
+    "linkLabelRu": "Часть 3 · Внешний KV-кэш",
+    "extUrl": "https://en.wikipedia.org/wiki/Remote_direct_memory_access",
+    "extLabelEn": "Wikipedia · RDMA",
+    "extLabelRu": "Wikipedia · RDMA",
+    "patterns": [
+      {
+        "regex": "RDMA",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "mflashkv",
+    "termEn": "MFlashKV",
+    "termRu": "MFlashKV",
+    "expansion": "4 KiB NVMe KV co-design",
+    "defEn": "Co-designs 8-bit shared KV vectors and sparse attention (MSA2) so 16 tokens pack into one native 4 KiB NVMe SSD page per layer.",
+    "defRu": "Связка 8-битного KV и разреженного внимания (MSA2), упаковывающая 16 токенов ровно в одну 4 KiB страницу NVMe на слой.",
+    "chapterSlug": "03-memory-hierarchy-mflashkv",
+    "anchor": "mflashkv-case-study",
+    "linkLabelEn": "Part 3 · MFlashKV case study",
+    "linkLabelRu": "Часть 3 · Разбор MFlashKV",
+    "extUrl": "https://arxiv.org/abs/2612.09588",
+    "extLabelEn": "MFlashKV paper",
+    "extLabelRu": "Статья MFlashKV",
+    "patterns": [
+      {
+        "regex": "MFlashKV",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "pd-disaggregation",
+    "termEn": "PD Disaggregation",
+    "termRu": "PD-дизагрегация",
+    "expansion": "Prefill–Decode split",
+    "defEn": "Separates compute-bound Prefill and bandwidth-bound Decode onto dedicated GPU pools connected via RDMA so long prefills don't stall ITL.",
+    "defRu": "Разнос prefill и decode по разным пулам GPU с пересылкой KV по RDMA, чтобы длинный prefill не тормозил ITL соседей.",
+    "chapterSlug": "04-distributed-routing-dualpath",
+    "anchor": "pd-disaggregation-dualpath",
+    "linkLabelEn": "Part 4 · PD & DualPath",
+    "linkLabelRu": "Часть 4 · PD-дизагрегация",
+    "extUrl": "https://arxiv.org/abs/2401.09670",
+    "extLabelEn": "DistServe paper",
+    "extLabelRu": "Статья DistServe",
+    "patterns": [
+      {
+        "regex": "PD-дизагрегаци(?:я|и|ей|ю)",
+        "flags": "gu"
+      },
+      {
+        "regex": "PD disaggregation",
+        "flags": "giu"
+      }
+    ]
+  },
+  {
+    "id": "dualpath",
+    "termEn": "DualPath",
+    "termRu": "DualPath",
+    "expansion": "DeepSeek dual-NIC KV ingest",
+    "defEn": "Balances external KV loading per request between the Prefill Storage NIC and idle Decode Storage NICs forwarded over RDMA.",
+    "defRu": "Планировщик DeepSeek, балансирующий чтение KV из хранилища между Storage NIC prefill-узлов и простаивающих decode-узлов по RDMA.",
+    "chapterSlug": "04-distributed-routing-dualpath",
+    "anchor": "pd-disaggregation-dualpath",
+    "linkLabelEn": "Part 4 · DeepSeek DualPath",
+    "linkLabelRu": "Часть 4 · DeepSeek DualPath",
+    "extUrl": "https://arxiv.org/abs/2602.21548",
+    "extLabelEn": "DualPath paper",
+    "extLabelRu": "Статья DualPath",
+    "patterns": [
+      {
+        "regex": "DualPath",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "nixl",
+    "termEn": "NIXL",
+    "termRu": "NIXL",
+    "expansion": "NVIDIA Inference Xfer Library",
+    "defEn": "Pluggable NVIDIA transfer library (GPUDirect RDMA, UCX, storage backends) used by vLLM and Dynamo to move KV blocks across tiers.",
+    "defRu": "Подключаемая транспортная библиотека NVIDIA (GPUDirect RDMA, UCX, хранилища) в vLLM и Dynamo для пересылки KV-блоков между слоями.",
+    "chapterSlug": "04-distributed-routing-dualpath",
+    "anchor": "pd-disaggregation-dualpath",
+    "linkLabelEn": "Part 4 · PD & NIXL",
+    "linkLabelRu": "Часть 4 · PD и NIXL",
+    "extUrl": "https://github.com/ai-dynamo/nixl",
+    "extLabelEn": "NVIDIA NIXL",
+    "extLabelRu": "NVIDIA NIXL",
+    "patterns": [
+      {
+        "regex": "NIXL",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "lru",
+    "termEn": "LRU",
+    "termRu": "LRU",
+    "expansion": "Least Recently Used",
+    "defEn": "Eviction policy that overwrites the oldest untouched KV blocks first; causes cache thrashing when active working sets exceed HBM.",
+    "defRu": "Политика вытеснения самых давно неиспользованных KV-блоков; при переполнении HBM приводит к взаимному вытеснению (thrashing).",
+    "chapterSlug": "02-engine-kv",
+    "anchor": "vllm-apc",
+    "linkLabelEn": "Part 2 · Eviction & LRU",
+    "linkLabelRu": "Часть 2 · Очередь LRU",
+    "extUrl": "https://en.wikipedia.org/wiki/Cache_replacement_policies#LRU",
+    "extLabelEn": "Wikipedia · LRU",
+    "extLabelRu": "Wikipedia · LRU",
+    "patterns": [
+      {
+        "regex": "LRU",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "ttl",
+    "termEn": "TTL",
+    "termRu": "TTL",
+    "expansion": "Time To Live",
+    "defEn": "Provider cache retention window (e.g., 5m/1h on Anthropic, 30m/12h on OpenAI GPT-5.6+); once expired, the prefix must be rewritten.",
+    "defRu": "Срок жизни записи кэша у провайдера (например, 5m/1h у Anthropic, 30m/12h у OpenAI GPT-5.6+); после истечения префикс пересчитывается.",
+    "chapterSlug": "05-providers-wrappers",
+    "anchor": "implicit-vs-explicit",
+    "linkLabelEn": "Part 5 · Provider TTL modes",
+    "linkLabelRu": "Часть 5 · Режимы и TTL",
+    "patterns": [
+      {
+        "regex": "TTL",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "mcp",
+    "termEn": "MCP",
+    "termRu": "MCP",
+    "expansion": "Model Context Protocol",
+    "defEn": "Standard protocol for attaching external tools to agents; dynamically loading or reordering MCP tool schemas breaks prefix hashes (AP-2/AP-4).",
+    "defRu": "Протокол подключения инструментов к агенту; динамическая подгрузка или перестановка схем tools ломает хэш префикса (AP-2/AP-4).",
+    "chapterSlug": "06-agents-mcp-compaction",
+    "anchor": "dynamic-tools-mcp",
+    "linkLabelEn": "Part 6 · Dynamic tools & MCP",
+    "linkLabelRu": "Часть 6 · Инструменты и MCP",
+    "extUrl": "https://modelcontextprotocol.io/",
+    "extLabelEn": "modelcontextprotocol.io",
+    "extLabelRu": "modelcontextprotocol.io",
+    "patterns": [
+      {
+        "regex": "MCP",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "compaction",
+    "termEn": "Compaction",
+    "termRu": "Компакция",
+    "expansion": "Checkpoint history summary",
+    "defEn": "Summarizes long agent history into a compact checkpoint while preserving the warm system + tools prefix — far cheaper than rolling-window trimming.",
+    "defRu": "Свёртывание длинной истории диалога в резюме на редких контрольных точках при сохранении тёплой шапки system + tools.",
+    "chapterSlug": "06-agents-mcp-compaction",
+    "anchor": "compaction-oss-cases",
+    "linkLabelEn": "Part 6 · Compaction strategies",
+    "linkLabelRu": "Часть 6 · Компакция истории",
+    "patterns": [
+      {
+        "regex": "компакци(?:я|и|ей|ю)",
+        "flags": "giu"
+      },
+      {
+        "regex": "compaction",
+        "flags": "giu"
+      }
+    ]
+  },
+  {
+    "id": "zdr",
+    "termEn": "ZDR",
+    "termRu": "ZDR",
+    "expansion": "Zero Data Retention",
+    "defEn": "Compliance tier where a provider retains zero prompt/response payloads; always verify whether prompt caching remains eligible under ZDR.",
+    "defRu": "Режим комплаенса без сохранения промптов и ответов у провайдера; нужно отдельно проверять его совместимость с кэшированием.",
+    "chapterSlug": "07-security-economics-clinic",
+    "anchor": "security-side-channels",
+    "linkLabelEn": "Part 7 · Security & ZDR",
+    "linkLabelRu": "Часть 7 · Безопасность и ZDR",
+    "patterns": [
+      {
+        "regex": "ZDR",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "pcie",
+    "termEn": "PCIe",
+    "termRu": "PCIe",
+    "expansion": "PCI Express",
+    "defEn": "High-speed host bus connecting GPUs, NICs, and NVMe SSDs to CPU RAM (~64 GB/s per direction on x16 Gen5 — orders of magnitude slower than HBM).",
+    "defRu": "Высокоскоростная шина между GPU, сетевыми картами, NVMe и RAM (~64 ГБ/с в каждую сторону на x16 Gen5 — на порядки медленнее HBM).",
+    "extUrl": "https://en.wikipedia.org/wiki/PCI_Express",
+    "extLabelEn": "Wikipedia · PCI Express",
+    "extLabelRu": "Wikipedia · PCI Express",
+    "patterns": [
+      {
+        "regex": "PCIe",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "nvlink",
+    "termEn": "NVLink",
+    "termRu": "NVLink",
+    "expansion": "NVIDIA GPU-to-GPU fabric",
+    "defEn": "Direct high-bandwidth bidirectional interconnect between NVIDIA GPUs (up to 1.8–3 TB/s per GPU in Blackwell/Rubin fabrics), bypassing PCIe.",
+    "defRu": "Прямой двунаправленный интерконнект между GPU NVIDIA (до 1,8–3 ТБ/с на карту в поколениях Blackwell/Rubin) в обход PCIe.",
+    "extUrl": "https://www.nvidia.com/en-us/data-center/nvlink/",
+    "extLabelEn": "NVIDIA NVLink",
+    "extLabelRu": "NVIDIA NVLink",
+    "patterns": [
+      {
+        "regex": "NVLink",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "nvme",
+    "termEn": "NVMe",
+    "termRu": "NVMe",
+    "expansion": "Non-Volatile Memory Express",
+    "defEn": "Low-latency flash SSD protocol directly over PCIe, typically accessed in 4 KiB blocks.",
+    "defRu": "Низколатентный протокол доступа к флеш-SSD поверх PCIe; обычно работает блоками по 4 KiB.",
+    "extUrl": "https://nvmexpress.org/",
+    "extLabelEn": "NVM Express",
+    "extLabelRu": "NVM Express",
+    "patterns": [
+      {
+        "regex": "NVMe",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "infiniband",
+    "termEn": "InfiniBand",
+    "termRu": "InfiniBand",
+    "expansion": "HPC RDMA network fabric",
+    "defEn": "Lossless, ultra-low-latency datacenter interconnect (400–800 Gb/s per port) built for native RDMA across GPU clusters.",
+    "defRu": "Сеть без потерь с микросекундной задержкой (400–800 Гбит/с на порт), созданная для нативного RDMA в GPU-кластерах.",
+    "extUrl": "https://en.wikipedia.org/wiki/InfiniBand",
+    "extLabelEn": "Wikipedia · InfiniBand",
+    "extLabelRu": "Wikipedia · InfiniBand",
+    "patterns": [
+      {
+        "regex": "InfiniBand",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "roce",
+    "termEn": "RoCE",
+    "termRu": "RoCE",
+    "expansion": "RDMA over Converged Ethernet",
+    "defEn": "Runs RDMA memory transfers over datacenter Ethernet instead of InfiniBand, typically requiring a lossless or congestion-tuned (PFC/ECN) network.",
+    "defRu": "Передача памяти по RDMA поверх датацентрового Ethernet вместо InfiniBand; обычно требует сети без потерь с настройкой PFC/ECN.",
+    "extUrl": "https://en.wikipedia.org/wiki/RDMA_over_Converged_Ethernet",
+    "extLabelEn": "Wikipedia · RoCE",
+    "extLabelRu": "Wikipedia · RoCE",
+    "patterns": [
+      {
+        "regex": "RoCE",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "gpudirect",
+    "termEn": "GPUDirect",
+    "termRu": "GPUDirect",
+    "expansion": "GPUDirect RDMA / Storage",
+    "defEn": "NVIDIA technology letting NICs and NVMe drives read and write GPU HBM directly without staging buffers in host CPU RAM.",
+    "defRu": "Технология NVIDIA для прямого обмена между HBM видеокарты, сетевой картой и NVMe без промежуточного копирования через CPU RAM.",
+    "extUrl": "https://developer.nvidia.com/gpudirect",
+    "extLabelEn": "NVIDIA GPUDirect",
+    "extLabelRu": "NVIDIA GPUDirect",
+    "patterns": [
+      {
+        "regex": "GPUDirect",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "bf16",
+    "termEn": "BF16",
+    "termRu": "BF16",
+    "expansion": "Brain Floating Point (16-bit)",
+    "defEn": "16-bit float with FP32's exponent range (2 bytes per number) — the default precision for modern LLM weights and KV caches.",
+    "defRu": "16-битный формат с диапазоном экспоненты как у FP32 (2 байта на число) — стандарт точности для весов и KV-кэша современных LLM.",
+    "extUrl": "https://en.wikipedia.org/wiki/Bfloat16_floating-point_format",
+    "extLabelEn": "Wikipedia · bfloat16",
+    "extLabelRu": "Wikipedia · bfloat16",
+    "patterns": [
+      {
+        "regex": "BF16",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "fp4",
+    "termEn": "FP4",
+    "termRu": "FP4",
+    "expansion": "4-bit microscaling float (E2M1)",
+    "defEn": "Ultra-compact 4-bit floating-point format with per-block scales, halving memory footprint again compared to FP8.",
+    "defRu": "Сверхкомпактный 4-битный формат с поблочными масштабами, сокращающий расход памяти ещё вдвое относительно FP8.",
+    "extUrl": "https://arxiv.org/abs/2310.10537",
+    "extLabelEn": "OCP Microscaling paper",
+    "extLabelRu": "Статья OCP Microscaling",
+    "patterns": [
+      {
+        "regex": "FP4",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "rope",
+    "termEn": "RoPE",
+    "termRu": "RoPE",
+    "expansion": "Rotary Position Embedding",
+    "defEn": "Encodes token position by rotating Query and Key vectors; combined with causal context dependence, this prevents moving KV blocks to new positions.",
+    "defRu": "Кодирует позицию токена поворотом векторов Query и Key; вместе с зависимостью от предыдущего контекста это не даёт переставлять KV-блоки.",
+    "extUrl": "https://arxiv.org/abs/2104.09864",
+    "extLabelEn": "RoFormer paper",
+    "extLabelRu": "Статья RoFormer",
+    "patterns": [
+      {
+        "regex": "RoPE",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "nope",
+    "termEn": "NoPE",
+    "termRu": "NoPE",
+    "expansion": "No Positional Encoding",
+    "defEn": "Attention layers that omit explicit positional embeddings like RoPE for long-context generalization, though cached K/V still depend on preceding tokens.",
+    "defRu": "Слои внимания без явного позиционного кодирования вроде RoPE ради обобщения на длинный контекст; при этом K/V по-прежнему зависят от прошлых токенов.",
+    "extUrl": "https://arxiv.org/abs/2305.19466",
+    "extLabelEn": "NoPE paper",
+    "extLabelRu": "Статья NoPE",
+    "patterns": [
+      {
+        "regex": "NoPE",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "mamba",
+    "termEn": "Mamba / SSM",
+    "termRu": "Mamba / SSM",
+    "expansion": "Selective State Space Model",
+    "defEn": "Linear-time sequence architecture that compresses history into a fixed-size recurrent state instead of a growing attention KV cache.",
+    "defRu": "Линейная архитектура на пространстве состояний, сжимающая историю в фиксированное рекуррентное состояние вместо растущего KV-кэша.",
+    "extUrl": "https://arxiv.org/abs/2312.00752",
+    "extLabelEn": "Mamba paper",
+    "extLabelRu": "Статья Mamba",
+    "patterns": [
+      {
+        "regex": "Mamba|SSM",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "mtp",
+    "termEn": "MTP",
+    "termRu": "MTP",
+    "expansion": "Multi-Token Prediction",
+    "defEn": "Auxiliary draft heads that propose and verify multiple output tokens per decode step (speculative decoding), cutting decode latency.",
+    "defRu": "Дополнительные головы предсказания нескольких токенов за один шаг decode (спекулятивное декодирование), ускоряющие генерацию.",
+    "extUrl": "https://arxiv.org/abs/2211.17192",
+    "extLabelEn": "Speculative Decoding paper",
+    "extLabelRu": "Статья Speculative Decoding",
+    "patterns": [
+      {
+        "regex": "MTP",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "lora",
+    "termEn": "LoRA",
+    "termRu": "LoRA",
+    "expansion": "Low-Rank Adaptation",
+    "defEn": "Lightweight fine-tuning adapters layered on top of frozen base weights; requests with different LoRA adapters cannot share KV blocks.",
+    "defRu": "Лёгкие адаптеры дообучения поверх базовых весов; запросы с разными LoRA-адаптерами не могут делить одни и те же KV-блоки.",
+    "extUrl": "https://arxiv.org/abs/2106.09685",
+    "extLabelEn": "LoRA paper",
+    "extLabelRu": "Статья LoRA",
+    "patterns": [
+      {
+        "regex": "LoRA",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "rag",
+    "termEn": "RAG",
+    "termRu": "RAG",
+    "expansion": "Retrieval-Augmented Generation",
+    "defEn": "Injects retrieved documents into the prompt at query time; varying chunk order breaks standard prefix hashes unless handled specially.",
+    "defRu": "Подмешивание найденных документов в промпт на лету; разный порядок чанков ломает обычный префикс-кэш.",
+    "extUrl": "https://arxiv.org/abs/2005.11401",
+    "extLabelEn": "RAG paper",
+    "extLabelRu": "Статья RAG",
+    "patterns": [
+      {
+        "regex": "RAG",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "vllm",
+    "termEn": "vLLM",
+    "termRu": "vLLM",
+    "expansion": "Open-source LLM serving engine",
+    "defEn": "High-throughput inference engine built around PagedAttention, continuous batching, and block-level Automatic Prefix Caching (APC).",
+    "defRu": "Популярный open-source движок инференса на базе PagedAttention, непрерывного батчинга и поблочного Automatic Prefix Caching.",
+    "extUrl": "https://docs.vllm.ai/en/latest/",
+    "extLabelEn": "vLLM Docs",
+    "extLabelRu": "Документация vLLM",
+    "patterns": [
+      {
+        "regex": "vLLM",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "sglang",
+    "termEn": "SGLang",
+    "termRu": "SGLang",
+    "expansion": "Structured Generation Language",
+    "defEn": "High-performance LLM serving runtime featuring RadixAttention prefix trees, HiCache offloading, and Longest-Prefix-Match scheduling.",
+    "defRu": "Высокопроизводительный движок инференса с радикс-деревом RadixAttention, оффлоадом HiCache и LPM-планировщиком.",
+    "extUrl": "https://docs.sglang.io/",
+    "extLabelEn": "SGLang Docs",
+    "extLabelRu": "Документация SGLang",
+    "patterns": [
+      {
+        "regex": "SGLang",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "tensorrt-llm",
+    "termEn": "TensorRT-LLM",
+    "termRu": "TensorRT-LLM",
+    "expansion": "NVIDIA inference runtime",
+    "defEn": "NVIDIA's compiled inference library for Tensor Core GPUs with paged KV reuse, FP8/FP4 kernels, and disaggregated serving support.",
+    "defRu": "Компилируемый движок инференса от NVIDIA с переиспользованием KV-блоков, FP8/FP4-ядрами и поддержкой PD-дизагрегации.",
+    "extUrl": "https://nvidia.github.io/TensorRT-LLM/",
+    "extLabelEn": "NVIDIA TensorRT-LLM",
+    "extLabelRu": "NVIDIA TensorRT-LLM",
+    "patterns": [
+      {
+        "regex": "TensorRT-LLM",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "lmcache",
+    "termEn": "LMCache",
+    "termRu": "LMCache",
+    "expansion": "External KV-cache tiering engine",
+    "defEn": "Open-source KV-cache offloading layer for vLLM and SGLang that stores and shares KV blocks across CPU DRAM, local NVMe, and Redis/S3.",
+    "defRu": "Open-source слой выгрузки KV-кэша для vLLM и SGLang, хранящий и раздающий KV-блоки через CPU DRAM, NVMe и внешнее хранилище.",
+    "extUrl": "https://docs.lmcache.ai/",
+    "extLabelEn": "LMCache Docs",
+    "extLabelRu": "Документация LMCache",
+    "patterns": [
+      {
+        "regex": "LMCache",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "mooncake",
+    "termEn": "Mooncake",
+    "termRu": "Mooncake",
+    "expansion": "KVCache-centric serving fabric",
+    "defEn": "Kimi's disaggregated serving architecture pooling cluster CPU DRAM and SSDs as a shared KV-cache store over RDMA.",
+    "defRu": "Архитектура Kimi для раздельного инференса, объединяющая CPU DRAM и SSD кластера в общий пул KV-кэша поверх RDMA.",
+    "extUrl": "https://arxiv.org/abs/2407.00079",
+    "extLabelEn": "Mooncake paper",
+    "extLabelRu": "Статья Mooncake",
+    "patterns": [
+      {
+        "regex": "Mooncake",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "llm-d",
+    "termEn": "llm-d",
+    "termRu": "llm-d",
+    "expansion": "Kubernetes-native LLM routing",
+    "defEn": "Open-source Kubernetes inference stack adding prefix-cache-aware routing, queue-aware scheduling, and PD disaggregation on top of vLLM.",
+    "defRu": "Open-source стек поверх Kubernetes и vLLM с кэш-осведомлённым роутингом, учётом очередей и PD-дизагрегацией.",
+    "extUrl": "https://llm-d.ai/",
+    "extLabelEn": "llm-d.ai",
+    "extLabelRu": "llm-d.ai",
+    "patterns": [
+      {
+        "regex": "llm-d",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "nvidia-dynamo",
+    "termEn": "NVIDIA Dynamo",
+    "termRu": "NVIDIA Dynamo",
+    "expansion": "Distributed inference framework",
+    "defEn": "NVIDIA's datacenter-scale serving framework combining KV-aware routing, NIXL RDMA transfers, and disaggregated prefill/decode pools.",
+    "defRu": "Фреймворк NVIDIA для распределённого инференса с KV-роутингом, RDMA-транспортом NIXL и раздельными пулами prefill/decode.",
+    "extUrl": "https://github.com/ai-dynamo/dynamo",
+    "extLabelEn": "NVIDIA Dynamo GitHub",
+    "extLabelRu": "NVIDIA Dynamo GitHub",
+    "patterns": [
+      {
+        "regex": "NVIDIA Dynamo|Dynamo",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "slo",
+    "termEn": "SLO",
+    "termRu": "SLO",
+    "expansion": "Service Level Objective",
+    "defEn": "Target reliability or latency budget (e.g., TTFT p99 < 1.5 s) that defines real serving capacity under load.",
+    "defRu": "Целевой порог задержки или надёжности (например, TTFT p99 < 1,5 с), задающий реальную пропускную способность сервиса.",
+    "extUrl": "https://sre.google/sre-book/service-level-objectives/",
+    "extLabelEn": "Google SRE Book · SLO",
+    "extLabelRu": "Google SRE Book · SLO",
+    "patterns": [
+      {
+        "regex": "SLO",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "tail-latency",
+    "termEn": "p95 / p99",
+    "termRu": "p95 / p99",
+    "expansion": "Tail latency percentiles",
+    "defEn": "Latency threshold below which 95% or 99% of requests complete; cold cache misses and queueing spikes show up here long before median p50.",
+    "defRu": "Порог задержки, быстрее которого укладываются 95% или 99% запросов; промахи кэша и очереди бьют сюда задолго до медианы p50.",
+    "extUrl": "https://research.google/pubs/the-tail-at-scale/",
+    "extLabelEn": "Google · The Tail at Scale",
+    "extLabelRu": "Google · The Tail at Scale",
+    "patterns": [
+      {
+        "regex": "p99|p95",
+        "flags": "gu"
+      }
+    ]
+  }
+]

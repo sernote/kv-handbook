@@ -1,0 +1,319 @@
+---
+import { GLOSSARY_TERMS } from '@/data/glossary';
+import { chapterUrl } from '@/lib/paths';
+import type { Locale } from '@/i18n';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const ru = locale === 'ru';
+
+const localized: Record<
+  string,
+  {
+    title: string;
+    expansion: string;
+    def: string;
+    anchor?: string;
+    chapterHref?: string;
+    linkLabel?: string;
+    extUrl?: string;
+    extLabel?: string;
+  }
+> = {};
+
+for (const item of GLOSSARY_TERMS) {
+  localized[item.id] = {
+    title: ru ? item.termRu : item.termEn,
+    expansion: item.expansion,
+    def: ru ? item.defRu : item.defEn,
+    anchor: item.anchor,
+    chapterHref:
+      item.chapterSlug && item.anchor
+        ? `${chapterUrl(locale, item.chapterSlug)}#${item.anchor}`
+        : undefined,
+    linkLabel: ru ? item.linkLabelRu : item.linkLabelEn,
+    extUrl: item.extUrl,
+    extLabel: (ru ? item.extLabelRu : item.extLabelEn) || (ru ? 'Первоисточник' : 'Primary docs'),
+  };
+}
+
+const safeJson = JSON.stringify(localized).replace(/</g, '\\u003c');
+---
+
+<script type="application/json" id="glossary-data" set:html={safeJson} />
+<div
+  id="term-popover"
+  class="term-popover"
+  role="region"
+  aria-label={ru ? 'Пояснение термина' : 'Term definition'}
+  aria-hidden="true"
+  hidden
+  tabindex="-1"
+>
+  <div class="term-popover-head">
+    <div class="term-popover-meta">
+      <strong class="term-popover-title"></strong>
+      <span class="term-popover-exp"></span>
+    </div>
+    <button type="button" class="term-popover-close" aria-label={ru ? 'Закрыть' : 'Close'}>×</button>
+  </div>
+  <p class="term-popover-def"></p>
+  <div class="term-popover-links" hidden>
+    <a class="term-popover-link term-popover-internal" href="#"></a>
+    <a class="term-popover-link term-popover-ext" href="#" target="_blank" rel="noopener noreferrer"></a>
+  </div>
+</div>
+
+<script>
+  const dataEl = document.getElementById('glossary-data');
+  const popover = document.getElementById('term-popover') as HTMLElement | null;
+  if (dataEl && popover) {
+    // On the full-book single-page reader, keep only the first occurrence of each term globally.
+    if (document.querySelectorAll('[data-chapter-section]').length > 1) {
+      const seenPage = new Set<string>();
+      for (const el of document.querySelectorAll<HTMLElement>('.term[data-term]')) {
+        const id = el.dataset.term;
+        if (!id) continue;
+        if (seenPage.has(id)) {
+          el.classList.remove('term', 'term-code');
+          el.removeAttribute('role');
+          el.removeAttribute('tabindex');
+          el.removeAttribute('data-term');
+          el.removeAttribute('data-in-section');
+        } else {
+          seenPage.add(id);
+        }
+      }
+    }
+
+    const map = JSON.parse(dataEl.textContent || '{}');
+    const titleEl = popover.querySelector<HTMLElement>('.term-popover-title')!;
+    const expEl = popover.querySelector<HTMLElement>('.term-popover-exp')!;
+    const defEl = popover.querySelector<HTMLElement>('.term-popover-def')!;
+    const closeBtn = popover.querySelector<HTMLButtonElement>('.term-popover-close')!;
+    const linksWrap = popover.querySelector<HTMLElement>('.term-popover-links')!;
+    const intLink = popover.querySelector<HTMLAnchorElement>('.term-popover-internal')!;
+    const extLink = popover.querySelector<HTMLAnchorElement>('.term-popover-ext')!;
+
+    let activeBtn: HTMLElement | null = null;
+    let openedBy: 'hover' | 'click' | null = null;
+    let openScrollY = 0;
+    let openTimer: number | null = null;
+    let closeTimer: number | null = null;
+
+    const clearTimers = () => {
+      if (openTimer !== null) {
+        clearTimeout(openTimer);
+        openTimer = null;
+      }
+      if (closeTimer !== null) {
+        clearTimeout(closeTimer);
+        closeTimer = null;
+      }
+    };
+
+    const getFocusables = () =>
+      Array.from(popover.querySelectorAll<HTMLElement>('a:not([hidden]), button:not([hidden])')).filter(
+        (el) => el.offsetParent !== null,
+      );
+
+    const hide = (restoreFocus = false) => {
+      clearTimers();
+      const prevBtn = activeBtn;
+      if (prevBtn) {
+        delete prevBtn.dataset.open;
+        prevBtn.removeAttribute('aria-expanded');
+        prevBtn.removeAttribute('aria-controls');
+        activeBtn = null;
+      }
+      openedBy = null;
+      popover.hidden = true;
+      popover.setAttribute('aria-hidden', 'true');
+      delete popover.dataset.show;
+      if (restoreFocus && prevBtn) {
+        prevBtn.focus({ preventScroll: true });
+      }
+    };
+
+    const scheduleHide = () => {
+      if (openTimer !== null) {
+        clearTimeout(openTimer);
+        openTimer = null;
+      }
+      if (closeTimer !== null) clearTimeout(closeTimer);
+      closeTimer = window.setTimeout(() => hide(false), 160);
+    };
+
+    const show = (btn: HTMLElement, via: 'hover' | 'click') => {
+      const id = btn.dataset.term;
+      const entry = id ? map[id] : null;
+      if (!entry) return;
+
+      clearTimers();
+      document.querySelectorAll('.citation[data-show]').forEach((c) => c.removeAttribute('data-show'));
+      if (activeBtn && activeBtn !== btn) {
+        delete activeBtn.dataset.open;
+        activeBtn.removeAttribute('aria-expanded');
+        activeBtn.removeAttribute('aria-controls');
+      }
+      activeBtn = btn;
+      openedBy = via;
+      openScrollY = window.scrollY;
+      btn.dataset.open = '';
+      btn.setAttribute('aria-expanded', 'true');
+      btn.setAttribute('aria-controls', 'term-popover');
+
+      titleEl.textContent = entry.title;
+      expEl.textContent = entry.expansion || '';
+      expEl.hidden = !entry.expansion;
+      defEl.textContent = entry.def;
+
+      const inSection = btn.dataset.inSection === '1';
+      const showInternal = Boolean(entry.chapterHref && entry.linkLabel && !inSection);
+      const showExt = Boolean(entry.extUrl);
+
+      if (showInternal) {
+        const onPage = Boolean(entry.anchor && document.getElementById(entry.anchor));
+        intLink.href = onPage ? `#${entry.anchor}` : entry.chapterHref;
+        intLink.textContent = `${entry.linkLabel} →`;
+        intLink.hidden = false;
+      } else {
+        intLink.hidden = true;
+      }
+
+      if (showExt) {
+        extLink.href = entry.extUrl;
+        extLink.textContent = `${entry.extLabel} ↗`;
+        extLink.hidden = false;
+        if (showInternal) delete extLink.dataset.solo;
+        else extLink.dataset.solo = '1';
+      } else {
+        extLink.hidden = true;
+        delete extLink.dataset.solo;
+      }
+
+      linksWrap.hidden = !showInternal && !showExt;
+
+      popover.hidden = false;
+      popover.setAttribute('aria-hidden', 'false');
+
+      const rects = btn.getClientRects();
+      const r = rects[0] || btn.getBoundingClientRect();
+      const pw = popover.offsetWidth;
+      const ph = popover.offsetHeight;
+      const left = Math.max(12, Math.min(window.innerWidth - pw - 12, r.left + (r.width - pw) / 2));
+      const above = r.top - ph - 8;
+      const top = above > 76 ? above : Math.min(window.innerHeight - ph - 12, r.bottom + 8);
+      popover.style.left = `${left}px`;
+      popover.style.top = `${top}px`;
+      popover.dataset.show = '';
+    };
+
+    document.addEventListener('pointerover', (e) => {
+      if (e.pointerType === 'touch' || !window.matchMedia('(hover: hover)').matches) return;
+      if (openedBy === 'click' && !popover.hidden) return;
+      const btn = e.target instanceof Element ? e.target.closest<HTMLElement>('.term[data-term]') : null;
+      if (btn) {
+        if (closeTimer !== null) {
+          clearTimeout(closeTimer);
+          closeTimer = null;
+        }
+        if (activeBtn === btn && !popover.hidden) return;
+        if (openTimer !== null) clearTimeout(openTimer);
+        openTimer = window.setTimeout(() => show(btn, 'hover'), 90);
+      }
+    });
+
+    document.addEventListener('pointerout', (e) => {
+      if (e.pointerType === 'touch' || !window.matchMedia('(hover: hover)').matches) return;
+      if (openedBy === 'click') return;
+      const btn = e.target instanceof Element ? e.target.closest<HTMLElement>('.term[data-term]') : null;
+      if (btn) scheduleHide();
+    });
+
+    popover.addEventListener('pointerenter', () => {
+      if (closeTimer !== null) {
+        clearTimeout(closeTimer);
+        closeTimer = null;
+      }
+    });
+    popover.addEventListener('pointerleave', () => {
+      if (openedBy === 'click') return;
+      if (window.matchMedia('(hover: hover)').matches) scheduleHide();
+    });
+
+    closeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hide(true);
+    });
+
+    document.addEventListener('click', (e) => {
+      const target = e.target instanceof Element ? e.target : null;
+      const btn = target?.closest<HTMLElement>('.term[data-term]');
+      if (btn) {
+        e.preventDefault();
+        if (activeBtn === btn && !popover.hidden && openedBy === 'click') hide(false);
+        else show(btn, 'click');
+        return;
+      }
+      if (target?.closest('#term-popover a')) {
+        hide(false);
+        return;
+      }
+      if (!target?.closest('#term-popover')) hide(false);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !popover.hidden) {
+        e.preventDefault();
+        hide(true);
+        return;
+      }
+
+      const target = e.target instanceof Element ? e.target : null;
+      const btn = target?.closest<HTMLElement>('.term[data-term]');
+      if (btn && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        if (activeBtn === btn && !popover.hidden && openedBy === 'click') {
+          hide(true);
+        } else {
+          show(btn, 'click');
+          const firstLink = popover.querySelector<HTMLElement>('a:not([hidden])');
+          (firstLink || closeBtn).focus({ preventScroll: true });
+        }
+        return;
+      }
+
+      if (e.key === 'Tab' && !popover.hidden && target && popover.contains(target)) {
+        const focusables = getFocusables();
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if ((!e.shiftKey && target === last) || (e.shiftKey && target === first)) {
+          e.preventDefault();
+          hide(true);
+        }
+      }
+    });
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (popover.hidden || !activeBtn) return;
+        if (Math.abs(window.scrollY - openScrollY) > 48) {
+          hide(false);
+          return;
+        }
+        const r = activeBtn.getBoundingClientRect();
+        if (r.bottom < 64 || r.top > window.innerHeight) {
+          hide(false);
+        }
+      },
+      { passive: true },
+    );
+
+    window.addEventListener('handbook:dismiss-glossary', () => hide(false));
+  }
+</script>

@@ -20,13 +20,14 @@ html:root {
 }
 body { min-height: auto; }
 .skip, .masthead, #book-menu, .toc-rail, .cover-actions, .scene-buttons, .atlas-label button, .atlas-link svg,
-.opener-meta a, .pager, .reference-byline button, .colophon, .citation [role="tooltip"],
+.opener-meta a, .pager, .reference-byline button, .colophon, .citation [role="tooltip"], .term-popover,
 .fig-link, .scrub-buttons, .scrub-marks, .lab input[type="range"], .catalog-search, .directory-tools, .directory-more { display: none; }
 body .shell, .reading-column { width: 100%; max-width: none; }
 .reader, .reader.standalone { display: block; margin-top: 0; }
 h1, h2, h3, h4, summary, .opener, .brief-label, .lab-header, .lab-question, .directory-head { break-after: avoid; }
 p, li { orphans: 3; widows: 3; }
 .prose-editorial > :is(ul, ol) > li { break-inside: avoid; margin-bottom: .55em; }
+.term, .term-code > code { text-decoration: none !important; }
 .prose-editorial > p + p:last-child { break-before: avoid; }
 tr, pre, blockquote, .opener, .decision, .callout, .margin-note, .katex-display, .lab, .lab-note, .provider-item,
 .ap-item, #references li { break-inside: avoid; }

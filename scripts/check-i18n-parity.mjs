@@ -12,6 +12,7 @@ const CHAPTERS_RU = path.join(ROOT, 'src', 'content', 'chapters', 'ru');
 const RULES_EN = path.join(ROOT, 'src', 'data', 'synced', 'rules.en.json');
 const RULES_RU = path.join(ROOT, 'src', 'data', 'synced', 'rules.ru.json');
 const PROVIDERS_JSON = path.join(ROOT, 'src', 'data', 'providers.json');
+const GLOSSARY_JSON = path.join(ROOT, 'src', 'data', 'glossary.json');
 const I18N_EN = path.join(ROOT, 'src', 'i18n', 'en.ts');
 const I18N_RU = path.join(ROOT, 'src', 'i18n', 'ru.ts');
 
@@ -222,6 +223,68 @@ if (fs.existsSync(PROVIDERS_JSON)) {
   }
 }
 
+// 5. Glossary integrity & anchor parity
+let glossaryCount = 0;
+if (fs.existsSync(GLOSSARY_JSON)) {
+  const glossary = JSON.parse(fs.readFileSync(GLOSSARY_JSON, 'utf8'));
+  glossaryCount = glossary.length;
+  const seenIds = new Set();
+  const chapterMeta = new Map();
+  for (const f of enFiles) {
+    const slug = f.replace(/\.mdx$/, '');
+    const enSrc = fs.readFileSync(path.join(CHAPTERS_EN, f), 'utf8');
+    const ruSrc = fs.readFileSync(path.join(CHAPTERS_RU, f), 'utf8');
+    const enFm = parseFrontmatter(enSrc, `en/${f}`);
+    const ids = new Set(enFm.sectionIds ?? []);
+    for (const m of enSrc.matchAll(/\bid=["']([^"']+)["']/g)) {
+      if (new RegExp(`\\bid=["']${m[1]}["']`).test(ruSrc)) ids.add(m[1]);
+    }
+    chapterMeta.set(slug, ids);
+  }
+  for (const entry of glossary) {
+    if (!entry.id || seenIds.has(entry.id)) {
+      errors.push(`glossary.json: missing or duplicate id "${entry.id}"`);
+    }
+    seenIds.add(entry.id);
+    for (const field of ['termEn', 'termRu', 'defEn', 'defRu']) {
+      if (!entry[field]?.trim()) errors.push(`glossary.json "${entry.id}": missing ${field}`);
+    }
+    if (!Array.isArray(entry.patterns) || entry.patterns.length === 0) {
+      errors.push(`glossary.json "${entry.id}": missing patterns`);
+    } else {
+      for (const p of entry.patterns) {
+        try {
+          new RegExp(p.regex, p.flags);
+        } catch (e) {
+          errors.push(`glossary.json "${entry.id}": invalid regex "${p.regex}": ${e.message}`);
+        }
+      }
+    }
+    if (Boolean(entry.chapterSlug) !== Boolean(entry.anchor)) {
+      errors.push(`glossary.json "${entry.id}": chapterSlug and anchor must both be set or both omitted`);
+    }
+    if (entry.chapterSlug && entry.anchor) {
+      const anchors = chapterMeta.get(entry.chapterSlug);
+      if (!anchors) {
+        errors.push(`glossary.json "${entry.id}": unknown chapterSlug "${entry.chapterSlug}"`);
+      } else if (!anchors.has(entry.anchor)) {
+        errors.push(`glossary.json "${entry.id}": anchor "${entry.anchor}" not found in ${entry.chapterSlug}`);
+      }
+      if (!entry.linkLabelEn?.trim() || !entry.linkLabelRu?.trim()) {
+        errors.push(`glossary.json "${entry.id}": missing linkLabelEn or linkLabelRu`);
+      }
+    }
+    if (entry.extUrl) {
+      if (!entry.extUrl.startsWith('https://')) {
+        errors.push(`glossary.json "${entry.id}": extUrl must start with https://`);
+      }
+      if (!entry.extLabelEn?.trim() || !entry.extLabelRu?.trim()) {
+        errors.push(`glossary.json "${entry.id}": missing extLabelEn or extLabelRu`);
+      }
+    }
+  }
+}
+
 if (errors.length > 0) {
   console.error('\ni18n parity check FAILED:');
   for (const err of errors) console.error(`  - ${err}`);
@@ -229,5 +292,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `OK: i18n parity passed (${enFiles.length} EN/RU chapters, sectionIds === "##" headings, MDX components, TS i18n keys, providers, and ${rulesCount}/${rulesCount} rules match).`,
+  `OK: i18n parity passed (${enFiles.length} EN/RU chapters, sectionIds === "##" headings, MDX components, TS i18n keys, providers, ${glossaryCount} glossary terms, and ${rulesCount}/${rulesCount} rules match).`,
 );
