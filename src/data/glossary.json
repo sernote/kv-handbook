@@ -82,9 +82,9 @@
     "defEn": "Token-by-token output generation that reads model weights and the full KV cache on every step; bound by memory bandwidth.",
     "defRu": "Пошаговая генерация ответа по одному токену за проход; читает веса и весь KV-кэш на каждом шаге, упираясь в полосу памяти.",
     "chapterSlug": "01-silicon-attention",
-    "anchor": "what-is-cached",
-    "linkLabelEn": "Part 1 · What is cached",
-    "linkLabelRu": "Часть 1 · Что именно кэшируется",
+    "anchor": "kv-memory-math",
+    "linkLabelEn": "Part 1 · Prefill vs decode",
+    "linkLabelRu": "Часть 1 · Prefill и decode",
     "patterns": [
       {
         "regex": "decode",

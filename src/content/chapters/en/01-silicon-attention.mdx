@@ -59,6 +59,10 @@ Every inference request runs in two distinct hardware regimes:
 - **Prefill (compute-bound; `pp` in `llama-bench`):** processes all prompt tokens in parallel through large matrix multiplications (GEMM), saturating Tensor Cores. Skipping prefill via prefix caching directly cuts TTFT and GPU compute.
 - **Decode (HBM-bandwidth-bound; `tg` in `llama-bench`):** generates one token at a time, streaming the entire model weights *plus* the accumulated KV cache from HBM on every step (arithmetic intensity near 1 FLOP/byte).
 
+**How the decode loop runs within a single request.** Prefill emits the first output token. The serving engine appends it to the sequence and feeds it back into the model on the next step: the model computes its $K$ and $V$, appends them to the KV cache, and attends over everything accumulated so far — both the prompt and the output tokens already generated. That produces the next token, and the loop repeats until a stop token or length limit.
+
+Without a KV cache, every step would have to recompute $K$ and $V$ for the entire sequence from scratch. With the cache, only one new token passes through the model, but every step still has to read the model weights from HBM and, under standard full attention, the entire accumulated cache. That is why decode is typically memory-bandwidth bound from the first step. The cache grows with every generated token, so the longer the output, the more data each step has to read.
+
 For a standard Transformer with $L$ layers, $n_{\text{kv}}$ key-value heads, head dimension $d_{\text{head}}$, element size $b_{\text{elem}}$ bytes, and sequence length $S$, the KV cache footprint is:
 
 $$M_{\text{KV}} = 2 \cdot L \cdot n_{\text{kv}} \cdot d_{\text{head}} \cdot b_{\text{elem}} \cdot S$$

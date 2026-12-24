@@ -38,11 +38,11 @@ const scenes = [
   {
     ru: [
       'Изменился один токен',
-      'Метка времени Δt в B1 меняет его хэш и всю цепочку дальше. Сохранился только B0. Теперь нужно обработать 24 токена вместо восьми.',
+      'Метка времени Δt в\u00a0B1 меняет его хэш и\u00a0всю цепочку дальше. Подошёл только B0. Теперь нужно обработать 24 токена вместо восьми.',
     ],
     en: [
       'One token changes',
-      'A timestamp Δt in B1 changes its hash and every hash that follows. Only B0 survives. The engine now processes 24 tokens instead of eight.',
+      'A timestamp Δt in B1 changes its hash and every hash that follows. Only B0 matches. The engine now processes 24 tokens instead of eight.',
     ],
   },
   {
@@ -94,6 +94,9 @@ function CacheDrawing({ scene, ru }: { scene: number; ru: boolean }) {
           <pattern id="cover-stripes" width="4" height="4" patternUnits="userSpaceOnUse">
             <path d="m-1 1 2-2M0 4 4 0M3 5l2-2" stroke="var(--bg-page)" strokeWidth="1.4" />
           </pattern>
+          <pattern id="cover-match-stripes" width="7" height="7" patternUnits="userSpaceOnUse">
+            <path d="m-1 1 2-2M0 7 7 0M6 8l2-2" stroke="#1a37b0" strokeWidth="2.1" opacity=".82" />
+          </pattern>
           <Token />
         </defs>
         <rect
@@ -112,11 +115,11 @@ function CacheDrawing({ scene, ru }: { scene: number; ru: boolean }) {
         {layers.map((_, i) => (
           <Plate key={i} block={i} scene={scene} />
         ))}
-        <g stroke="var(--accent)" strokeWidth="1.3" fill="var(--bg-page)">
+        <g className="leader-line reuse" stroke="var(--accent)" strokeWidth="1.3" fill="var(--bg-page)">
           <path d={drift ? 'M16 185h36l40 101' : 'M16 185h53l58 40'} fill="none" />
           <circle cx={drift ? 92 : 127} cy={drift ? 286 : 225} r="4" />
         </g>
-        <g stroke="var(--color-write)" strokeWidth="1.3" fill="var(--bg-page)">
+        <g className="leader-line prefill" stroke="var(--color-write)" strokeWidth="1.3" fill="var(--bg-page)">
           <path d="M442 98 499 70h82" fill="none" />
           <circle cx="442" cy="98" r="4" />
         </g>
@@ -126,7 +129,11 @@ function CacheDrawing({ scene, ru }: { scene: number; ru: boolean }) {
               <g key={i} transform={`translate(${411 + 30 * i} ${315 - 60 * i})`}>
                 <path
                   d={
-                    offload ? 'M0 5C126 5 156-161 100-199l-12-7m2 12-2-12 12-1' : 'M0 0q39-8 31-38m-5 10 5-10 9 7'
+                    offload
+                      ? 'M0 5C126 5 156-161 100-199l-12-7m2 12-2-12 12-1'
+                      : i === 2
+                        ? 'M0 0q42-14 31-65m-5 10 5-10 9 7'
+                        : 'M0 0q39-8 31-38m-5 10 5-10 9 7'
                   }
                 />
               </g>
@@ -155,6 +162,10 @@ export default function HeroKvInteractive({ locale }: { locale: Locale }) {
     pause();
     setScene((step + scenes.length) % scenes.length);
   }
+  function handleToggle() {
+    if (!playing) setScene((i) => (i + 1) % scenes.length);
+    toggle();
+  }
   return (
     <figure ref={stageRef} className="cover-demo" aria-label={ru ? 'Как работает KV-кэш' : 'How a KV cache works'}>
       <CacheDrawing scene={scene} ru={ru} />
@@ -169,7 +180,7 @@ export default function HeroKvInteractive({ locale }: { locale: Locale }) {
               <ArrowLeft size={17} />
             </button>
             <button
-              onClick={toggle}
+              onClick={handleToggle}
               aria-label={playing ? (ru ? 'Пауза' : 'Pause') : ru ? 'Воспроизвести' : 'Play'}
             >
               {playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}

@@ -3,12 +3,22 @@ import type { Locale } from '@/i18n';
 import { chapterUrl, localeHome } from '@/lib/paths';
 interface Props { locale: Locale; chapterSlug?: string }
 const { locale, chapterSlug } = Astro.props;
-const target = locale === 'en' ? 'ru' : 'en';
-const link = chapterSlug ? chapterUrl(target, chapterSlug) : localeHome(target);
+const enLink = chapterSlug ? chapterUrl('en', chapterSlug) : localeHome('en');
+const ruLink = chapterSlug ? chapterUrl('ru', chapterSlug) : localeHome('ru');
 ---
 
-<a href={link} hreflang={target} lang={target} data-lang-switcher class="language-link"
-  aria-label={target === 'ru' ? 'RU · Читать по-русски' : 'EN · Read in English'}>{target.toUpperCase()}</a>
+<div class="language-switch" role="group" aria-label={locale === 'ru' ? 'Язык' : 'Language'}>
+  {locale === 'en' ? (
+    <span class="lang-item is-active" aria-current="true" lang="en">EN</span>
+  ) : (
+    <a href={enLink} hreflang="en" lang="en" data-lang-switcher class="lang-item" aria-label="EN · Read in English">EN</a>
+  )}
+  {locale === 'ru' ? (
+    <span class="lang-item is-active" aria-current="true" lang="ru">RU</span>
+  ) : (
+    <a href={ruLink} hreflang="ru" lang="ru" data-lang-switcher class="lang-item" aria-label="RU · Читать по-русски">RU</a>
+  )}
+</div>
 <script>
   const link = document.querySelector<HTMLAnchorElement>('[data-lang-switcher]');
   link?.addEventListener('click', (event) => {

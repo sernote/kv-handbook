@@ -15,10 +15,11 @@ export function Plate({ block, scene }: { block: number; scene: number }) {
   const warm = block < (scene === 3 ? 1 : 3);
   const { x, y } = layers[block];
   const hash = scene === 2;
+  const dy = scene === 4 && warm ? 13 : scene === 3 && (block === 1 || block === 2) ? -27 : 0;
   return (
     <g
       className={warm ? 'plate warm' : 'plate compute'}
-      style={{ transform: `translate(${x}px, ${y + (scene === 4 && warm ? 13 : 0)}px)` }}
+      style={{ transform: `translate(${x}px, ${y + dy}px)` }}
     >
       <path d="M-136 66 60 156 196 93v9L60 165-136 75Z" fill="var(--plate-edge)" />
       <path d="m-136 62.5 196 90v19l-196-90Z" fill="var(--plate-front)" />
@@ -57,7 +58,7 @@ export function Plate({ block, scene }: { block: number; scene: number }) {
             style={{ transform: `translate(${tile.x}px, ${tile.y - (changed ? 5 : 0)}px)` }}
           >
             <use href="#cover-token" />
-            {tail && <path d="m0-3 42 19.3-61 28-42-19.4Z" fill="url(#cover-stripes)" />}
+            {tail && <path d="m0-3 42 19.3-61 28-42-19.4Z" fill="url(#cover-match-stripes)" />}
             {changed && (
               <text x="-10" y="29" textAnchor="middle" fill="white" fontSize="19" fontWeight="800">
                 Δt
