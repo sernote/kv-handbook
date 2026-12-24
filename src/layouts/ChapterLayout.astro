@@ -1,6 +1,7 @@
 ---
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import BaseLayout from './BaseLayout.astro';
+import Afterword from '@/components/editorial/Afterword.astro';
 import ReferencesSection from '@/components/editorial/ReferencesSection.astro';
 import ChapterIntro from '@/components/editorial/ChapterIntro.astro';
 import BookRail from '@/components/editorial/BookRail.astro';
@@ -45,6 +46,7 @@ const next = sorted[index + 1];
           {partId(next.partNumber)}  {topic(locale, next.partNumber)}
         </a>}
       </nav>
+      {partNumber === 7 && <Afterword locale={locale} />}
       <ReferencesSection locale={locale} />
     </article>
   </div>

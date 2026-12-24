@@ -20,7 +20,7 @@ html:root {
 }
 body { min-height: auto; }
 .skip, .masthead, #book-menu, .toc-rail, .cover-actions, .scene-buttons, .atlas-label button, .atlas-link svg,
-.opener-meta a, .pager, .reference-byline button, .colophon, .citation [role="tooltip"], .term-popover,
+.opener-meta a, .pager, .afterword, .reference-byline button, .colophon, .citation [role="tooltip"], .term-popover,
 .fig-link, .scrub-buttons, .scrub-marks, .lab input[type="range"], .catalog-search, .directory-tools, .directory-more { display: none; }
 body .shell, .reading-column { width: 100%; max-width: none; }
 .reader, .reader.standalone { display: block; margin-top: 0; }

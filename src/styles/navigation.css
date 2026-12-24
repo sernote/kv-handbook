@@ -49,6 +49,11 @@ html:has(#book-menu[open]) { overflow: hidden; }
 .colophon .shell { display: flex; justify-content: space-between; align-items: start; gap: 24px; flex-wrap: wrap; }
 .colophon h2, .colophon a { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
 .colophon p { font-size: 13px; max-width: 62ch; margin-top: 8px; color: var(--text-muted); }
+.colophon h2 a { font: inherit; text-decoration: underline; text-underline-offset: .2em; text-decoration-color: var(--border-strong); }
+.colophon h2 a:hover { text-decoration-color: var(--accent); }
+.colophon-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 12px; }
+.colophon-links a { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+.colophon-links span { color: var(--border-strong); }
 @media (max-width: 1060px) {
   .masthead-inner { gap: 30px; }
   .search-key kbd { display: none; }

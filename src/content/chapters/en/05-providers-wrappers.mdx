@@ -32,12 +32,19 @@ import UsageJsonAuditor from '@/components/widgets/UsageJsonAuditor';
 Managed LLM APIs fall into two operational modes — and several flagship providers support **both**, scoped to specific models and endpoints:
 - **Automatic (implicit) caching:** the provider hashes the prefix automatically with no extra request syntax (OpenAI automatic mode, DeepSeek disk-backed cache, Gemini 4 and Interactions API, xAI, Mistral). Classic tiers usually carry no write surcharge, with shorter best-effort TTL and a strict minimum length (e.g., **1,024 tokens** on OpenAI GPT-5.6+); always verify the exact model's pricing table (newer OpenAI GPT-5.6+ tiers can apply paid write multipliers, and `prompt_cache_key` acts primarily as a routing/accounting bucket rather than hard node pinning).
 - **Explicit caching:** you place explicit breakpoints or create cache objects:
-  - **Anthropic:** `cache_control` breakpoints (top-level auto mode uses `1` of `4` slots and composes with explicit breakpoints); read multipliers vary by model (`0.05×` on Opus/Sonnet 5.5, `0.1×` on Haiku 5.5, `0.025×` on Fable 5.2). On Amazon Bedrock, Anthropic's docs note that `bedrock-runtime` rejects top-level `cache_control` with HTTP `400` (whereas AWS docs describe auto caching alongside explicit `cache_control` on `InvokeModel` and `cachePoint` on `Converse`), while Google Cloud Vertex AI (Claude Models on Google Cloud) is listed as supported — check the model card and run a smoke test on your target endpoint before shipping.
-  - **OpenAI GPT-5.6+ Responses:** `prompt_cache_options.ttl` (`30m` `1.25×`, `12h` `2.5×`) and `prompt_cache_breakpoint` (distinct from legacy `prompt_cache_retention: "24h"` on pre-5.6 models).
+  - **Anthropic:** `cache_control` breakpoints (top-level auto mode uses 1 of 4 slots and composes with explicit breakpoints); read multipliers vary by model (0.05× on Opus/Sonnet 5.5, 0.1× on Haiku 5.5, 0.025× on Fable 5.2). On `bedrock-runtime`, top-level `cache_control` returns `400`, so use explicit breakpoints; on Google Cloud, verify the platform docs and run a smoke test on your target endpoint before shipping.
+  - **OpenAI GPT-5.6+ Responses:** `prompt_cache_options.ttl` (30m 1.25×, 12h `2.5×`) and `prompt_cache_breakpoint` (distinct from legacy `prompt_cache_retention: "24h"` on pre-5.6 models).
   - **Amazon Bedrock & Google Gemini:** `cachePoint` on Bedrock Converse (or `cache_control` on native Claude `InvokeModel`); `cachedContents` CRUD objects with storage billing on supported Gemini `generateContent` models.
 
 <Callout locale="en" type="note" title="What you can — and cannot — control in cloud APIs and CLIs">
-Closed frontier APIs do not let you read, offload, hard-<code>pin</code>, or manually evict raw KV tensors in vendor HBM (unlike self-hosted engines, where vLLM exposes <code>cache_salt</code> and <code>reset_prefix_cache</code>, and SGLang exposes <code>/flush_cache</code>). Across cloud APIs and CLIs you have <strong>five real levers</strong>: (1) explicit breakpoints (<code>cache_control</code>, <code>prompt_cache_breakpoint</code>, <code>cachePoint</code>), (2) TTL-managed cache objects (<code>cachedContents</code> CRUD in Gemini REST/CLI), (3) paid TTL windows (<code>5m</code>/<code>1h</code> on Anthropic, <code>30m</code>/<code>12h</code> on OpenAI GPT-5.6+), (4) bucket/accounting separation (<code>prompt_cache_key</code> — documented on GPT-5.6+ primarily for separate cache accounting rather than hard replica routing), and (5) traffic pre-warming with a minimal <code>max_tokens=1</code> request (or <code>max_tokens: 0</code> on Anthropic, subject to caveats such as non-streaming) before a burst.
+<p>Closed frontier APIs do not let you read, offload, hard-<code>pin</code>, or manually evict raw KV tensors in vendor HBM (unlike self-hosted engines, where vLLM exposes <code>cache_salt</code> and <code>reset_prefix_cache</code>, and SGLang exposes <code>/flush_cache</code>). Across cloud APIs and CLIs you have <strong>five real levers</strong>:</p>
+<ul>
+<li>explicit breakpoints (<code>cache_control</code>, <code>prompt_cache_breakpoint</code>, <code>cachePoint</code>);</li>
+<li>TTL-managed cache objects (<code>cachedContents</code> CRUD in Gemini REST/CLI);</li>
+<li>paid TTL windows (5m/1h on Anthropic, 30m/12h on OpenAI GPT-5.6+);</li>
+<li>bucket and accounting separation (<code>prompt_cache_key</code> — documented on GPT-5.6+ primarily for separate cache accounting rather than hard replica routing);</li>
+<li>traffic pre-warming with a minimal <code>max_tokens=1</code> request (or <code>max_tokens: 0</code> on Anthropic, subject to caveats such as non-streaming) before a burst.</li>
+</ul>
 </Callout>
 
 <ProviderMatrixWidget client:visible locale="en" />
@@ -47,13 +54,13 @@ Closed frontier APIs do not let you read, offload, hard-<code>pin</code>, or man
 Even when your application code sends a byte-identical prefix, **gateways and client SDKs** can silently break caching between your process and the model:
 - **OpenRouter:** sticky routing, `provider.order` / `only` / `ignore`, and automatic upstream fallback govern whether Turn 2 hits the same warm upstream (fallback may occasionally hit another already-warm endpoint, or miss completely). Keep gateway response caching strictly separate from upstream prefix reuse.
 - **Amazon Bedrock & Azure OpenAI:** caching is scoped to the exact deployment, region, and inference profile. On Bedrock, `Converse` uses `cachePoint`, native Claude `InvokeModel` uses `cache_control`, and Amazon Nova also offers implicit reuse. On Azure, GPT-5.6 Standard supports explicit breakpoints while GPT-5.6 Provisioned (PTU) uses automatic caching, and GPT-6+ PTU supports breakpoints with capacity accounting; deployment geography governs data residency. Never copy direct-API flags blindly.
-- **Vercel AI SDK & Mastra:** inspect `providerOptions`, `convertToModelMessages`, and `prepareStep` `activeTools` (`AP-4`) for silent schema or tool-order rewrites; in Mastra, never count `ResponseCache` hits (which replay a response without calling the model) as provider prefix hits.
+- **Vercel AI SDK & Mastra:** inspect `providerOptions`, `convertToModelMessages`, and `prepareStep` `activeTools` (AP-4) for silent schema or tool-order rewrites; in Mastra, never count `ResponseCache` hits (which replay a response without calling the model) as provider prefix hits.
 - **LiteLLM & custom proxies:** verify whether the proxy forwards provider-specific cache headers/fields (`prompt_cache_key`, `cache_control`, beta headers) and preserves raw `usage` details untouched. Note that `prompt_cache_key` improves routing affinity and separates accounting — it does not hard-pin a physical GPU machine.
 
 ## Batch API & Prefix Caching
 
 Teams frequently ask whether **Batch API discounts (50% off)** combine with **prefix caching**. The answer depends on the provider, model, and execution order:
-- **Anthropic Message Batches:** supports prompt caching and discounts combine multiplicatively (e.g., 50% off a `0.1×` cache read equals `0.05×` of standard input price, **not** 50% + 90%), **but** batch items execute asynchronously and in parallel. Cache hits are best effort — you cannot put a “warmup” request on line 1 of a JSONL file and assume lines 2–N will run after it.
+- **Anthropic Message Batches:** supports prompt caching and discounts combine multiplicatively (e.g., 50% off a 0.1× cache read equals `0.05×` of standard input price, **not** 50% + 90%), **but** batch items execute asynchronously and in parallel. Cache hits are best effort — you cannot put a “warmup” request on line 1 of a JSONL file and assume lines 2–N will run after it.
 - **OpenAI Batch API:** check the **Batch pricing table for the exact model** rather than assuming standard-mode caching carries over (some models list a Batch cached-input rate and write columns while others show a dash).
 
 <Callout locale="en" type="warning" title="Never add discount percentages — compare total task cost">
@@ -88,5 +95,5 @@ Even after fixing the prompt, engine, and router on our agent service, a broken 
 <UsageJsonAuditor client:visible locale="en" />
 
 <MarginNote locale="en" label="Source review dates">
-Provider thresholds, TTL tiers, and paid-write multipliers change quarterly. Always check the <code>last_reviewed</code> date in each row of the matrix above and confirm against official vendor pricing docs before locking a multi-month architecture.
+Provider thresholds, TTL tiers, and paid-write multipliers change quarterly. Always check the Reviewed date in each row of the matrix above and confirm against official vendor pricing docs before locking a multi-month architecture.
 </MarginNote>

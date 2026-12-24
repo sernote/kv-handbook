@@ -30,14 +30,21 @@ import UsageJsonAuditor from '@/components/widgets/UsageJsonAuditor';
 ## Автоматическое (неявное) и явное кэширование у провайдеров
 
 Управляемые API работают в двух режимах, причём многие флагманские провайдеры поддерживают **оба**, но с привязкой к конкретным моделям и эндпоинтам:
-- **Автоматическое (неявное, `implicit`) кэширование:** провайдер сам хэширует начало промпта без специальных маркеров (авторежим OpenAI, дисковый кэш DeepSeek, Gemini 4 и Interactions API, xAI; Mistral). На классических тарифах запись обычно без наценки, но с коротким TTL по best effort и строгим порогом длины (например, **1 024 токена** на OpenAI GPT-5.6+); всегда сверяйте таблицу цен конкретной модели (на новых тарифах OpenAI GPT-5.6+ могут действовать платные множители записи, а `prompt_cache_key` служит ключом бакета и учёта, а не жёсткой привязкой к узлу).
+- **Автоматическое (неявное, `implicit`) кэширование:** провайдер сам хэширует начало промпта без специальных маркеров (авторежим OpenAI, дисковый кэш DeepSeek, Gemini 4 и Interactions API, xAI, Mistral). На классических тарифах запись обычно без наценки, но с коротким TTL по best effort и строгим порогом длины (например, **1 024 токена** на OpenAI GPT-5.6+); всегда сверяйте таблицу цен конкретной модели (на новых тарифах OpenAI GPT-5.6+ могут действовать платные множители записи, а `prompt_cache_key` служит ключом бакета и учёта, а не жёсткой привязкой к узлу).
 - **Явное (`explicit`) кэширование:** вы сами задаёте контрольные точки или объекты кэша:
-  - **Anthropic:** `cache_control`, где верхнеуровневый авторежим занимает `1` из `4` слотов и работает рядом с явными точками. Множитель чтения зависит от модели: `0,05×` на Opus/Sonnet 5.5, `0,1×` на Haiku 5.5, `0,025×` на Fable 5.2. По документации Anthropic, эндпоинт Amazon Bedrock `bedrock-runtime` отклоняет верхнеуровневый `cache_control` ошибкой `400`. Документация AWS при этом уже описывает авторежим вместе с явными `cache_control` в `InvokeModel` и `cachePoint` в `Converse`. На Google Cloud Vertex AI (Claude Models on Google Cloud) авторежим заявлен как поддерживаемый. Перед выходом в прод сверяйте model card и прогоняйте smoke-тест на целевом эндпоинте.
-  - **OpenAI GPT-5.6+ Responses:** `prompt_cache_options.ttl` (`30m` `1,25×`, `12h` `2,5×`) и `prompt_cache_breakpoint` (отдельно от legacy `prompt_cache_retention: "24h"` на моделях до 5.6).
+  - **Anthropic:** `cache_control`, где верхнеуровневый авторежим занимает 1 из 4 слотов и работает рядом с явными точками. Множитель чтения зависит от модели: 0,05× на Opus/Sonnet 5.5, 0,1× на Haiku 5.5, 0,025× на Fable 5.2. На `bedrock-runtime` верхнеуровневый `cache_control` возвращает `400`, ставьте явные точки; для Google Cloud сверяйтесь с документацией площадки и прогоняйте smoke-тест на целевом эндпоинте.
+  - **OpenAI GPT-5.6+ Responses:** `prompt_cache_options.ttl` (30m 1,25×, 12h `2,5×`) и `prompt_cache_breakpoint` (отдельно от legacy `prompt_cache_retention: "24h"` на моделях до 5.6).
   - **Amazon Bedrock и Google Gemini:** `cachePoint` в Bedrock Converse (или `cache_control` в нативном Claude `InvokeModel`); CRUD-объекты `cachedContents` с оплатой хранения в поддерживаемых моделях Gemini `generateContent`.
 
 <Callout locale="ru" type="note" title="Что можно и чего нельзя контролировать в облачных API и CLI">
-В закрытых фронтирных API нельзя читать, выгружать, жёстко закреплять (<code>pin</code>) или вручную сбрасывать сырые KV-тензоры в HBM вендора (в отличие от self-hosted, где vLLM открывает <code>cache_salt</code> и <code>reset_prefix_cache</code>, а SGLang — <code>/flush_cache</code>). Через API и CLI есть <strong>пять реальных рычагов</strong>: (1) явные контрольные точки (<code>cache_control</code>, <code>prompt_cache_breakpoint</code>, <code>cachePoint</code>), (2) CRUD-объекты кэша с управлением TTL (<code>cachedContents</code> в Gemini REST/CLI), (3) платные окна TTL (<code>5m</code>/<code>1h</code> у Anthropic, <code>30m</code>/<code>12h</code> у OpenAI GPT-5.6+), (4) раздельный учёт и бакеты (<code>prompt_cache_key</code> — для GPT-5.6+ OpenAI описывает его прежде всего как раздельный учёт, а не жёсткий роутинг) и (5) прогрев минимальным запросом <code>max_tokens=1</code> (у Anthropic также есть <code>max_tokens: 0</code> с ограничениями вроде запрета streaming) перед волной трафика.
+<p>В закрытых фронтирных API нельзя читать, выгружать, жёстко закреплять (<code>pin</code>) или вручную сбрасывать сырые KV-тензоры в HBM вендора (в отличие от self-hosted, где vLLM открывает <code>cache_salt</code> и <code>reset_prefix_cache</code>, а SGLang — <code>/flush_cache</code>). Через API и CLI остаются <strong>пять реальных рычагов</strong>:</p>
+<ul>
+<li>явные контрольные точки (<code>cache_control</code>, <code>prompt_cache_breakpoint</code>, <code>cachePoint</code>);</li>
+<li>CRUD-объекты кэша с управлением TTL (<code>cachedContents</code> в Gemini REST/CLI);</li>
+<li>платные окна TTL (5m/1h у Anthropic, 30m/12h у OpenAI GPT-5.6+);</li>
+<li>раздельный учёт и бакеты (<code>prompt_cache_key</code> — для GPT-5.6+ OpenAI описывает его прежде всего как раздельный учёт, а не жёсткий роутинг);</li>
+<li>прогрев минимальным запросом <code>max_tokens=1</code> (у Anthropic также есть <code>max_tokens: 0</code> с ограничениями вроде запрета streaming) перед волной трафика.</li>
+</ul>
 </Callout>
 
 <ProviderMatrixWidget client:visible locale="ru" />
@@ -47,13 +54,13 @@ import UsageJsonAuditor from '@/components/widgets/UsageJsonAuditor';
 Даже если ваше приложение собирает побайтово стабильный префикс, **шлюзы и клиентские SDK** нередко ломают кэш по дороге к модели:
 - **OpenRouter:** sticky routing, `provider.order` / `only` / `ignore` и автоматический fallback определяют, попадёт ли второй шаг диалога на тот же прогретый апстрим (при fallback запрос может попасть на уже прогретый узел, а может уйти в холодный). Кэш ответов шлюза держите строго отдельно от префикс-кэша провайдера.
 - **Amazon Bedrock и Azure OpenAI:** кэш привязан к конкретному deployment, региону и профилю. В Bedrock `Converse` использует `cachePoint`, нативный Claude `InvokeModel` — `cache_control`, а Amazon Nova дополнительно поддерживает автоматическое переиспользование. В Azure GPT-5.6 Standard поддерживает явные контрольные точки, GPT-5.6 Provisioned (PTU) работает в авторежиме, а GPT-6+ PTU поддерживает явные точки с учётом в capacity; география deployment задаёт границу data residency. Нельзя переносить флаги прямого API без проверки.
-- **Vercel AI SDK и Mastra:** проверяйте `providerOptions`, `convertToModelMessages` и `prepareStep` `activeTools` (`AP-4`) на скрытые перестановки схем и инструментов; в Mastra не выдавайте попадания `ResponseCache` (который возвращает готовый ответ без вызова модели) за префикс-кэш провайдера.
+- **Vercel AI SDK и Mastra:** проверяйте `providerOptions`, `convertToModelMessages` и `prepareStep` `activeTools` (AP-4) на скрытые перестановки схем и инструментов; в Mastra не выдавайте попадания `ResponseCache` (который возвращает готовый ответ без вызова модели) за префикс-кэш провайдера.
 - **LiteLLM и внутренние прокси:** убедитесь, что прокси пробрасывает кэш-поля и beta-заголовки (`prompt_cache_key`, `cache_control`) и не обрезает вложенные поля `usage`. Помните: `prompt_cache_key` улучшает routing affinity и разделяет учёт, но не закрепляет запрос жёстко за одной физической машиной.
 
 ## Batch API и префикс-кэш
 
 Частый вопрос: комбинируется ли 50%-ная скидка **Batch API** с **префикс-кэшем**? Ответ зависит от провайдера, модели и порядка исполнения:
-- **Anthropic Message Batches:** поддерживает prompt caching, и скидки комбинируются мультипликативно (например, 50% скидки Batch на чтение кэша `0,1×` дают `0,05×` от базовой цены входа, а **не** `50% + 90%`), **но** запросы внутри батча выполняются асинхронно и параллельно. Попадания идут по best effort — нельзя положить «прогревающий» запрос первой строкой JSONL и рассчитывать, что строки 2–N пойдут строго после него.
+- **Anthropic Message Batches:** поддерживает prompt caching, и скидки комбинируются мультипликативно (например, 50% скидки Batch на чтение кэша 0,1× дают `0,05×` от базовой цены входа, а **не** `50% + 90%`), **но** запросы внутри батча выполняются асинхронно и параллельно. Попадания идут по best effort — нельзя положить «прогревающий» запрос первой строкой JSONL и рассчитывать, что строки 2–N пойдут строго после него.
 - **OpenAI Batch API:** смотрите именно **таблицу тарифов Batch для конкретной модели**. Наличие кэша в обычном API не гарантирует скидку в Batch (у части моделей в колонке Batch cached input и write указаны тарифы, а у части стоит прочерк).
 
 <Callout locale="ru" type="warning" title="Не складывайте проценты скидок — сравнивайте итоговую цену задачи">
@@ -88,5 +95,5 @@ import UsageJsonAuditor from '@/components/widgets/UsageJsonAuditor';
 <UsageJsonAuditor client:visible locale="ru" />
 
 <MarginNote locale="ru" label="Даты проверки источников">
-Пороги длины, варианты TTL и множители платной записи меняются ежеквартально. Перед фиксацией архитектуры сверьте дату <code>last_reviewed</code> в каждой строке матрицы выше и актуальную таблицу цен провайдера.
+Пороги длины, варианты TTL и множители платной записи меняются ежеквартально. Перед фиксацией архитектуры сверьте дату в колонке «Проверено» в матрице выше и актуальную таблицу цен провайдера.
 </MarginNote>

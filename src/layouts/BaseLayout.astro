@@ -87,12 +87,37 @@ const ogImageUrl = new URL(ogImagePath, siteBase).toString();
     <footer class="colophon">
       <div class="shell">
         <div>
-          <h2>{dict.site.author} · 2026</h2>
+          <h2>
+            {locale === 'ru'
+              ? <a href="https://notevskii.tech/" rel="author noopener noreferrer" target="_blank">{dict.site.author}</a>
+              : dict.site.author} · 2026
+          </h2>
           <p>{dict.site.footerNote}</p>
+          <p class="colophon-links">
+            {locale === 'ru' ? (
+              <>
+                <a href="https://t.me/sergeinotevskii" target="_blank" rel="noopener noreferrer">Telegram</a>
+                <span aria-hidden="true">·</span>
+                <a href="https://github.com/sernote/kv-handbook" target="_blank" rel="noopener noreferrer">Исходный код</a>
+                <span aria-hidden="true">·</span>
+                <a href="https://github.com/sernote/kv-handbook/issues" target="_blank" rel="noopener noreferrer">Сообщить об ошибке</a>
+              </>
+            ) : (
+              <>
+                <a href="https://github.com/sernote/kv-handbook" target="_blank" rel="noopener noreferrer">Source code</a>
+                <span aria-hidden="true">·</span>
+                <a href="https://github.com/sernote/kv-handbook/issues" target="_blank" rel="noopener noreferrer">Report an issue</a>
+              </>
+            )}
+          </p>
         </div>
         <div>
           <a href="https://github.com/sernote/audit-prompt-caching" target="_blank" rel="noopener noreferrer">audit-prompt-caching <ArrowUpRight size={15} /></a>
-          <p>{manifest.rules_count} {locale === 'ru' ? 'правил' : 'rules'} · {manifest.providers_count} {locale === 'ru' ? 'провайдеров и движков' : 'providers & engines'} · {manifest.synced_at.slice(0, 10)}</p>
+          <p>
+            {locale === 'ru'
+              ? `Открытый скилл для аудита префикс-кэша: ${manifest.rules_count} правил AP-1–AP-15 и матрица по ${manifest.providers_count} провайдерам и движкам.`
+              : `Open-source prompt-caching audit skill: ${manifest.rules_count} AP-1–AP-15 rules and a matrix across ${manifest.providers_count} providers and engines.`}
+          </p>
         </div>
         <a href="#top">{locale === 'ru' ? 'Наверх' : 'Back to top'} <ArrowUp size={15} /></a>
       </div>

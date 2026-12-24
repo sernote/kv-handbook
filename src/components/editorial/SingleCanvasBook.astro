@@ -6,6 +6,7 @@ import HeroKvInteractive from './HeroKvInteractive';
 import ChapterStamp from './ChapterStamp';
 import BookRail from './BookRail.astro';
 import ChapterIntro from './ChapterIntro.astro';
+import Afterword from './Afterword.astro';
 import ReferencesSection from './ReferencesSection.astro';
 import { partId, topic } from '@/lib/contents';
 import { t, type Locale } from '@/i18n';
@@ -30,7 +31,11 @@ const book = await Promise.all(chapters.map(async chapter => {
       <p>{ru
         ? 'Как языковые модели переиспользуют контекст, когда это ускоряет ответ и сколько денег экономит. От памяти GPU до циклов агентов.'
         : 'How language models reuse context, when it speeds up a response and how much it saves. From GPU memory to agent loops.'}</p>
-      <div class="author">{dict.site.author}</div>
+      <div class="author">
+        {ru
+          ? <a href="https://notevskii.tech/" rel="author noopener noreferrer" target="_blank">{dict.site.author}</a>
+          : dict.site.author}
+      </div>
       <nav class="cover-actions" aria-label={ru ? 'Начало книги' : 'Get started'}>
         <a href="#part-0" class="action-primary">{ru ? 'Начать читать' : 'Start reading'} <ArrowDown size={18} /></a>
         <a href="#contents"><List size={19} /> {ru ? 'Содержание' : 'Contents'}</a>
@@ -63,6 +68,7 @@ const book = await Promise.all(chapters.map(async chapter => {
           <div class="prose-editorial"><Content /></div>
         </section>
       ))}
+      <Afterword locale={locale} />
       <ReferencesSection locale={locale} />
     </article>
   </div>

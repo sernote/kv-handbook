@@ -54,7 +54,7 @@ export default function RoutingEvictionSimulator({ locale }: { locale: Locale })
   bookmarks.push({ value: sim.worstReqIdx, label: 'p99', tone: sim.p99 > ROUTING_SLO_MS ? 'drift' : 'hit' });
   const hot = ru ? 'Горячий тенант' : 'Hot tenant';
   const shared = ru ? 'Общая инструкция' : 'Shared system';
-  const multi = ru ? '20 диалогов' : '20 dialogues';
+  const multi = ru ? '19 диалогов' : '19 dialogues';
   const evictions = frame.replicas.flatMap((r) => r.evictedHere.map((p) => 'R' + r.id + ' − ' + p));
   const status = frame.isHitAtArrival
     ? ru

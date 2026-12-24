@@ -34,7 +34,7 @@ Scaling a single GPU worker to $N$ replicas behind a standard round-robin load b
 
 The natural first reaction is **sticky sessions**: pin each `session_id` to one worker. Sticky routing works well for single-user multi-turn dialogues, and if it already meets your latency and cost targets, you do not need a more complex router. Yet sticky routing has two hard limits:
 - **It preserves the address, not the cache.** The pinned worker may have restarted, evicted the prefix under LRU pressure, or received a modified system header.
-- **It stops at the session boundary.** When thousands of independent users share the same 8K system prompt and tool catalog, session-based sticky scatters them across $N$ replicas. Pinning by scenario instead solves cross-session sharing — until the most popular scenario overloads its pinned worker and blows up `p99` queue time.
+- **It stops at the session boundary.** When thousands of independent users share the same 8K system prompt and tool catalog, session-based sticky scatters them across $N$ replicas. Pinning by scenario instead solves cross-session sharing — until the most popular scenario overloads its pinned worker and blows up p99 queue time.
 
 | Workload | What sticky sessions give you | What prefix-aware routing adds |
 |---|---|---|
@@ -43,15 +43,15 @@ The natural first reaction is **sticky sessions**: pin each `session_id` to one 
 | Multiple long-prompt scenarios in one pool | Splits scenarios statically by key (risks hot-worker queues) | Matches prefixes dynamically while balancing live queue depth |
 | Short, mostly unique inputs | Small KV reuse upside | Extra router complexity rarely pays back |
 
-Test your intuition first: **`4` replicas** and one hot tenant. Pure prefix-aware routing keeps hit rate high — **what happens to `p99` TTFT under burst traffic?** And if you tighten KV capacity to **`3` slots** across **`20` concurrent dialogues**, can any router save you?
+Picture **4 replicas** and one hot tenant. Pure prefix-aware routing keeps hit rate high — **what happens to p99 TTFT under burst traffic?** And if you tighten KV capacity to **3 slots** across **19 concurrent dialogues**, can any router save you?
 
 <RoutingEvictionSimulator client:visible locale="en" />
 
 <details class="predict-reveal">
-<summary>Check your prediction (3 key scenarios)</summary>
+<summary>Compare the three routing policies</summary>
 <div class="reveal-body">
 
-1. **Hot-Tenant Burst (`N = 4`, 8 KV slots each):** **Prefix only** piles up a deep queue on one worker (`p99 = 4,555 ms`, breaching the `1,200 ms` SLO). **Round-robin** takes `795 ms`. **Prefix + queue** reduces `p99` to **`700 ms`**, a `95 ms` improvement over round-robin in this workload.
+1. **Hot-Tenant Burst (`N = 4`, 8 KV slots each):** **Prefix only** piles up a deep queue on one worker (`p99 = 4,555 ms`, breaching the `1,200 ms` SLO). **Round-robin** takes `795 ms`. **Prefix + queue** reduces p99 to **`700 ms`**, a `95 ms` improvement over round-robin in this workload.
 2. **Shared System + Tools (`N = 8`):** **Round-robin** hits `75%`, **Prefix + queue** and **Sticky Session** reach `88%`, and **Prefix only** reaches `97%`. On **Multi-Turn (`N = 4`, balanced)**, **Round-robin** drops to **`0%` hit** (`4,645 ms` p99), while **Prefix + queue** holds **`66%` hit** (`1,620 ms` p99).
 3. **Tight KV Budget (`3` slots) on `19` concurrent dialogues:** the working set exceeds the cluster's `4 × 3 = 12` KV slots, so evictions climb (`52`) under **every** routing policy.
 
@@ -70,14 +70,14 @@ When a router sends a request to a “warm” replica, ask one question first: *
 | **Placement index** | Who knows where those blocks live, and how stale is that index? |
 | **Active work** | Who tracks in-flight prefill, decode blocks, and queue depth? |
 
-Restarting a router process does *not* wipe KV blocks on the GPU workers, yet it can empty the placement index and active-work counters. Service availability recovers immediately, while routing quality and `p99` latency take longer to recover.
+Restarting a router process does *not* wipe KV blocks on the GPU workers, yet it can empty the placement index and active-work counters. Service availability recovers immediately, while routing quality and p99 latency take longer to recover. After a failover, track two separate recovery timestamps: when responses resume, and when SLO and cache reuse recover.
 
 Three production routing architectures make different trade-offs across those three states:
 
 - **`vllm-router` (approximate prefix tree from request history):** records routed string prefixes in a radix tree as predictions — not engine-confirmed KV residency. A worker may evict blocks between turns, or the router may prune its tree while GPU blocks are still warm. Offloading KV to RAM or NVMe belongs to the engine and external storage layer ([Part 3](#external-kv-ecosystems)); the router only picks a worker.
-  - **Verified endpoint gotcha (`commit 1d10e71`):** on the standard HTTP `/v1/chat/completions` path, `extract_text_for_routing()` read only `session_params.session_id` (returning an empty string when omitted — `matched_chars=0, input_chars=0` for identical non-empty chat requests!), whereas `/v1/completions` extracted `prompt`. Always verify your deployed revision and what string the policy actually inspects.
+  - **Endpoint gotcha:** in some revisions, the standard HTTP `/v1/chat/completions` path inspected only `session_params.session_id` (hashing an empty string when omitted, so identical chat requests missed), whereas `/v1/completions` extracted `prompt`. Always verify your deployed revision and what string the policy actually inspects.
   - **Local load visibility:** `load()` reads a process-local worker counter — blind to sibling router replicas or direct bypass traffic — and the best prefix worker in debug logs can differ from the worker actually chosen when load imbalance triggers a fallback.
-- **`llm-d` Endpoint Picker (EPP):** Kubernetes-native routing built on the Gateway API Inference Extension, where configurable scorer plugins combine prefix-cache affinity with live KV-cache utilization and waiting queue length.
+- **llm-d Endpoint Picker (EPP):** Kubernetes-native routing built on the Gateway API Inference Extension, where configurable scorer plugins combine prefix-cache affinity with live KV-cache utilization and waiting queue length.
 - **NVIDIA Dynamo (KV Router + FlashIndexer):** combines KV-cache overlap, active prefill/decode block load, and configurable cost weights. In **KV-events mode**, workers stream block creation/eviction events (in vLLM, bounded replay relies on `producer epoch` and `sequence`, while Dynamo also supports snapshot recovery from its local indexer); a TTL-based fallback exists without events. Multi-router replica sync is best-effort with bounded queues, so failover still requires testing.
 
 ## Production Operations & The Routing Outcome Gate
@@ -85,21 +85,21 @@ Three production routing architectures make different trade-offs across those th
 High hit rate on a router dashboard proves almost nothing until you tie **four events per request**: what the router knew at decision time, which worker it picked, what KV the worker actually reused, and when the client received the first content token and terminal completion.
 
 <Callout locale="en" type="danger" title="HTTP 200 and circuit-breaker success do not mean a finished stream">
-In a controlled 3-request streaming check against standalone <code>vllm-router</code> (with a mock HTTP worker that intentionally aborted the 3rd SSE stream after the first chunk, without <code>finish_reason</code> or <code>[DONE]</code>), all 3 requests returned <code>HTTP 200</code> and <code>vllm_router_cb_outcomes_total</code> recorded 3 <code>success</code> outcomes — even though only 2 responses actually completed. Never treat upstream headers or circuit-breaker counters as client TTFT or completion rate.
+Standalone <code>vllm-router</code> can return <code>HTTP 200</code> and record <code>success</code> in <code>vllm_router_cb_outcomes_total</code> even when an SSE stream aborts mid-response without <code>finish_reason</code> or <code>[DONE]</code>. Never treat upstream headers or circuit-breaker counters as client TTFT or stream completion rate.
 </Callout>
 
 Three operational rules prevent false conclusions in production:
 1. **Separate three failure classes:** pre-first-token upstream error (safe to retry within deadline), mid-stream abort after partial text reached the client (requires an explicit application contract), and client disconnect (requires cancellation propagation so the worker frees KV and slots). Always separate **user requests** from **retry attempts** in metrics.
-2. **Never subtract engine `p99` from router `p99`:** those percentiles can belong to different requests and different sample windows. Correlate stages with a shared request ID and trace.
+2. **Never subtract engine p99 from router p99:** those percentiles can belong to different requests and different sample windows. Correlate stages with a shared request ID and trace.
 3. **Pass the Routing Outcome Gate before shipping:** compare candidate vs baseline on the exact same trace, warmup, and worker pool across:
-   - Client `p95` / `p99` TTFT and end-to-end latency.
+   - Client p95 / p99 TTFT and end-to-end latency.
    - Capacity at SLO (throughput without breaching latency targets).
    - Queue and KV-utilization skew across workers.
    - Error rate, retry rate, and stream-completion rate.
    - Recovery time after KV eviction, router restart, and worker failure.
 
 <Callout locale="en" type="tip" title="What to check first on an unfamiliar cluster">
-Before tuning router weights or planning PD disaggregation, verify three things in order: (1) is the router actually hashing the live endpoint payload rather than an empty string (as in the <code>/v1/chat/completions</code> gotcha above), (2) is <code>p99</code> driven by cold prefill or by queue skew on a pinned “warm” replica, and (3) does the active KV working set even fit inside <code>N × HBM</code>? Many cluster cache incidents resolve before you touch topology.
+Before tuning router weights or planning PD disaggregation, verify three things in order: (1) is the router actually hashing the live endpoint payload rather than an empty string (as in the <code>/v1/chat/completions</code> gotcha above), (2) is p99 driven by cold prefill or by queue skew on a pinned “warm” replica, and (3) does the active KV working set even fit inside <code>N × HBM</code>? Many cluster cache incidents resolve before you touch topology.
 </Callout>
 
 ## PD Disaggregation, NIXL & DeepSeek DualPath
@@ -108,7 +108,7 @@ Even with perfect routing, running compute-bound **prefill** and bandwidth-bound
 
 In long-context agentic workloads with high external KV hit rates, however, classic PD disaggregation hits a new hardware wall: **Prefill Storage-NIC saturation**. Prefill nodes pull massive KV blocks from external NVMe/DRAM/3FS storage while Decode nodes' storage NICs sit almost completely idle.
 
-**DeepSeek `DualPath`** <Cite id="dualpath" locale="en" /> (§6.1) breaks that asymmetry by giving the scheduler **two ingest paths to choose from per request** after selecting a PE/DE pair:
+**DeepSeek DualPath** <Cite id="dualpath" locale="en" /> breaks that asymmetry by giving the scheduler **two ingest paths to choose from per request** after selecting a Prefill–Decode node pair:
 - **Path A:** load the request's KV blocks directly from external storage through the **Prefill Storage NIC**.
 - **Path B:** load the request's KV blocks through an idle **Decode Storage NIC**, then forward them to the Prefill GPU over the high-bandwidth **RDMA compute fabric** (InfiniBand / RoCE). Across a stream of requests, choosing Path A or Path B based on live queue load balances aggregate storage-NIC utilization.
 
@@ -126,7 +126,7 @@ Do not jump to PD disaggregation on a 2–4 GPU cluster. Start with single-node 
 
 At cluster scale (dozens to hundreds of H200 / B300 GPUs), inference economics look completely different from a single-node benchmark. Industry production talks report raw input-to-output token ratios from **`26:1`** (coding agents) up to **`165:1`** (mixed agentic traffic) — yet raw `input:output` alone is not enough: if `99%` of input hits cache, only `~1.65` *uncached* prefill tokens remain per output token while the long cached history still loads decode memory bandwidth. Size PD pools by **uncached prefill load and decode ITL pressure**, not raw `input:output` alone, and settle four operational decisions before rolling out on live mixed traffic:
 
-1. **When to actually turn on PD disaggregation:** treat `input:output > 15–20:1` only as an initial screening signal to inspect prefill GPU-time share, then enable PD only when three conditions hold together: high uncached prefill compute share, client `p99` ITL violations that persist even with `chunked prefill` enabled, and at least 2 nodes (8–16+ GPUs) over fast RDMA/NVLink so you can run an asymmetric `P:D` ratio (e.g., `3:1` or `4:1`) with failover headroom.
+1. **When to actually turn on PD disaggregation:** treat `input:output > 15–20:1` only as an initial screening signal to inspect prefill GPU-time share, then enable PD only when three conditions hold together: high uncached prefill compute share, client p99 ITL violations that persist even with chunked prefill enabled, and at least 2 nodes (8–16+ GPUs) over fast RDMA/NVLink so you can run an asymmetric `P:D` ratio (e.g., `3:1` or `4:1`) with failover headroom.
 2. **Separating agentic vs chat traffic (and where to route long inputs):** never mix short interactive chat (`2K in / 500 out`, strict ITL SLO) and 200K agents in one shared pool. Split traffic at the **L7 gateway / EPP router** by product class and prompt length (`prompt_tokens`): short requests (`< 8–16K`) stay on a low-overhead co-located pool without RDMA KV-transfer latency, while long inputs (`> 16–32K`) route to dedicated prefill nodes (in heterogeneous fleets, high-FLOP B200/B300 prefill nodes transferring KV over NIXL/RDMA to H200 decode nodes).
 3. **Quotas against cross-session cache thrashing:** when 4–5 heavy agent-harness sessions exceed aggregate HBM KV capacity, each turn evicts another session's warm prefix via LRU — collapsing hit rate toward zero and stalling the entire pool. Cap products not only on RPM/TPM, but via a **gateway concurrent KV residency quota** (derived from `--max-num-seqs` × context ceiling against the pool's `--gpu-memory-utilization` KV budget), enforce a hard context ceiling paired with `/compact` (compacting at 64K–128K is almost always cheaper than holding a 250K tail), and isolate priority queues.
-4. **Migrating live revenue traffic without breaking it:** never flip the whole cluster at once. Carve out one prefill-heavy agent class into a canary PD pool while keeping revenue chat on the proven co-located pool, verify through the `Routing Outcome Gate` (`p99` TTFT + `p99` ITL + stream aborts + failover recovery), and only then rebalance the `P:D` ratio.
+4. **Migrating live revenue traffic without breaking it:** never flip the whole cluster at once. Carve out one prefill-heavy agent class into a canary PD pool while keeping revenue chat on the proven co-located pool, verify through the `Routing Outcome Gate` (p99 TTFT + p99 ITL + stream aborts + failover recovery), and only then rebalance the `P:D` ratio.

@@ -43,14 +43,14 @@ Take a simple worked example. A route sends **4,000 input tokens** (3,600 cached
 
 With a 1,000-token reply we save **36%**. Switch to 2,500 output tokens. The same `$0.00648` saved per request now accounts for **19.6%** of the bill.
 
-We will follow an **agent over 15 turns** to see how caching affects response time and cost. We will trace where prefixes diverge, which blocks are available, how a queue on one replica affects latency and what appears on the bill.
+We will follow a **15-turn agent** whose `cached_tokens` starts stubbornly pinned at zero, tracing where prefixes diverge, which blocks stay reusable, how a queue on one replica affects latency, and what lands on the bill.
 
 ## Two Axes: KV Cache vs Prefix Reuse
 
 Much of the confusion in LLM infrastructure comes from treating **KV Cache** and **Prefix Caching** as synonyms — or studying them in two disconnected worlds. They are two orthogonal axes of the same physical object:
 
-- **Axis 1 — KV Cache (within one request):** the attention memory mechanism that avoids recomputing Key and Value projections for tokens $1 \dots t-1$ during decode. It governs *what* we store, compress (`MLA`, `GQA`, `FP8`), page (`PagedAttention`), offload (`MFlashKV` 4 KiB NVMe, CPU DRAM), and transfer (`NIXL`, `DualPath`).
-- **Axis 2 — Prefix & Modular Reuse (across requests and turns):** the policy that keeps those KV tensors alive after Request A finishes so Request B can skip redundant prefill (via vLLM hash chains, SGLang radix trees, `CacheBlend`, cache-aware routers, or managed provider APIs).
+- **Axis 1 — KV Cache (within one request):** the attention memory mechanism that avoids recomputing Key and Value projections for tokens $1 \dots t-1$ during decode. It governs *what* we store, compress (MLA, GQA, FP8), page (PagedAttention), offload (MFlashKV 4 KiB NVMe, CPU DRAM), and transfer (NIXL, DualPath).
+- **Axis 2 — Prefix & Modular Reuse (across requests and turns):** the policy that keeps those KV tensors alive after Request A finishes so Request B can skip redundant prefill (via vLLM hash chains, SGLang radix trees, CacheBlend, cache-aware routers, or managed provider APIs).
 
 <ReusePath client:visible locale="en" />
 
@@ -69,7 +69,7 @@ Before diagnosing a miss, auditing a codebase, or comparing vendors, state expli
 | Plane | What is reused | Typical stack | Primary metric | Classic failure mode |
 |---|---|---|---|---|
 | `engine_kv` | Attention KV blocks in GPU HBM | vLLM APC, SGLang Radix, TensorRT-LLM | Prefix hit ratio, prefill TTFT | Prefix drift, block rounding, LRU eviction cliff |
-| `external_kv` | Offloaded / pooled KV tensors | `OffloadingConnector`, Mooncake, LMCache, `MFlashKV` | Tier hit rate, transfer vs recompute ms | Cross-process hash mismatch (anti-pattern [`AP-14`](#ap-14) from `audit-prompt-caching`), PCIe/NIC saturation |
+| `external_kv` | Offloaded / pooled KV tensors | OffloadingConnector, Mooncake, LMCache, MFlashKV | Tier hit rate, transfer vs recompute ms | Cross-process hash mismatch (anti-pattern [AP-14](#ap-14) from `audit-prompt-caching`), PCIe/NIC saturation |
 | `provider_prompt` | Vendor-managed prefix KV | OpenAI, Anthropic, Gemini, Bedrock, DeepSeek | `cached_tokens`, `cache_read_input_tokens` | Paid-write churn, wrapper fallback, usage denominator bugs |
 | `gateway_response` | Exact full HTTP/LLM response | LiteLLM, Cloudflare AI Gateway, Mastra | Response hit rate | Counted as prefix hit; stale answers under sliding TTL without invalidation |
 | `semantic_response` | Similar prior response (embeddings) | Vector cache, semantic routers | Cosine threshold hit rate | False-positive semantic collisions, latency overhead |
@@ -80,7 +80,7 @@ Before diagnosing a miss, auditing a codebase, or comparing vendors, state expli
 </details>
 
 <Callout locale="en" type="warning" title="Do not confuse semantic routing with KV routing">
-Tools such as <code>vLLM Semantic Router</code> solve semantic intent routing and response caching — they are <strong>not</strong> prefix-aware KV routers like <code>vllm-router</code>, <code>llm-d</code>, or NVIDIA Dynamo. Mixing planes in dashboards hides real prefill waste.
+Tools such as <code>vLLM Semantic Router</code> solve semantic intent routing and response caching — they are <strong>not</strong> prefix-aware KV routers like <code>vllm-router</code>, llm-d, or NVIDIA Dynamo. Mixing planes in dashboards hides real prefill waste.
 </Callout>
 
 ## The Applicability Gate: When NOT to Cache
@@ -101,11 +101,11 @@ If a route is rare, short, unique per user, or 80% output-token spend, answer <s
 
 ## How to Read This Handbook
 
-This book keeps an **~12% physics / ~88% production practice** ratio:
+This book covers only the memory physics you need for architecture decisions; the rest focuses on serving patterns, routers, offloading, provider APIs, and unit economics.
 
 - **CTO / CAIO / Head of AI:** Read [**Part 0**](#part-0) → [**Part 5**](#part-5) → [**Part 7**](#part-7), plus the 60-second **Decision Summary** at the top of every chapter to evaluate vendor pricing, ZDR/side-channel risk, and build-vs-buy economics.
-- **AI Product / Agent Engineer:** Read [**Part 0**](#part-0) → [**Part 5**](#part-5) → [**Part 6**](#part-6) → [**Part 7**](#part-7) to master provider APIs, MCP tool stability, [AP-15](#ap-15) effort continuity, cache-preserving compaction, and real harness architectures (Claude Code, Codex CLI, Manus, Cline, Aider). If your agent targets a self-hosted `vLLM`/`SGLang` server or a local runner, add [**Parts 1 and 2**](#part-1) to your route.
-- **ML / Inference / Platform Engineer:** Read straight through [**Parts 0 → 7**](#part-0), including single-node engine internals, live GPU benchmarks, `MFlashKV` / Mooncake offloading, `llm-d` / Dynamo routing, and `DualPath` disaggregation.
+- **AI Product / Agent Engineer:** Read [**Part 0**](#part-0) → [**Part 5**](#part-5) → [**Part 6**](#part-6) → [**Part 7**](#part-7) to master provider APIs, MCP tool stability, [AP-15](#ap-15) effort continuity, cache-preserving compaction, and real harness architectures (Claude Code, Codex CLI, Manus, Cline, Aider). If your agent targets a self-hosted vLLM/SGLang server or a local runner, add [**Parts 1 and 2**](#part-1) to your route.
+- **ML / Inference / Platform Engineer:** Read straight through [**Parts 0 → 7**](#part-0), including single-node engine internals, live GPU benchmarks, MFlashKV / Mooncake offloading, llm-d / Dynamo routing, and DualPath disaggregation.
 
 <details class="predict-reveal">
 <summary>Quick map: common question → target section</summary>
@@ -125,7 +125,7 @@ This book keeps an **~12% physics / ~88% production practice** ratio:
 
 <Callout locale="en" type="note" title="Companion tools in this book: audit-prompt-caching & Drylay">
 <ul>
-<li><strong><a href="https://github.com/sernote/audit-prompt-caching" target="_blank" rel="noopener noreferrer">audit-prompt-caching</a></strong> — an open-source AI agent skill and CI check suite (16 rules <code>AP-1</code>–<code>AP-15</code>, <code>prefix_stability_check.py</code>, and <code>usage</code> normalization). The anti-pattern catalog and serialization clinic in Part 7 sync directly from it.</li>
-<li><strong><a href="https://drylay.tech" target="_blank" rel="noopener noreferrer">Drylay</a></strong> — an interactive LLM systems and economics simulator (GPU pools, queues, TTFT, hourly spend). Chapters 2, 4, 6, and 7 include compact A/B scenarios from Drylay — modeled examples you can open via the link to test with your own traffic and topology.</li>
+<li><strong><a href="https://github.com/sernote/audit-prompt-caching" target="_blank" rel="noopener noreferrer">audit-prompt-caching</a></strong> — an open-source AI agent skill and CI check suite (16 rules AP-1–AP-15, <code>prefix_stability_check.py</code>, and <code>usage</code> normalization). The anti-pattern catalog and serialization clinic in Part 7 sync directly from it.</li>
+<li><strong><a href="https://drylay.tech/?lang=en" target="_blank" rel="noopener noreferrer">Drylay</a></strong> — an interactive LLM systems and economics simulator (GPU pools, queues, TTFT, hourly spend). Chapters 2, 4, 6, and 7 include compact A/B scenarios from Drylay — modeled examples you can open via the link to test with your own traffic and topology.</li>
 </ul>
 </Callout>

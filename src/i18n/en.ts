@@ -6,6 +6,7 @@ export const en = {
     author: 'Sergei Notevskii',
     startReading: 'Start Part 0: The Map',
     skillCta: 'audit-prompt-caching Skill',
+    sourceCta: 'Handbook source code',
     tocHeading: 'Complete 8-Part Architecture',
     onThisPage: 'On this page',
     chaptersNav: 'Handbook Parts',

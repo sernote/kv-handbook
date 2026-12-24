@@ -1,0 +1,28 @@
+---
+import type { Locale } from '@/i18n';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const ru = locale === 'ru';
+---
+
+<aside class="afterword" aria-label={ru ? 'Что дальше' : 'Where to go next'}>
+  <p class="afterword-label">{ru ? 'Что дальше' : 'Where to go next'}</p>
+  {ru ? (
+    <p>
+      Кэш — одна часть платформы. Об очередях, шлюзах, качестве и стоимости я пишу в{' '}
+      <a href="https://notevskii.tech/ai-platform/" target="_blank" rel="noopener noreferrer">хэндбуке AI Platform</a>.
+      Новые разборы и рабочие заметки выходят в{' '}
+      <a href="https://t.me/sergeinotevskii" target="_blank" rel="noopener noreferrer">Telegram</a>.
+    </p>
+  ) : (
+    <p>
+      Test these trade-offs against your own traffic in{' '}
+      <a href="https://drylay.tech/?lang=en" target="_blank" rel="noopener noreferrer">Drylay</a>.
+      Spotted an error or an outdated vendor rate?{' '}
+      <a href="https://github.com/sernote/kv-handbook/issues" target="_blank" rel="noopener noreferrer">Open an issue</a>.
+    </p>
+  )}
+</aside>

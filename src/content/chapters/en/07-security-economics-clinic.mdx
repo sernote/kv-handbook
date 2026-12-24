@@ -35,53 +35,53 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 Sharing physical KV blocks across tenants turns an observable prefill speedup into a **timing side-channel**. Research such as **PROMPTPEEK** (NDSS 2025) <Cite id="promptpeek" locale="en" />, **EarlyBird**, and **InputSnatch** demonstrates that an attacker sharing a cache pool can probe candidate prompt prefixes and detect whether another tenant recently sent that text simply by measuring TTFT.
 
 Keep three separately verifiable security assurances distinct:
-- **Who can reuse an entry (`cache_salt`, `CacheSolidarity`, `KVGov`, `AP-9b`):** vLLM mixes a per-principal `cache_salt` into the root block hash `H_0`, **CacheSolidarity** (`arXiv:2603.10726`) proposes multi-tenant isolation defenses against cache-timing probes, and **KVGov** (`arXiv:2608.09225`, evaluated in simulation) explores placing the separation boundary where principal-specific content begins. Choose the largest *safe* trust boundary (e.g., organization/workspace rather than a per-request UUID) and verify that every external KV store or connector enforces the same boundary.
+- **Who can reuse an entry (`cache_salt`, `CacheSolidarity`, `KVGov`, AP-9b):** vLLM mixes a per-principal `cache_salt` into the root block hash `H_0`, **CacheSolidarity** (`arXiv:2603.10726`) proposes multi-tenant isolation defenses against cache-timing probes, and **KVGov** (`arXiv:2608.09225`, evaluated in simulation) explores placing the separation boundary where principal-specific content begins. Choose the largest *safe* trust boundary (e.g., organization/workspace rather than a per-request UUID) and verify that every external KV store or connector enforces the same boundary.
 - **What state may persist and for how long (ZDR):** verify whether a managed provider supports ZDR-eligible caching, what retention defaults apply per model, and whether cache writes/entries expire strictly within your compliance window.
 - **Where cached state may reside (regional residency):** confirm that deployment geography (e.g., Azure deployment region, Bedrock cross-region inference profiles, OpenAI regional processing) keeps cached prefixes inside your allowed jurisdiction.
 
 ## Managed API Token ROI & Paid-Write Economics (CTO / CAIO)
 
-Remember Part 3, where we checked whether offloading KV to disk or S3 pays off? Here we solve the exact same equation — just in dollars instead of milliseconds. Both layers obey one break-even balance: $R \times (\text{gain per cache read}) - (\text{write surcharge})$.
+Remember Part 3, where we checked whether offloading KV to disk or S3 pays off? Here we solve structurally the same trade-off — just in dollars instead of milliseconds. Both layers obey one break-even balance: $R \times (\text{gain per cache read}) - (\text{write surcharge})$.
 
-| Reads per write ($R$) | KV offload to S3 (Part 3) | API 1h TTL `2×` write (Part 7) |
+| Reads per write ($R$) | KV offload to S3 (Part 3) | API 1h TTL 2× write (Part 7) |
 |---|---|---|
-| `1` | `−1.76 s` | `−2.8%` savings |
-| `2` | `−2.12 s` | `+14.8%` savings |
-| `20` | `−8.59 s` | `+44.8%` savings |
+| 1 | −1.76 s | −2.8% savings |
+| 2 | −2.12 s | +14.8% savings |
+| 20 | −8.59 s | +44.8% savings |
 
-In the [offload simulator](#sim-roofline), select H100, `Qwen3-8B BF16`, 16K and S3 at `2.5 GB/s`. In the [cost calculator](#sim-roi), select the one-hour write example. It uses a 90% shared prefix, 8K input and 1K output tokens, `$3/$15` per million tokens, a `2.0×` write and a `0.1×` read.
+In the [offload simulator](#sim-roofline), select H100, `Qwen3-8B BF16`, 16K and S3 at 2.5 GB/s. In the [cost calculator](#sim-roi), select the one-hour write example: 90% shared prefix, 8K input, 1K output, \$3/\$15 per million tokens, 2.0× write, and 0.1× read.
 
-That yields a universal engineering principle far beyond LLMs: **if a single cache read costs more than recomputing (in milliseconds or in dollars), more cache hits only compound your losses**.
+**If a single cache read costs more than recomputing (in milliseconds or in dollars), more cache hits only compound your losses.**
 
-With ordinary input price $p_{\text{in}}$, cache write multiplier $\alpha_w \ge 1$, and cache read multiplier $\alpha_r < 1$, a paid cache write breaks even only after at least $N_{\mathrm{min}}$ cache reads before expiry:
+With cache write multiplier $\alpha_w \ge 1$ and cache read multiplier $\alpha_r < 1$, a paid cache write breaks even only after at least $N_{\mathrm{min}}$ cache reads before expiry:
 
 $$N_{\mathrm{min}} = \left\lceil \frac{\alpha_w - 1}{1 - \alpha_r} \right\rceil$$
 
-- At `1.25×` write and `0.1×` read (`90%` discount): $N_{\mathrm{min}} = \lceil 0.25 / 0.9 \rceil = 1$ read.
-- At `2.0×` (1-hour TTL) write and `0.1×` read: $N_{\mathrm{min}} = \lceil 1.0 / 0.9 \rceil = 2$ reads — if a prefix is read only once before expiring, caching **increases** your bill.
+- At 1.25× write and 0.1× read (90% discount): $N_{\mathrm{min}} = \lceil 0.25 / 0.9 \rceil = 1$ read.
+- At 2.0× (1-hour TTL) write and 0.1× read: $N_{\mathrm{min}} = \lceil 1.0 / 0.9 \rceil = 2$ reads — if a prefix is read only once before expiring, caching **increases** your bill.
 
-Test your intuition below: a reasoning agent has a `90%` cacheable prefix (`8K` input, `1.25×` write, `0.1×` read, `R = 10`). **What percentage of the total bill do you actually save if output grows from `1,500` to `3,500` tokens?** Predict first, then drag the slider.
+Estimate the impact below: a reasoning agent has a 90% cacheable prefix (8K input, 1.25× write, 0.1× read, $R = 10$). **What percentage of the total bill do you actually save if output grows from 1,500 to 3,500 tokens?** Check with the slider.
 
 <HonestRoiCalculator client:visible locale="en" />
 
 <details class="predict-reveal">
-<summary>Check your prediction (3 key scenarios)</summary>
+<summary>Walkthrough of three pricing scenarios</summary>
 <div class="reveal-body">
 
-1. **Short-Churn Trap (`2.0×`, `R = 1`):** with a `90%` cacheable prefix read once before expiry, the modeled read share is **`45.0%`** and total bill savings turn **negative (`−2.8%`, `$0.0390 → $0.0401`)** — caching loses money.
-2. **Reasoning Agent (`1.25×` write):** starts at `1,500` output tokens (**`37.0%`** savings, `81.8%` modeled read share). Dragging output to `3,500` drops total savings to **`22.5%`** (original-bill ceiling **`31.4%`**, post-cache output share **`88.5%`**).
-3. **Support Bot (`1.0×` write, `300` output, `1M` reqs/mo):** modeled read share is **`81.7%`**, input dominates spend, and caching cuts the total bill by **`61.3%`** (`$0.0144 → $0.0056`, saving **`$8,827/mo`**).
+1. **Short-Churn Trap (2.0×, `R = 1`):** with a `90%` cacheable prefix read once before expiry, the modeled read share is **`45.0%`** and total bill savings turn **negative (`−2.8%`, `$0.0390 → $0.0401`)** — caching loses money.
+2. **Reasoning Agent (1.25× write):** starts at `1,500` output tokens (**`37.0%`** savings, `81.8%` modeled read share). Dragging output to `3,500` drops total savings to **`22.5%`** (original-bill ceiling **`31.4%`**, post-cache output share **`88.5%`**).
+3. **Support Bot (1.0× write, `300` output, `1M` reqs/mo):** modeled read share is **`81.7%`**, input dominates spend, and caching cuts the total bill by **`61.3%`** (`$0.0144 → $0.0056`, saving **`$8,827/mo`**).
 
 </div>
 </details>
 
-For **build-vs-buy (API vs dedicated GPU)**, daily utilization decides the winner: pay-per-token API with prompt caching scales down to zero overnight, while an always-on GPU cuts `p95` TTFT dramatically yet bills idle off-peak hours too. Owned hardware typically beats a cached API only once sustained daily utilization (or strict ZDR/latency requirements) outweighs off-peak idle cost:
+For **build-vs-buy (API vs dedicated GPU)**, daily utilization decides the winner: pay-per-token API with prompt caching scales down to zero overnight, while an always-on GPU cuts p95 TTFT dramatically yet bills idle off-peak hours too. Owned hardware typically beats a cached API only once sustained daily utilization (or strict ZDR/latency requirements) outweighs off-peak idle cost:
 
 <DrylayEmbed client:visible locale="en" slug="api-vs-gpu-day" />
 
 ## The Complete AP-1–AP-15 Anti-Pattern Catalog
 
-Every anti-pattern below is synced directly from [`sernote/audit-prompt-caching`](https://github.com/sernote/audit-prompt-caching) (`rules.json`) with exact search signals, fixes, pitfalls to avoid, and validation checks:
+Every anti-pattern below is synced directly from [`sernote/audit-prompt-caching`](https://github.com/sernote/audit-prompt-caching) with exact search signals, fixes, pitfalls to avoid, and validation checks:
 
 <AntiPatternCatalog client:visible locale="en" />
 
@@ -91,12 +91,12 @@ Never collapse a caching audit into an arbitrary single letter grade (“B+”).
 1. **Applicability & Economics:** does repeated input dominate spend and beat paid-write break-even?
 2. **Prefix Stability:** are tools, schemas, system headers, and early anchors byte-stable?
 3. **Provider / Engine Semantics:** are thresholds, TTLs, and hybrid block sizes verified for the exact model?
-4. **Routing & Locality:** does multi-replica routing hold `p99` TTFT, queue skew, and retry overhead within SLO?
+4. **Routing & Locality:** does multi-replica routing hold p99 TTFT, queue skew, and retry overhead within SLO?
 5. **Memory & Offload Hierarchy:** does external KV restore beat recompute on the critical path?
 6. **Security & Isolation:** are `cache_salt`, ZDR, and data residency enforced without leaking seeds?
 7. **Usage Evidence & CI Gate:** are provider counters normalized (inclusive vs additive) and guarded in CI?
 
-In the [cache clinic](#sim-clinic), compare two **OpenAI Responses API** requests within tenant `org_acme_code_audit_v1`. Across six steps from `00-broken` to `05-stable-prefix`, the common JSON prefix grows from **74 B (1%)** to **5,891 B (99%)**. Only `input` differs at the end. The byte comparison checks request construction. Verify actual cache reads in `usage`.
+In the [cache clinic](#sim-clinic), compare two **OpenAI Responses API** requests from the same tenant. Across six steps from Original JSON to Shared key, the common JSON prefix grows from **74 B (1%)** to **5,891 B (99%)**. Only `input` differs at the end. Byte parity verifies request construction; verify actual cache reads in `usage`.
 
 <PrefixClinicWidget client:visible locale="en" />
 
@@ -112,7 +112,7 @@ Imagine a team walks into an architecture review with a green dashboard:
 - **`90%`** cacheable prefix and a stable system prompt;
 - **`85%`** reported cache hit rate;
 - **`4`** GPU replicas in the pool;
-- yet **`p99` latency is climbing**, and **cost per completed agent task** keeps going up.
+- yet **p99 latency is climbing**, and **cost per completed agent task** keeps going up.
 
 The team asks to approve **two more GPUs**. **What questions do you ask before saying yes?**
 
@@ -124,8 +124,8 @@ The team asks to approve **two more GPUs**. **What questions do you ask before s
 
 1. **Which cache plane and which denominator (Parts 0 & 5)?** Is that `85%` real engine/provider `cached_tokens`, a gateway response cache, or a broken `usage` normalizer hiding paid writes and `null` telemetry?
 2. **How much does output cost, and what does `85%` actually measure (Part 7)?** If `85%` is true **token-level** hit rate, even paying `2×` write on all remaining `15%` still cuts input cost by `61.5%` (`0.85 × 0.1 + 0.15 × 2 = 0.385`), meaning the bill increase almost certainly comes from longer reasoning outputs. If `85%` is **request-level** hit rate (only a tiny shared header matched per request), frequent `2×` writes on the rest of the prompt can indeed push net caching negative.
-3. **What is happening to queues across the 4 replicas (Part 4)?** Pure prefix pinning keeps hit rate high while piling requests onto one hot worker — blowing up `p99`.
-4. **Why did cost per *completed task* rise (Part 6)?** The agent may be taking more turns, hitting retries or silent stream aborts masked as `HTTP 200`, or rewriting history via a rolling window / MCP drift (`AP-4`, `AP-15`).
+3. **What is happening to queues across the 4 replicas (Part 4)?** Pure prefix pinning keeps hit rate high while piling requests onto one hot worker — blowing up p99.
+4. **Why did cost per *completed task* rise (Part 6)?** The agent may be taking more turns, hitting retries or silent stream aborts masked as `HTTP 200`, or rewriting history via a rolling window / MCP drift (AP-4, AP-15).
 5. **Does the active KV working set fit in HBM, and is offload hurting (Parts 1 & 3)?** If active sessions exceed `4 × HBM` or offload hits a slow tier, cache either thrashes (eviction cliff) or slows the critical path.
 6. **Is a hybrid `block_size` chopping off the prefix tail (Parts 1 & 2)?** On DeltaNet/SWA hybrids, an unaligned prefix recomputes up to `B − 1` tokens on every turn.
 7. **What actually changes if you add 2 GPUs (Part 4)?** If the bottleneck is queue skew, prefix drift, or aborted streams rather than HBM capacity, going from 4 to 6 replicas just fragments locality without lowering task cost.

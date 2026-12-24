@@ -6,6 +6,7 @@ export const ru = {
     author: 'Сергей Нотевский',
     startReading: 'Начать с Части 0: Карта',
     skillCta: 'Скилл audit-prompt-caching',
+    sourceCta: 'Исходный код книги',
     tocHeading: 'Содержание (8 частей)',
     onThisPage: 'На этой странице',
     chaptersNav: 'Части хэндбука',
