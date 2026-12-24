@@ -23,7 +23,7 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 <DecisionSummary
   locale="en"
-  cost="Only full blocks save prefill work. With 64-token blocks (the vLLM 0.35.0 default), a 63-token match saves nothing. Moving to token 64 unlocks the first block."
+  cost="Only full blocks save prefill work. With 64-token blocks, a 63-token match saves nothing. Moving to token 64 unlocks the first block."
   latency="In E1 on RTX PRO 6000 Blackwell with Qwen3-4B-2507, 64K cold took 4,986.4 ms vs 20.9 ms warm p50 (238.1× speedup). In online E7, warm APC cuts neighbor ITL p99 by 97%."
   risk="In online streaming (E7), cold 32K prefills every 2 s spiked concurrent decode ITL p99 by 77× (to 574.4 ms) and cut throughput 83.5% even with chunked prefill enabled."
   takeaway="Lock down canonical rendering, match block granularity to your workload, and verify block-level hit telemetry before scaling GPU replicas."
@@ -31,7 +31,7 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 
 ## vLLM PagedAttention & Automatic Prefix Caching
 
-In vLLM V1, **Automatic Prefix Caching (APC)** turns PagedAttention's fixed-size physical KV blocks (`block_size = 64` by default in vLLM 0.35.0, earlier `16` or `32` tokens) into a content-addressed cache. Every full block is keyed by a **chained hash** of its parent block, its exact token IDs, and runtime `extra_keys`:
+In vLLM V1, **Automatic Prefix Caching (APC)** turns PagedAttention's fixed-size physical KV blocks (`block_size = 64` by default, previously `16` tokens) into a content-addressed cache. Every full block is keyed by a **chained hash** of its parent block, its exact token IDs, and runtime `extra_keys`:
 
 $$H_i = \text{Hash}(H_{i-1},\; T_i,\; \text{extra\_keys})$$
 
@@ -86,7 +86,7 @@ Single-node prefix caching is no longer a one-engine story <Cite id="vllm-apc" l
 | Dimension | vLLM (V1 APC) | SGLang (RadixAttention) | NVIDIA TensorRT-LLM (`kv_cache_reuse`) |
 |---|---|---|---|
 | **Index structure** | Content-addressed paged block hash chain | Radix tree over token sequences | Paged block tree with priority metadata |
-| **Match granularity** | Full `block_size` (16 / 32 / 64 tokens; default `64` in vLLM 0.35.0) | Token-level at `--page-size 1` (page-aligned at `--page-size 16/64`) | Block-level + **Early KV Cache Reuse** |
+| **Match granularity** | Full `block_size` (16 / 32 / 64 tokens; default `64`, previously `16`) | Token-level at `--page-size 1` (page-aligned at `--page-size 16/64`) | Block-level + **Early KV Cache Reuse** |
 | **Eviction policy** | Reference-counted LRU free queue | LRU over radix tree leaves | **Priority-Based Eviction** + retention durations |
 | **Scheduling bias** | FCFS / priority + chunked prefill | **Longest Prefix Match (LPM)** batching | Priority + early reuse for concurrent arrivals |
 | **Hybrid / SWA support** | `KVCacheGroups` + Mamba sub-block checkpoints | HiCache + radix tree | SWA `enable_branch_snapshot` + hybrid tracking |
@@ -107,17 +107,21 @@ Before tuning routers or debating throughput, run a **2-request test (at least 3
 
 *Note:* local runner flags evolve quickly across builds — always confirm real hits with the 2-request test above.
 
-**MTP & Speculative Decoding alongside KV caching.** Speculative decoding is a *decode* lever, not a prefill lever. On **dense Transformers**, speculation allocates extra lookahead slots (plus draft-layer KV), while only verified full blocks enter the reusable prefix cache — it does not automatically break APC. On **DeltaNet/Mamba hybrids**, rejecting draft tokens requires rolling back recurrent state: combining APC + MTP relies on state-checkpoint alignment, so verify both prefix cache hits and speculative acceptance rate (`spec_decode` metrics) on your exact engine version.
+**MTP & Speculative Decoding alongside KV caching.** Speculative decoding is a *decode* lever, not a prefill lever: it allocates extra lookahead slots and separate KV for draft layers, while on **dense Transformers** only verified full blocks enter the reusable prefix cache. There is a subtle rule for **drafter KV (MTP or EAGLE)**: on the last position of a block, it depends on the next token (sometimes several). Because of that, an engine either drops the last matched block and recomputes it (negligible at block size 64, noticeable on a hybrid with a grid of hundreds of tokens) or includes the next token in the block hash — so a block counts as a hit only when what immediately follows it also matches. On **DeltaNet/Mamba hybrids**, rejecting draft tokens also requires rolling back recurrent state, so combining APC + MTP relies on state-checkpoint alignment. On your own build, compare `cached_tokens` (and `spec_decode` acceptance rate) with speculation turned on versus off.
+
+<MarginNote locale="en" label="vLLM version boundary for MTP/EAGLE">
+In vLLM, next-token lookahead hashing arrived in 0.33 and last-block dropping was removed in 0.35. On an older release running a hybrid model with MTP, that is a concrete reason to upgrade.
+</MarginNote>
 
 <Callout locale="en" type="warning" title="Multimodal stall in vLLM: encoder cache">
-On multimodal models, requests can queue up (<code>num_requests_waiting &gt; 0</code>) while <code>kv_cache_usage_perc</code> stays low and <code>/health</code> keeps returning 200 if the <code>encoder cache</code> runs out of residency capacity or per-step encoder compute budget. Do not confuse it with <code>vllm:mm_cache_*</code> metrics, which track the CPU preprocessor cache. In vLLM 0.35.0, <code>{'--encoder-cache-size'}</code> sets residency capacity independently of per-step compute (still defaulting from <code>max_num_batched_tokens</code> with a floor of one largest item), carved out of the GPU KV pool. Size it as <code>in-flight MM items × tokens per item</code> bounded by <code>max_pixels</code>. Monitor queues explicitly: default <code>INFO</code> scheduler logs may stay silent when <code>can_allocate()</code> returns false.
+On multimodal models, requests can queue up (<code>num_requests_waiting &gt; 0</code>) while <code>kv_cache_usage_perc</code> stays low and <code>/health</code> keeps returning 200 if the <code>encoder cache</code> runs out of residency capacity or per-step encoder compute budget. Do not confuse it with <code>vllm:mm_cache_*</code> metrics, which track the CPU preprocessor cache. The flag <code>{'--encoder-cache-size'}</code> sets residency capacity independently of per-step compute (still defaulting from <code>max_num_batched_tokens</code> with a floor of one largest item), carved out of the GPU KV pool. Size it as <code>in-flight MM items × tokens per item</code> bounded by <code>max_pixels</code>. Monitor queues explicitly: default <code>INFO</code> scheduler logs may stay silent when <code>can_allocate()</code> returns false.
 </Callout>
 
 ## Live GPU Experiments: Block Size, Drift & Streaming Interference
 
 ### Block-Size & Drift Sweep (E1, 1K–64K)
 
-We measured this on a single **NVIDIA RTX PRO 6000 Blackwell** running **vLLM 0.35.0** with **`Qwen/Qwen3-4B-Instruct-2507`** (the same 144 KiB/tok KV footprint as `Qwen3-8B`). Block sizes 16, 32, and 64 ran across three crossed round orders, each in an isolated subprocess with an explicit cache reset so run order could not skew the baseline:
+We measured this on a single **NVIDIA RTX PRO 6000 Blackwell** with **`Qwen/Qwen3-4B-Instruct-2507`** (the same 144 KiB/tok KV footprint as `Qwen3-8B`). Block sizes 16, 32, and 64 ran across three crossed round orders, each in an isolated subprocess with an explicit cache reset so run order could not skew the baseline:
 
 <BenchmarkE1Chart client:visible locale="en" />
 
@@ -139,7 +143,7 @@ Offline `LLM.generate(max_tokens=1)` cannot measure how cold prefill disturbs co
 <BenchmarkE7Chart client:visible locale="en" />
 
 <MarginNote locale="en" label="Benchmark setup (E7)">
-<code>vllm serve</code> on RTX PRO 6000 Blackwell, <code>Qwen/Qwen3-4B-Instruct-2507</code> (BF16, FLASHINFER, <code>block_size=64</code>). A cold 32K prefill (~1.65 s) every 2 s saturates ~82% of GPU capacity; server-side Prometheus metrics and completed background request counts (152 → 24 → 136) appear in the chart table above.
+<code>vllm serve</code> on RTX PRO 6000 Blackwell, vLLM 0.35.0, <code>Qwen/Qwen3-4B-Instruct-2507</code> (BF16, FLASHINFER, <code>block_size=64</code>). A cold 32K prefill (~1.65 s) every 2 s saturates ~82% of GPU capacity; server-side Prometheus metrics and completed background request counts (152 → 24 → 136) appear in the chart table above.
 </MarginNote>
 
 - **Cold 32K prefills heavily degrade neighboring decode streams even with chunked prefill:** background `ITL p99` jumped **77×** — from **7.47** to **574.4 ms** — and total decode throughput fell **−83.5%**.

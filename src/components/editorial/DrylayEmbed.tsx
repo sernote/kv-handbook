@@ -98,7 +98,7 @@ function cases(locale: Locale): Record<Slug, Comparison> {
       metrics: [
         [ru ? 'В среднем за час' : 'Average per hour', ru ? '$3,22' : '$3.22', ru ? '$5,00' : '$5.00', ru ? '+$1,78' : '+$1.78', 'drift'],
         ['TTFT p95', ru ? '0,79 с' : '0.79 s', ru ? '0,24 с' : '0.24 s', ru ? '−0,55 с' : '−0.55 s', 'hit'],
-        [ru ? 'Полный ответ p95' : 'End-to-end p95', ru ? '8,8 с' : '8.8 s', ru ? '14,8 с' : '14.8 s', ru ? '+6 с' : '+6 s', 'drift'],
+        [ru ? 'Полный ответ p95' : 'End-to-end p95', ru ? '8,8 с' : '8.8 s', ru ? '14,8 с' : '14.8 s', ru ? '+6,0 с' : '+6.0 s', 'drift'],
         [ru ? 'Загрузка GPU' : 'GPU utilization', '—', '18%', '—', 'neutral'],
       ],
     },

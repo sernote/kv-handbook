@@ -51,7 +51,7 @@ Living bibliography for **The Prefix & KV Caching Handbook**, mapping public aut
 ### Part 6 — Agentic Loops, Tools, MCP & Context Engineering
 - **Manus** — [Context Engineering for AI Agents: Lessons from Building Manus](https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus) (tool masking, append-only context, filesystem pointers, tail recitation).
 - **Anthropic Engineering** — *Lessons from Building Claude Code: Prompt Caching Is Everything* & *Effective Context Engineering for AI Agents* (static/dynamic system prompt boundaries, warm-cache `/compact` summarization, micro-compaction, tool-result clearing).
-- **Open-Source AI Harnesses** — comparative patterns from **Claude Code**, **OpenAI Codex CLI**, **Cline**, **Aider** (`--cache-prompts`, stable repo map), **OpenCode**, **HumanLayer**, and **Warp**.
+- **AI Harnesses** — comparative patterns from **Claude Code**, **OpenAI Codex CLI**, **Cursor / GitHub Copilot**, **OpenCode**, **DeepSeek Harness**, and **Qwen Code**.
 - **Conference Talk Aggregator** — [giftsofprometheus.com/agent](https://giftsofprometheus.com/agent) (AI Engineer, BAAI, Yunqi talks & transcripts).
 
 ### Part 7 — Security, Economics & The Cache Clinic

@@ -24,7 +24,7 @@ import BenchmarkE6Chart from '@/components/charts/BenchmarkE6Chart';
   locale="en"
   cost="Model architecture (MLA vs GQA vs dense MHA) and KV precision (FP8 vs BF16) shrink KV memory sharply: up to ~17× on 3:1 hybrids and over 200× on cross-layer FP4 KV."
   latency="Prefill is compute-bound (GEMM), while decode is HBM-bandwidth-bound; shrinking KV directly raises batch capacity and decode throughput."
-  risk="Hybrid DeltaNet/Mamba models enforce large aligned block grids (832 tokens on Qwen3.8-27B in vLLM 0.35.0): prefixes shorter than one block get 0% cache reuse."
+  risk="Hybrid DeltaNet/Mamba models enforce large aligned block grids (832 tokens by default on Qwen3.8-27B in vLLM): prefixes shorter than one block get 0% cache reuse."
   takeaway="Inspect KV bytes per token and resolved hybrid block_size before picking a model for long-context or multi-turn agent workloads."
 />
 
@@ -110,7 +110,7 @@ You can **predict that block threshold directly from `config.json` before ever b
 vLLM's startup log confirmed the calculation to the exact token (`Setting attention block size to 832 tokens… Padding mamba page size by 6.26%`), and the E6B sweep lands right on that grid:
 - **831 vs 832 tokens:** at 831 tokens (`B − 1`), `num_cached_tokens = 0` (**136.4 ms** vs 135.4 ms cold); adding one token unlocks block 0 and drops warm latency to **44.9 ms** (**3.02×**), staying flat at 1,664, 3,328, and 4,160 tokens (**45.2 ms**, **12.95×**).
 - **Unaligned tails (1,663 and 4,144 tokens):** warm p50 bounces back up to **138–141 ms**. Even more subtly, the *first* warm call right after cold returned 0 cached tokens, and only calls 2–20 hit the grid — test hybrid caching across multi-turn sequences instead of relying on a single repeat.
-- **Effective memory & opt-in sub-block checkpoints (vLLM 0.35.0):** the 64 KiB/tok table figure counts only the 16 full-attention layers; including fixed per-sequence recurrent state pages, actual memory at 8K is **~124 KiB/tok**. E6B measured vLLM's default 832-token grid; to shrink the alignment cliff, enable `--enable-mamba-shared-prefix-checkpoint` together with `--prefix-match-unit 64`.
+- **Effective memory & opt-in sub-block checkpoints:** the 64 KiB/tok table figure counts only the 16 full-attention layers; including fixed per-sequence recurrent state pages, actual memory at 8K is **~124 KiB/tok**. E6B measured vLLM's default 832-token grid; to shrink the alignment cliff, enable `--enable-mamba-shared-prefix-checkpoint` together with `--prefix-match-unit 64`.
 
 The same formula accurately predicted a 576-token cliff on `Qwen/Qwen3.5-4B` (116.9 → 46.1 ms).
 
@@ -130,5 +130,5 @@ Three remaining levers decide how much prefix cache fits in HBM and whether it s
 3. **Multimodal prefix hashing ([AP-3](#ap-3)):** vLLM hashes multimodal inputs by their processed tensor/media identity. Re-encoding a JPEG at a different quality or resizing an image changes tensor bytes and breaks the hash; a rotating signed URL also breaks the prefix whenever the URL string itself appears in the prompt text or media identifier. A separate multimodal failure mode is a silent `encoder cache` stall while the KV pool still looks free (diagnostics in [Part 2](#sglang-trtllm)).
 
 <MarginNote locale="en" label="Practical rule for hybrid models">
-If you deploy a hybrid DeltaNet/Mamba model for agents, check the startup log for <code>block_size</code> and either enable sub-block checkpoints (<code>{'--enable-mamba-shared-prefix-checkpoint'}</code> + <code>{'--prefix-match-unit 64'}</code> in vLLM 0.35.0) or align your static system + tools prefix to a multiple of <code>B</code> — otherwise up to <code>B − 1</code> tokens are recomputed on every turn.
+If you deploy a hybrid DeltaNet/Mamba model for agents, check the startup log for <code>block_size</code> and either enable sub-block checkpoints (<code>{'--enable-mamba-shared-prefix-checkpoint'}</code> + <code>{'--prefix-match-unit 64'}</code>) or align your static system + tools prefix to a multiple of <code>B</code> — otherwise up to <code>B − 1</code> tokens are recomputed on every turn.
 </MarginNote>

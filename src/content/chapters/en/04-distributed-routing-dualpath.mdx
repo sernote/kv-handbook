@@ -85,7 +85,7 @@ Three production routing architectures make different trade-offs across those th
 High hit rate on a router dashboard proves almost nothing until you tie **four events per request**: what the router knew at decision time, which worker it picked, what KV the worker actually reused, and when the client received the first content token and terminal completion.
 
 Three operational rules prevent false conclusions in production:
-1. **Separate three failure classes:** pre-first-token upstream error (safe to retry within deadline), mid-stream abort after partial text reached the client (requires an explicit application contract), and client disconnect (requires cancellation propagation so the worker frees KV and slots). Always separate **user requests** from **retry attempts** in metrics.
+1. **Separate three failure classes:** pre-first-token upstream error (safe to retry within deadline), mid-stream abort after HTTP 200 headers and partial text reached the client (looks like a success in HTTP metrics unless you check finish_reason; requires an explicit application contract), and client disconnect (requires cancellation propagation so the worker frees KV and slots). Always separate **user requests** from **retry attempts** in metrics.
 2. **Never subtract engine p99 from router p99:** those percentiles can belong to different requests and different sample windows. Correlate stages with a shared request ID and trace.
 3. **Pass the Routing Outcome Gate before shipping:** compare candidate vs baseline on the exact same trace, warmup, and worker pool across:
    - Client p95 / p99 TTFT and end-to-end latency.
