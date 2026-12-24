@@ -429,8 +429,8 @@ for (const locale of ['en', 'ru']) {
     ru ? '# Хэндбук по Prefix & KV-кэшированию — Карта для агентов (L1)' : '# The Prefix & KV Caching Handbook — Agent Index (L1)',
     '',
     ru
-      ? `> Двуязычный инженерный справочник по Prefix & KV-кэшированию LLM. Роутер L0: ${FULL_BASE}/llms.txt · Веб-версия: ${FULL_BASE}/ru/`
-      : `> Bilingual engineering reference on LLM Prefix & KV Caching. L0 Router: ${FULL_BASE}/llms.txt · Web: ${FULL_BASE}/en/`,
+      ? `> Инженерный хэндбук по Prefix & KV-кэшированию LLM. Роутер L0: ${FULL_BASE}/llms.txt · Веб-версия: ${FULL_BASE}/ru/`
+      : `> Engineering handbook on LLM Prefix & KV Caching. L0 Router: ${FULL_BASE}/llms.txt · Web: ${FULL_BASE}/en/`,
     '',
     ru ? '## Справочники (L2) и сырые данные (L3)' : '## Reference Sheets (L2) & Raw Data (L3)',
     `- [Anti-patterns AP-1..AP-15](${FULL_BASE}/${locale}/reference/anti-patterns.md) · JSON: ${FULL_BASE}/data/rules.${locale}.json`,
@@ -453,7 +453,7 @@ for (const locale of ['en', 'ru']) {
 // 3. Generate L0 llms.txt (strictly < 6,000 chars)
 const llmsTxt = `# The Prefix & KV Caching Handbook
 
-> Interactive bilingual (EN + RU) engineering reference on LLM Prefix & KV Caching, with measured vLLM 0.35.0 benchmarks on NVIDIA RTX PRO 6000 Blackwell (95 GiB), 16 anti-pattern rules (AP-1..AP-15), and a 20-surface provider/engine cache matrix.
+> Engineering handbook on LLM Prefix & KV Caching, with measured vLLM 0.35.0 benchmarks on NVIDIA RTX PRO 6000 Blackwell (95 GiB), 16 anti-pattern rules (AP-1..AP-15), and a 20-surface provider/engine cache matrix.
 
 ## Progressive Disclosure Map
 - L1 Executive Index (all 8 chapter takeaways): [EN](${FULL_BASE}/en/index.md) · [RU](${FULL_BASE}/ru/index.md)

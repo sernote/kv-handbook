@@ -1,5 +1,6 @@
 ---
 import { localeHome, withBase } from '@/lib/paths';
+import { t } from '@/i18n';
 
 const enPath = localeHome('en');
 const ruPath = localeHome('ru');
@@ -12,9 +13,9 @@ const ruUrl = new URL(ruPath, siteBase).toString();
 const llmsUrl = new URL(llmsPath, siteBase).toString();
 const enMdUrl = new URL(enMdPath, siteBase).toString();
 const ogImageUrl = new URL(withBase('/og/en/home.png'), siteBase).toString();
-const title = 'The Prefix & KV Caching Handbook';
-const description =
-  'Interactive bilingual (EN + RU) engineering reference: GPU KV-cache physics, vLLM/SGLang engines, memory offloading, multi-replica routing, 20 providers, agent harnesses, and honest ROI.';
+const dict = t('en');
+const title = dict.site.title;
+const description = dict.site.subtitle;
 ---
 
 <!doctype html>
