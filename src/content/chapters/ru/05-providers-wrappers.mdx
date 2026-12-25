@@ -3,7 +3,7 @@ partNumber: 5
 chapterSlug: "05-providers-wrappers"
 locale: "ru"
 title: "Managed-провайдеры, шлюзы и ловушки обёрток"
-subtitle: "Автоматическое и явное кэширование у 20 провайдеров и обёрток, Batch API и контракт учёта usage."
+subtitle: "Автоматическое и явное кэширование у 20 провайдеров, шлюзов и движков, Batch API и контракт учёта usage."
 summary: "Разбирает специфику провайдеров, платную запись, скрытые потери кэша в прокси/SDK и разницу счётчиков usage (включённых в input_tokens и раздельных)."
 status: "complete"
 readingPaths: ["cto", "product", "infra"]
@@ -24,13 +24,13 @@ import UsageJsonAuditor from '@/components/widgets/UsageJsonAuditor';
   cost="Платная запись кэша (например, 1,25× на OpenAI 30m или Anthropic 5m TTL, 2,0× на Anthropic 1h TTL, 2,5× на OpenAI 12h) увеличивает счёт, если до истечения TTL префикс не успевает набрать минимальное число чтений."
   latency="Мультипровайдерские шлюзы (OpenRouter fallback, cross-region Bedrock) ломают локальность, когда трафик уходит на холодный апстрим."
   risk="Путаница счётчиков usage (входят ли кэшированные токены в input_tokens или считаются отдельно) и трактовка пустого поля как нуля ломают любой расчёт ROI."
-  takeaway="Проверяйте фактический wire-эндпоинт, нормализуйте usage по единому контракту и сверяйте дату проверки каждой строки матрицы с актуальной документацией вендора."
+  takeaway="Проверяйте фактический wire-эндпоинт, нормализуйте usage по единому контракту и сверяйте текущую документацию и тарифы вендора по ссылке в матрице."
 />
 
 ## Автоматическое (неявное) и явное кэширование у провайдеров
 
 Управляемые API работают в двух режимах, причём многие флагманские провайдеры поддерживают **оба**, но с привязкой к конкретным моделям и эндпоинтам:
-- **Автоматическое (неявное, `implicit`) кэширование:** провайдер сам хэширует начало промпта без специальных маркеров (авторежим OpenAI, дисковый кэш DeepSeek, Gemini 4 и Interactions API, xAI, Mistral). На классических тарифах запись обычно без наценки, но с коротким TTL по best effort и строгим порогом длины (например, **1 024 токена** на OpenAI GPT-5.6+); всегда сверяйте таблицу цен конкретной модели (на новых тарифах OpenAI GPT-5.6+ могут действовать платные множители записи, а `prompt_cache_key` служит ключом бакета и учёта, а не жёсткой привязкой к узлу).
+- **Автоматическое (неявное, `implicit`) кэширование:** провайдер сам хэширует начало промпта без специальных маркеров (авторежим OpenAI, дисковый кэш DeepSeek, Gemini 4 и Interactions API, xAI, Mistral). На классических тарифах запись обычно без наценки, но с коротким TTL по best effort и строгим порогом длины (например, **1 024 токена** на OpenAI GPT-5.6+). Сверяйте таблицу цен конкретной модели: на новых тарифах OpenAI GPT-5.6+ могут действовать платные множители записи.
 - **Явное (`explicit`) кэширование:** вы сами задаёте контрольные точки или объекты кэша:
   - **Anthropic:** `cache_control`, где верхнеуровневый авторежим занимает 1 из 4 слотов и работает рядом с явными точками. Множитель чтения зависит от модели: 0,05× на Opus/Sonnet 5.5, 0,1× на Haiku 5.5, 0,025× на Fable 5.2. На `bedrock-runtime` верхнеуровневый `cache_control` возвращает `400`, ставьте явные точки; для Google Cloud сверяйтесь с документацией площадки и прогоняйте smoke-тест на целевом эндпоинте.
   - **OpenAI GPT-5.6+ Responses:** `prompt_cache_options.ttl` (30m 1,25×, 12h `2,5×`) и `prompt_cache_breakpoint` (отдельно от legacy `prompt_cache_retention: "24h"` на моделях до 5.6).
@@ -53,9 +53,9 @@ import UsageJsonAuditor from '@/components/widgets/UsageJsonAuditor';
 
 Даже если ваше приложение собирает побайтово стабильный префикс, **шлюзы и клиентские SDK** нередко ломают кэш по дороге к модели:
 - **OpenRouter:** sticky routing, `provider.order` / `only` / `ignore` и автоматический fallback определяют, попадёт ли второй шаг диалога на тот же прогретый апстрим (при fallback запрос может попасть на уже прогретый узел, а может уйти в холодный). Кэш ответов шлюза держите строго отдельно от префикс-кэша провайдера.
-- **Amazon Bedrock и Azure OpenAI:** кэш привязан к конкретному deployment, региону и профилю. В Bedrock `Converse` использует `cachePoint`, нативный Claude `InvokeModel` — `cache_control`, а Amazon Nova дополнительно поддерживает автоматическое переиспользование. В Azure GPT-5.6 Standard поддерживает явные контрольные точки, GPT-5.6 Provisioned (PTU) работает в авторежиме, а GPT-6+ PTU поддерживает явные точки с учётом в capacity; география deployment задаёт границу data residency. Нельзя переносить флаги прямого API без проверки.
+- **Amazon Bedrock и Azure OpenAI:** кэш привязан к конкретному deployment, региону и профилю. В Bedrock `Converse` использует `cachePoint`, нативный Claude `InvokeModel` — `cache_control`, а Amazon Nova дополнительно поддерживает автоматическое переиспользование. В Azure GPT-5.6 Standard поддерживает явные контрольные точки, выделенные мощности GPT-5.6 Provisioned (PTU) работают в авторежиме, а GPT-6+ PTU поддерживает явные точки с учётом в capacity; география deployment задаёт границу data residency. Нельзя переносить флаги прямого API без проверки.
 - **Vercel AI SDK и Mastra:** проверяйте `providerOptions`, `convertToModelMessages` и `prepareStep` `activeTools` (AP-4) на скрытые перестановки схем и инструментов; в Mastra не выдавайте попадания `ResponseCache` (который возвращает готовый ответ без вызова модели) за префикс-кэш провайдера.
-- **LiteLLM и внутренние прокси:** убедитесь, что прокси пробрасывает кэш-поля и beta-заголовки (`prompt_cache_key`, `cache_control`) и не обрезает вложенные поля `usage`. Помните: `prompt_cache_key` улучшает routing affinity и разделяет учёт, но не закрепляет запрос жёстко за одной физической машиной.
+- **LiteLLM и внутренние прокси:** убедитесь, что прокси пробрасывает кэш-поля и beta-заголовки (`prompt_cache_key`, `cache_control`) и не обрезает вложенные поля `usage`.
 
 ## Batch API и префикс-кэш
 
@@ -69,13 +69,17 @@ import UsageJsonAuditor from '@/components/widgets/UsageJsonAuditor';
 
 ## Контракт учёта usage
 
-Даже если вы уже починили промпт, движок и роутер для нашего агентского сервиса, ошибка в знаменателе `usage` или потерянное поле `prompt_tokens_details` способны превратить здоровый 90%-ный кэш в `0%` на дашборде — или, наоборот, замаскировать сломанный. Заодно отделяйте *накопленные за сессию входные токены* (сумма по всем вызовам $\sum L_t$) от *текущей заполненности окна контекста* ($L_N$). За несколько ходов сумма легко обгоняет лимит окна, хотя сам промпт в него ещё помещается. Закрепите четыре правила в нормализаторе `usage`:
+Даже если вы уже починили промпт, движок и роутер для нашего агентского сервиса, ошибка в знаменателе `usage` или потерянное поле `prompt_tokens_details` способны превратить здоровый 90%-ный кэш в `0%` на дашборде — или, наоборот, замаскировать сломанный. Заодно отделяйте *накопленные за сессию входные токены* (сумма по всем вызовам $\sum L_t$) от *текущей заполненности окна контекста* ($L_N$). За несколько ходов сумма легко обгоняет лимит окна, хотя сам промпт в него ещё помещается. Закрепите пять правил в нормализаторе `usage`:
 1. **Различайте знаменатель счётчиков:**
-   - **Включённые (`OpenAI` <Cite id="openai-cache" locale="ru" />, `Gemini` <Cite id="gemini-cache" locale="ru" />, `DeepSeek`):** `prompt_tokens_details.cached_tokens` (OpenAI Chat), `input_tokens_details.cached_tokens` (OpenAI Responses), `usageMetadata.cachedContentTokenCount` (Gemini `generateContent`), `usage.total_cached_tokens` (Gemini Interactions) и `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens` (DeepSeek, в сумме дающие полный вход) уже входят в общее число входных токенов. Если OpenAI отдельно отдаёт платную запись (`cache_write_tokens`), обычный вход = общий вход − чтения кэша − запись кэша.
+   - **Включённые (`OpenAI` <Cite id="openai-cache" locale="ru" />, `Gemini` <Cite id="gemini-cache" locale="ru" />, `DeepSeek`):** поля уже входят в общий вход.
+     - OpenAI: `prompt_tokens_details.cached_tokens` (Chat) и `input_tokens_details.cached_tokens` (Responses). Если отдельно отдаётся платная запись (`cache_write_tokens`), обычный вход = общий вход − чтения − запись.
+     - Gemini: `usageMetadata.cachedContentTokenCount` (`generateContent`) и `usage.total_cached_tokens` (Interactions).
+     - DeepSeek: `prompt_cache_hit_tokens` и `prompt_cache_miss_tokens` (в сумме дают полный вход).
    - **Раздельные (`Anthropic` <Cite id="anthropic-cache" locale="ru" />):** `cache_read_input_tokens` и `cache_creation_input_tokens` идут *сверх* некэшированного `input_tokens`. Полный вход = `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`.
 2. **Не превращайте `null` и отсутствующие поля в `0`:** адаптер SDK, который отбросил `prompt_tokens_details` или `input_tokens_details`, даёт пробел в наблюдении, а не 0% hit rate.
 3. **Отделяйте счётчики провайдера от оценок токенизатора:** инструменты наблюдаемости (например, Langfuse) умеют оценивать токены по тексту запроса и ответа — это удобно для грубого учёта, но **не доказывает** чтение кэша.
-4. **Сохраняйте wire-эндпоинт и вендора в каждой записи usage**, чтобы OpenAI-совместимые обёртки (Moonshot, Qwen, DeepSeek, OpenRouter) считались по правильному знаменателю.
+4. **Сохраняйте wire-эндпоинт и вендора в каждой записи usage**, чтобы OpenAI-совместимые обёртки (Moonshot, Qwen, DeepSeek, OpenRouter) считались по правильному знаменателю. На дашборде всегда агрегируйте долю попаданий по токенам ($\sum \text{cache\_read\_tokens} / \sum \text{total\_input\_tokens}$), а не средним по запросам, и рядом выводите долю платной записи (`cache_write_tokens`).
+5. **Учитывайте стриминг (`stream: true`):** в OpenAI-совместимых API (OpenAI Chat Completions, vLLM, DeepSeek, Qwen, Moonshot, LiteLLM) финальный SSE-чанк приходит без блока `usage`, если не передать `stream_options: {"include_usage": true}` — отсюда на графиках берутся тихие нули. В Anthropic счётчики кэша входа приходят в событии `message_start`, а выходные токены — в `message_delta` (в отдельных режимах, например с server-side tool use, `message_delta` также может нести кумулятивные поля кэша). При обрыве стрима или повторе после prefill платная запись кэша всё равно может списаться, даже если клиент не получил ответ.
 
 ```json
 // OpenAI (включённый знаменатель): hit = 14336 / 16000 = 89.6%
@@ -94,6 +98,6 @@ import UsageJsonAuditor from '@/components/widgets/UsageJsonAuditor';
 
 <UsageJsonAuditor client:visible locale="ru" />
 
-<MarginNote locale="ru" label="Даты проверки источников">
-Пороги длины, варианты TTL и множители платной записи меняются ежеквартально. Перед фиксацией архитектуры сверьте дату в колонке «Проверено» в матрице выше и актуальную таблицу цен провайдера.
+<MarginNote locale="ru" label="Актуальность тарифов и порогов">
+Пороги длины, варианты TTL и множители платной записи меняются. Перед фиксацией архитектуры откройте документацию и таблицу цен провайдера по ссылке внутри строки матрицы выше.
 </MarginNote>

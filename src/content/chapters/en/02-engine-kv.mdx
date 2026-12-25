@@ -79,14 +79,16 @@ Back to our 15-turn agent service from Part 0 whose `cached_tokens` stayed pinne
 }
 ```
 
+*The next two sections cover self-hosted engines and live GPU benchmarks. If you call managed APIs, you can skip ahead to [serialization drift](#tokenization-drift) below or straight to [Part 5](#part-5).*
+
 ## SGLang RadixAttention & NVIDIA TensorRT-LLM
 
 Single-node prefix caching is no longer a one-engine story <Cite id="vllm-apc" locale="en" />. Three production engines make distinct trade-offs (including RadixAttention <Cite id="sglang-radix" locale="en" />):
 
 | Dimension | vLLM (V1 APC) | SGLang (RadixAttention) | NVIDIA TensorRT-LLM (`kv_cache_reuse`) |
 |---|---|---|---|
-| **Index structure** | Content-addressed paged block hash chain | Radix tree over token sequences | Paged block tree with priority metadata |
-| **Match granularity** | Full `block_size` (16 / 32 / 64 tokens; default `64`, previously `16`) | Token-level at `--page-size 1` (page-aligned at `--page-size 16/64`) | Block-level + **Early KV Cache Reuse** |
+| **Index structure** | Content-addressed paged block hash chain | Radix tree over token sequences | Block-level radix search tree with priority metadata |
+| **Match granularity** | Full `block_size` (16 / 32 / 64 tokens; default `64`, previously `16`) | Token-level at `--page-size 1` (page-aligned at `--page-size 16/64`) | Block-level + **Partial Reuse** (`enable_partial_reuse`, enabled by default) |
 | **Eviction policy** | Reference-counted LRU free queue | LRU over radix tree leaves | **Priority-Based Eviction** + retention durations |
 | **Scheduling bias** | FCFS / priority + chunked prefill | **Longest Prefix Match (LPM)** batching | Priority + early reuse for concurrent arrivals |
 | **Hybrid / SWA support** | `KVCacheGroups` + Mamba sub-block checkpoints | HiCache + radix tree | SWA `enable_branch_snapshot` + hybrid tracking |
@@ -107,15 +109,20 @@ Before tuning routers or debating throughput, run a **2-request test (at least 3
 
 *Note:* local runner flags evolve quickly across builds — always confirm real hits with the 2-request test above.
 
+<details class="predict-reveal">
+<summary>Self-hosted vLLM edge cases: MTP/EAGLE drafters and multimodal encoder cache</summary>
+<div class="reveal-body">
+
 **MTP & Speculative Decoding alongside KV caching.** Speculative decoding is a *decode* lever, not a prefill lever: it allocates extra lookahead slots and separate KV for draft layers, while on **dense Transformers** only verified full blocks enter the reusable prefix cache. There is a subtle rule for **drafter KV (MTP or EAGLE)**: on the last position of a block, it depends on the next token (sometimes several). Because of that, an engine either drops the last matched block and recomputes it (negligible at block size 64, noticeable on a hybrid with a grid of hundreds of tokens) or includes the next token in the block hash — so a block counts as a hit only when what immediately follows it also matches. On **DeltaNet/Mamba hybrids**, rejecting draft tokens also requires rolling back recurrent state, so combining APC + MTP relies on state-checkpoint alignment. On your own build, compare `cached_tokens` (and `spec_decode` acceptance rate) with speculation turned on versus off.
 
-<MarginNote locale="en" label="vLLM version boundary for MTP/EAGLE">
-In vLLM, next-token lookahead hashing arrived in 0.33 and last-block dropping was removed in 0.35. On an older release running a hybrid model with MTP, that is a concrete reason to upgrade.
-</MarginNote>
+**vLLM version boundary for MTP/EAGLE:** next-token lookahead hashing arrived in 0.33 and last-block dropping was removed in 0.35. On an older release running a hybrid model with MTP, that is a concrete reason to upgrade.
 
 <Callout locale="en" type="warning" title="Multimodal stall in vLLM: encoder cache">
 On multimodal models, requests can queue up (<code>num_requests_waiting &gt; 0</code>) while <code>kv_cache_usage_perc</code> stays low and <code>/health</code> keeps returning 200 if the <code>encoder cache</code> runs out of residency capacity or per-step encoder compute budget. Do not confuse it with <code>vllm:mm_cache_*</code> metrics, which track the CPU preprocessor cache. The flag <code>{'--encoder-cache-size'}</code> sets residency capacity independently of per-step compute (still defaulting from <code>max_num_batched_tokens</code> with a floor of one largest item), carved out of the GPU KV pool. Size it as <code>in-flight MM items × tokens per item</code> bounded by <code>max_pixels</code>. Monitor queues explicitly: default <code>INFO</code> scheduler logs may stay silent when <code>can_allocate()</code> returns false.
 </Callout>
+
+</div>
+</details>
 
 ## Live GPU Experiments: Block Size, Drift & Streaming Interference
 
@@ -146,14 +153,14 @@ Offline `LLM.generate(max_tokens=1)` cannot measure how cold prefill disturbs co
 <code>vllm serve</code> on RTX PRO 6000 Blackwell, vLLM 0.35.0, <code>Qwen/Qwen3-4B-Instruct-2507</code> (BF16, FLASHINFER, <code>block_size=64</code>). A cold 32K prefill (~1.65 s) every 2 s saturates ~82% of GPU capacity; server-side Prometheus metrics and completed background request counts (152 → 24 → 136) appear in the chart table above.
 </MarginNote>
 
-- **Cold 32K prefills heavily degrade neighboring decode streams even with chunked prefill:** background `ITL p99` jumped **77×** — from **7.47** to **574.4 ms** — and total decode throughput fell **−83.5%**.
-- **Warm APC (94.3% hit) removes 97% of the spike — yet stays 2.3× above control:** neighbor `ITL p99` dropped from **574.4** to **17.2 ms**, throughput recovered **5.5×**, and the 32K requests streamed their first token **56× faster** (1,646 → 29.2 ms). The remaining 17.2 ms vs 7.47 ms gap (2.3×) is live proof from Part 1 that even a warm 32K hit still shares VRAM decode bandwidth with concurrent streams. Prefix caching protects shared concurrency and tail latency across the whole pool.
+- **Cold 32K prefills heavily degrade neighboring decode streams even with chunked prefill:** background `ITL p99` jumped **77×** — from **7.47** to **574.4 ms** — and total decode throughput (tok/s) fell **−83.5%** (completed background requests fell from 152 to 24).
+- **Warm APC (94.3% hit) removes 97% of the spike — yet stays 2.3× above control:** neighbor `ITL p99` dropped from **574.4** to **17.2 ms**, decode throughput (tok/s) recovered **5.5×** (136 completed background requests), and the 32K requests streamed their first token **56× faster** (1,646 → 29.2 ms). The remaining 17.2 ms vs 7.47 ms gap (2.3×) is live proof from Part 1 that even a warm 32K hit still shares VRAM decode bandwidth with concurrent streams. Prefix caching protects shared concurrency and tail latency across the whole pool.
 
 ## Tokenization, Chat Templates & Serialization Drift (AP-2 / AP-3)
 
 Even when your application text looks identical to a human, three byte-level bugs regularly reset prefix hits to `0%`:
 - **BPE boundary merges:** an extra space or newline right before a role tag changes how the tokenizer merges adjacent characters, altering token IDs from that point onward.
-- **Non-deterministic JSON serialization:** calling `json.dumps(tools)` without `sort_keys=True` (or injecting dynamic `enum`/timestamp defaults into `response_format`) triggers [AP-2](#ap-2).
+- **Non-deterministic JSON and `response_format`:** calling `json.dumps(tools)` without `sort_keys=True` or mutating `response_format` (dynamic `enum` lists, per-request descriptions, timestamps, or JSON Schema key order) resets the prefix just like mutating `tools` ([AP-2](#ap-2)). Keep the JSON Schema static, pass dynamic allowed values in the user tail, and validate them on the backend.
 - **Duplicate template renderers:** rendering the same prompt through two slightly different helper paths (e.g., `.strip()` in one path, trailing `\n` in another) triggers [AP-3](#ap-3).
 
 <MarginNote locale="en" label="CI Guardrail">

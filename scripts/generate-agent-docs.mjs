@@ -5,7 +5,7 @@
  *   L1: /{en,ru}/index.md                  (DecisionSummary of all 8 chapters + Applicability Gate)
  *   L2: /{en,ru}/chapters/<slug>/index.md  (clean Markdown per chapter, raw TeX, < 48,000 chars)
  *   L2: /{en,ru}/reference/anti-patterns.md (all 16 rules)
- *   L2: /{en,ru}/reference/providers.md    (all 20 providers with review dates & vendor docs)
+ *   L2: /{en,ru}/reference/providers.md    (all 20 providers & vendor docs)
  *   L2: /{en,ru}/reference/benchmarks.md   (E1, E6A, E6B, E7 summaries & conditions)
  *   L3: /data/{providers.json,rules.en.json,rules.ru.json,benchmarks/{e1,e6,e7}.json}
  *
@@ -32,7 +32,7 @@ const writeOut = (rel, content) => {
 const providersDoc = readJson('src/data/providers.json');
 const rulesEn = readJson('src/data/synced/rules.en.json');
 const rulesRu = readJson('src/data/synced/rules.ru.json');
-const manifest = readJson('src/data/synced/manifest.json');
+const enRuleOverrides = readJson('src/data/rules-en-overrides.json');
 const e1 = readJson('src/data/benchmarks/e1-vllm-apc.json');
 const e6 = readJson('src/data/benchmarks/e6-fp8-hybrid.json');
 const e7 = readJson('src/data/benchmarks/e7-streaming-itl.json');
@@ -82,35 +82,40 @@ function extractAttr(tag, name) {
   return m ? m[1] : '';
 }
 
+function getExportRules(locale) {
+  if (locale === 'ru') return rulesRu.rules;
+  return rulesEn.rules.map((r) => (enRuleOverrides[r.id] ? { ...r, ...enRuleOverrides[r.id] } : r));
+}
+
 function renderProvidersTable(locale) {
   const ru = locale === 'ru';
   const rows = providersDoc.providers.map(
     (p) =>
-      `| ${p.name} | \`${p.plane}\` | \`${p.mode}\` | ${p.last_reviewed} | [docs](${p.official_doc_url}) |`,
+      `| ${p.name} | \`${p.plane}\` | \`${p.mode}\` | [docs](${p.official_doc_url}) |`,
   );
   return [
     ru
-      ? `> **Матрица 20 провайдеров, шлюзов и движков** (снимок ${manifest.synced_at.slice(0, 10)}; подробные заметки: [reference/providers.md](../../reference/providers.md), сырой JSON: [data/providers.json](../../../data/providers.json))`
-      : `> **20-Surface Provider, Gateway & Engine Matrix** (snapshot ${manifest.synced_at.slice(0, 10)}; full notes: [reference/providers.md](../../reference/providers.md), raw JSON: [data/providers.json](../../../data/providers.json))`,
+      ? `> **Матрица 20 провайдеров, шлюзов и движков** (подробные заметки: [reference/providers.md](../../reference/providers.md), сырой JSON: [data/providers.json](../../../data/providers.json))`
+      : `> **20-Surface Provider, Gateway & Engine Matrix** (full notes: [reference/providers.md](../../reference/providers.md), raw JSON: [data/providers.json](../../../data/providers.json))`,
     '',
     ru
-      ? '| Система | Слой | Режим | Проверено | Документация |'
-      : '| System | Plane | Mode | Reviewed | Docs |',
-    '|---|---|---|---|---|',
+      ? '| Система | Слой | Режим | Документация |'
+      : '| System | Plane | Mode | Docs |',
+    '|---|---|---|---|',
     ...rows,
   ].join('\n');
 }
 
 function renderRulesTable(locale) {
   const ru = locale === 'ru';
-  const doc = ru ? rulesRu : rulesEn;
-  const rows = doc.rules.map(
+  const rules = getExportRules(locale);
+  const rows = rules.map(
     (r) => `| \`${r.id}\` | ${r.default_severity} | ${r.summary.replace(/\|/g, '\\|')} |`,
   );
   return [
     ru
-      ? `> **Каталог 16 антипаттернов (AP-1..AP-15)** (полные правила с \`search\`/\`fix\`/\`avoid\`/\`validation\`: [reference/anti-patterns.md](../../reference/anti-patterns.md), JSON: [data/rules.ru.json](../../../data/rules.ru.json))`
-      : `> **16 Anti-Pattern Rules (AP-1..AP-15)** (full rules with \`search\`/\`fix\`/\`avoid\`/\`validation\`: [reference/anti-patterns.md](../../reference/anti-patterns.md), JSON: [data/rules.en.json](../../../data/rules.en.json))`,
+      ? `> **Каталог 16 антипаттернов (AP-1–AP-15, включая AP-9b)** (полные правила с \`search\`/\`fix\`/\`avoid\`/\`validation\`: [reference/anti-patterns.md](../../reference/anti-patterns.md), JSON: [data/rules.ru.json](../../../data/rules.ru.json))`
+      : `> **16 Anti-Pattern Rules (AP-1–AP-15, including AP-9b)** (full rules with \`search\`/\`fix\`/\`avoid\`/\`validation\`: [reference/anti-patterns.md](../../reference/anti-patterns.md), JSON: [data/rules.en.json](../../../data/rules.en.json))`,
     '',
     ru ? '| ID | Важность | Суть |' : '| ID | Severity | Summary |',
     '|---|---|---|',
@@ -172,8 +177,8 @@ function renderE7Summary(locale) {
 const SIMPLE_COMPONENTS = {
   BillComparison: (l) =>
     l === 'ru'
-      ? '> **[Интерактив: Сравнение счёта]** При 100 выходных токенах скидка 90% на 90% входа режет счёт на 71%, а при 1 000 выходных токенов (5× дороже входа) — лишь на 36% (`$0,018` → `$0,01152`).'
-      : '> **[Interactive: Bill Comparison]** At 100 output tokens, a 90% discount on 90% of input cuts total bill by 71%; at 1,000 output tokens (5× input price), total savings drop to 36% (`$0.018` → `$0.01152`).',
+      ? '> **[Интерактив: Сравнение счёта]** При 1 000 выходных токенов скидка 90% на 90% входа режет счёт на 36% (`$0,018` → `$0,01152`), а при 2 500 выходных токенов та же экономия `$0,00648` составляет лишь 19,6% счёта.'
+      : '> **[Interactive: Bill Comparison]** At 1,000 output tokens, a 90% discount on 90% of input cuts total bill by 36% (`$0.018` → `$0.01152`); at 2,500 output tokens, the same `$0.00648` saving is only 19.6% of the bill.',
   ReusePath: (l) =>
     l === 'ru'
       ? '> **[Схема: Decode vs Prefix vs Response cache]** Внутри одного запроса KV-кэш ускоряет decode; между запросами prefix cache переиспользует общий префикс prefill; response cache возвращает готовый ответ без вызова модели.'
@@ -200,7 +205,7 @@ const SIMPLE_COMPONENTS = {
       : `> **[Simulator: Offload vs Recompute Roofline]** Balance \`R × (T_recompute − T_read) − T_write\` for \`R ∈ [0, 20]\`. Interactive lab: ${FULL_BASE}/sim/roofline/`,
   PagePacking: (l) =>
     l === 'ru'
-      ? '> **[Схема: MFlashKV 4 KiB NVMe]** 16 токенов × 256-мерный FP8-вектор = 4 096 Б = ровно одна страница NVMe 4 KiB на слой.'
+      ? '> **[Схема: MFlashKV 4 КиБ NVMe]** 16 токенов × 256-мерный FP8-вектор = 4 096 Б = ровно одна страница NVMe 4 КиБ на слой.'
       : '> **[Figure: MFlashKV 4 KiB NVMe Packing]** 16 tokens × 256-dim FP8 vector = 4,096 B = exactly one 4 KiB NVMe page per layer.',
   RoutingEvictionSimulator: (l) =>
     l === 'ru'
@@ -232,8 +237,8 @@ const SIMPLE_COMPONENTS = {
       : `> **[Prefix Clinic]** 6-step Responses API payload stabilization: shared prefix grows from 74 B (1%) to 5,891 B (99%). Lab: ${FULL_BASE}/sim/clinic/`,
   CacheScorecardWidget: (l) =>
     l === 'ru'
-      ? '> **[Самоаудит готовности кэша]** 5-пунктовый чек-лист: плоскость кэша, стабильность префикса в CI, контракт usage, роутинг/очереди, окупаемость записи.'
-      : '> **[Cache Readiness Scorecard]** 5-point self-audit: cache plane, CI prefix stability, usage contract, routing/queues, and paid-write ROI.',
+      ? '> **[Самоаудит готовности кэша]** Интерактивная самопроверка по всем 16 антипаттернам AP-1–AP-15 (включая AP-9b), сгруппированным в 4 домена.'
+      : '> **[Cache Readiness Scorecard]** Interactive self-audit across all 16 rules AP-1–AP-15 (including AP-9b) grouped into 4 domains.',
   DrylayEmbed: (l, tag) => {
     const slug = extractAttr(tag, 'slug');
     return l === 'ru'
@@ -315,7 +320,7 @@ function transformMdxToMarkdown(rawBody, locale) {
 
 // 1. Copy L3 raw JSON data
 writeOut('data/providers.json', JSON.stringify(providersDoc, null, 2) + '\n');
-writeOut('data/rules.en.json', JSON.stringify(rulesEn, null, 2) + '\n');
+writeOut('data/rules.en.json', JSON.stringify({ ...rulesEn, rules: getExportRules('en') }, null, 2) + '\n');
 writeOut('data/rules.ru.json', JSON.stringify(rulesRu, null, 2) + '\n');
 writeOut('data/benchmarks/e1.json', JSON.stringify(e1, null, 2) + '\n');
 writeOut('data/benchmarks/e6.json', JSON.stringify(e6, null, 2) + '\n');
@@ -358,15 +363,15 @@ for (const locale of ['en', 'ru']) {
   }
 
   // Reference: anti-patterns.md
-  const rDoc = ru ? rulesRu : rulesEn;
+  const exportRules = getExportRules(locale);
   const apMd = [
-    ru ? '# Каталог антипаттернов префикс-кэша (AP-1..AP-15)' : '# Prefix-Caching Anti-Pattern Catalog (AP-1..AP-15)',
+    ru ? '# Каталог антипаттернов префикс-кэша (AP-1–AP-15, включая AP-9b)' : '# Prefix-Caching Anti-Pattern Catalog (AP-1–AP-15, including AP-9b)',
     '',
     ru
-      ? `> Источник истины: \`sernote/audit-prompt-caching\` (${rDoc.rules.length} правил, снимок ${manifest.synced_at.slice(0, 10)}). Сырой JSON: ${FULL_BASE}/data/rules.ru.json`
-      : `> Source of truth: \`sernote/audit-prompt-caching\` (${rDoc.rules.length} rules, snapshot ${manifest.synced_at.slice(0, 10)}). Raw JSON: ${FULL_BASE}/data/rules.en.json`,
+      ? `> Источник истины: \`sernote/audit-prompt-caching\` (${exportRules.length} правил). Сырой JSON: ${FULL_BASE}/data/rules.ru.json`
+      : `> Source of truth: \`sernote/audit-prompt-caching\` (${exportRules.length} rules). Raw JSON: ${FULL_BASE}/data/rules.en.json`,
     '',
-    ...rDoc.rules.flatMap((r) => [
+    ...exportRules.flatMap((r) => [
       `## ${r.id} (${r.default_severity} · ${r.category})`,
       `- **${ru ? 'Суть' : 'Summary'}:** ${r.summary}`,
       `- **${ru ? 'Где искать' : 'Search'}:** ${r.search}`,
@@ -384,12 +389,12 @@ for (const locale of ['en', 'ru']) {
     ru ? '# Матрица провайдеров, шлюзов и движков (20 систем)' : '# Provider, Gateway & Engine Cache Matrix (20 Surfaces)',
     '',
     ru
-      ? `> Снимок ${manifest.synced_at.slice(0, 10)}. Тарифы и флаги провайдеров меняются — сверяйте актуальные детали по ссылкам на документацию вендоров. Сырой JSON: ${FULL_BASE}/data/providers.json`
-      : `> Snapshot ${manifest.synced_at.slice(0, 10)}. Provider pricing and flags evolve — verify current details at the linked vendor docs. Raw JSON: ${FULL_BASE}/data/providers.json`,
+      ? `> Тарифы и флаги провайдеров меняются — сверяйте актуальные детали по ссылкам на документацию вендоров. Сырой JSON: ${FULL_BASE}/data/providers.json`
+      : `> Provider pricing and flags evolve — verify current details at the linked vendor docs. Raw JSON: ${FULL_BASE}/data/providers.json`,
     '',
     ...providersDoc.providers.flatMap((p) => [
       `## ${p.name} (\`${p.id}\`)`,
-      `- **${ru ? 'Слой' : 'Plane'}:** \`${p.plane}\` · **${ru ? 'Режим' : 'Mode'}:** \`${p.mode}\` · **${ru ? 'Проверено' : 'Reviewed'}:** ${p.last_reviewed}`,
+      `- **${ru ? 'Слой' : 'Plane'}:** \`${p.plane}\` · **${ru ? 'Режим' : 'Mode'}:** \`${p.mode}\``,
       `- **${ru ? 'Документация' : 'Official docs'}:** ${p.official_doc_url}`,
       `- **${ru ? 'Заметки' : 'Notes'}:** ${ru ? p.notes_ru : p.notes_en}`,
       '',
@@ -403,8 +408,8 @@ for (const locale of ['en', 'ru']) {
     ru ? '# Сводка живых GPU-экспериментов (E1, E6A, E6B, E7)' : '# Measured GPU Benchmarks Summary (E1, E6A, E6B, E7)',
     '',
     ru
-      ? `> Стенд: **${e1.gpu_name}** (95 ГиБ, \`sm_120\`), CUDA ${e1.cuda_version}, vLLM ${e1.vllm_version}, \`FLASHINFER\`. Скрипты воспроизведения: https://github.com/sernote/kv-handbook/tree/main/notebooks`
-      : `> Hardware: **${e1.gpu_name}** (95 GiB, \`sm_120\`), CUDA ${e1.cuda_version}, vLLM ${e1.vllm_version}, \`FLASHINFER\`. Scripts: https://github.com/sernote/kv-handbook/tree/main/notebooks`,
+      ? `> Стенд: **${e1.gpu_name}** (96 ГБ / 95,6 ГиБ, \`sm_120\`), CUDA ${e1.cuda_version}, vLLM ${e1.vllm_version}, \`FLASHINFER\`. Скрипты воспроизведения: https://github.com/sernote/kv-handbook/tree/main/notebooks`
+      : `> Hardware: **${e1.gpu_name}** (96 GB / 95.6 GiB, \`sm_120\`), CUDA ${e1.cuda_version}, vLLM ${e1.vllm_version}, \`FLASHINFER\`. Scripts: https://github.com/sernote/kv-handbook/tree/main/notebooks`,
     '',
     '## E1: vLLM APC Block-Size Sweep & 32K Drift (Offline Single-Request)',
     renderE1Summary(locale),
@@ -433,7 +438,7 @@ for (const locale of ['en', 'ru']) {
       : `> Engineering handbook on LLM Prefix & KV Caching. L0 Router: ${FULL_BASE}/llms.txt · Web: ${FULL_BASE}/en/`,
     '',
     ru ? '## Справочники (L2) и сырые данные (L3)' : '## Reference Sheets (L2) & Raw Data (L3)',
-    `- [Anti-patterns AP-1..AP-15](${FULL_BASE}/${locale}/reference/anti-patterns.md) · JSON: ${FULL_BASE}/data/rules.${locale}.json`,
+    `- [Anti-patterns AP-1–AP-15 (incl. AP-9b)](${FULL_BASE}/${locale}/reference/anti-patterns.md) · JSON: ${FULL_BASE}/data/rules.${locale}.json`,
     `- [20 Providers & Engines](${FULL_BASE}/${locale}/reference/providers.md) · JSON: ${FULL_BASE}/data/providers.json`,
     `- [Measured GPU Benchmarks E1/E6/E7](${FULL_BASE}/${locale}/reference/benchmarks.md) · JSONs: e1.json, e6.json, e7.json`,
     '',
@@ -453,12 +458,12 @@ for (const locale of ['en', 'ru']) {
 // 3. Generate L0 llms.txt (strictly < 6,000 chars)
 const llmsTxt = `# The Prefix & KV Caching Handbook
 
-> Engineering handbook on LLM Prefix & KV Caching, with measured vLLM 0.35.0 benchmarks on NVIDIA RTX PRO 6000 Blackwell (95 GiB), 16 anti-pattern rules (AP-1..AP-15), and a 20-surface provider/engine cache matrix.
+> Engineering handbook on LLM Prefix & KV Caching, with measured vLLM 0.35.0 benchmarks on NVIDIA RTX PRO 6000 Blackwell (96 GB / 95.6 GiB), 16 anti-pattern rules (AP-1–AP-15, incl. AP-9b), and a 20-surface provider/engine cache matrix.
 
 ## Progressive Disclosure Map
 - L1 Executive Index (all 8 chapter takeaways): [EN](${FULL_BASE}/en/index.md) · [RU](${FULL_BASE}/ru/index.md)
 - L2 Reference Sheets (<15K chars each):
-  - [Anti-patterns AP-1..AP-15](${FULL_BASE}/en/reference/anti-patterns.md) · [RU](${FULL_BASE}/ru/reference/anti-patterns.md)
+  - [Anti-patterns AP-1–AP-15 (incl. AP-9b)](${FULL_BASE}/en/reference/anti-patterns.md) · [RU](${FULL_BASE}/ru/reference/anti-patterns.md)
   - [20 Providers, Gateways & Engines](${FULL_BASE}/en/reference/providers.md) · [RU](${FULL_BASE}/ru/reference/providers.md)
   - [Measured GPU Benchmarks E1/E6/E7](${FULL_BASE}/en/reference/benchmarks.md) · [RU](${FULL_BASE}/ru/reference/benchmarks.md)
 - L3 Raw JSON Data (fetch only for exact calculations):

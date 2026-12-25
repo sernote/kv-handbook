@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Interactive engineering guide to LLM Prefix & KV Caching: from attention & 4 KiB NVMe pages to vLLM/SGLang routing, agent harnesses, and honest ROI.",
   "license": "MIT",
-  "homepage": "https://notevskii.tech/kv-handbook/",
+  "homepage": "https://kvhandbook.tech/",
   "repository": {
     "type": "git",
     "url": "https://github.com/sernote/kv-handbook.git"

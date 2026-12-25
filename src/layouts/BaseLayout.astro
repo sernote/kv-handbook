@@ -12,16 +12,17 @@ interface Props {
   title: string;
   description?: string;
   chapterSlug?: string;
+  altPath?: { en: string; ru: string };
   ogImage?: string;
   glossary?: boolean;
 }
 
-const { locale, title, description, chapterSlug, ogImage, glossary = true } = Astro.props;
+const { locale, title, description, chapterSlug, altPath, ogImage, glossary = true } = Astro.props;
 const dict = t(locale);
 const pageTitle = title === dict.site.title ? title : `${title} — ${dict.site.title}`;
 const pageDesc = description ?? dict.site.subtitle;
-const enAlt = chapterSlug ? chapterUrl('en', chapterSlug) : localeHome('en');
-const ruAlt = chapterSlug ? chapterUrl('ru', chapterSlug) : localeHome('ru');
+const enAlt = altPath ? altPath.en : chapterSlug ? chapterUrl('en', chapterSlug) : localeHome('en');
+const ruAlt = altPath ? altPath.ru : chapterSlug ? chapterUrl('ru', chapterSlug) : localeHome('ru');
 const siteBase = Astro.site ?? new URL('https://kvhandbook.tech');
 const enAltUrl = new URL(enAlt, siteBase).toString();
 const ruAltUrl = new URL(ruAlt, siteBase).toString();
@@ -80,7 +81,7 @@ const ogImageUrl = new URL(ogImagePath, siteBase).toString();
   </head>
   <body id="top">
     <a href="#main" class="skip">{locale === 'ru' ? 'Перейти к книге' : 'Skip to content'}</a>
-    <BookMenu locale={locale} chapterSlug={chapterSlug} />
+    <BookMenu locale={locale} chapterSlug={chapterSlug} altPath={altPath} />
     <main id="main">
       <slot />
     </main>
@@ -96,6 +97,8 @@ const ogImageUrl = new URL(ogImagePath, siteBase).toString();
           <p class="colophon-links">
             {locale === 'ru' ? (
               <>
+                <a href={withBase('/ru/glossary/')}>Глоссарий</a>
+                <span aria-hidden="true">·</span>
                 <a href="https://t.me/sergeinotevskii" target="_blank" rel="noopener noreferrer">Telegram</a>
                 <span aria-hidden="true">·</span>
                 <a href="https://github.com/sernote/kv-handbook" target="_blank" rel="noopener noreferrer">Исходный код</a>
@@ -104,6 +107,8 @@ const ogImageUrl = new URL(ogImagePath, siteBase).toString();
               </>
             ) : (
               <>
+                <a href={withBase('/en/glossary/')}>Glossary</a>
+                <span aria-hidden="true">·</span>
                 <a href="https://github.com/sernote/kv-handbook" target="_blank" rel="noopener noreferrer">Source code</a>
                 <span aria-hidden="true">·</span>
                 <a href="https://github.com/sernote/kv-handbook/issues" target="_blank" rel="noopener noreferrer">Report an issue</a>
@@ -115,8 +120,8 @@ const ogImageUrl = new URL(ogImagePath, siteBase).toString();
           <a href="https://github.com/sernote/audit-prompt-caching" target="_blank" rel="noopener noreferrer">audit-prompt-caching <ArrowUpRight size={15} /></a>
           <p>
             {locale === 'ru'
-              ? `Открытый скилл для аудита префикс-кэша: ${manifest.rules_count} правил AP-1–AP-15 и матрица по ${manifest.providers_count} провайдерам и движкам.`
-              : `Open-source prompt-caching audit skill: ${manifest.rules_count} AP-1–AP-15 rules and a matrix across ${manifest.providers_count} providers and engines.`}
+              ? `Открытый скилл для аудита префикс-кэша: ${manifest.rules_count} правил AP-1–AP-15 (включая AP-9b) и матрица по ${manifest.providers_count} провайдерам и движкам.`
+              : `Open-source prompt-caching audit skill: ${manifest.rules_count} AP-1–AP-15 rules (including AP-9b) and a matrix across ${manifest.providers_count} providers and engines.`}
           </p>
         </div>
         <a href="#top">{locale === 'ru' ? 'Наверх' : 'Back to top'} <ArrowUp size={15} /></a>

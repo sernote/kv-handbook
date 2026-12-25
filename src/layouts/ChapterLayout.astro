@@ -13,6 +13,7 @@ interface Props extends BookPart {
   locale: Locale;
   subtitle: string;
   status: 'draft' | 'planned' | 'complete';
+  readingPaths?: string[];
   simulators: string[];
   experiments: string[];
   allChapters: BookPart[];

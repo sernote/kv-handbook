@@ -29,6 +29,7 @@
 [data-chapter-section] + [data-chapter-section] { border-top: 1px solid var(--text-primary); padding-top: 45px; }
 .opener-meta, .opener-meta a, .opener nav, .pager a span { display: flex; align-items: center; }
 .opener-meta { gap: 12px; justify-content: space-between; }
+.opener-meta .eyebrow-track { font-weight: 450; color: var(--text-muted); text-transform: none; letter-spacing: 0; }
 .opener-meta a { gap: 6px; font-size: 13px; color: var(--text-muted); }
 .opener-meta a:hover, .pager a:hover { color: var(--accent); }
 .opener :is(h1, h2), #references h2 {

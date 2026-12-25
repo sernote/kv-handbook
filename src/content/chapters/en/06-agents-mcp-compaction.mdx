@@ -4,7 +4,7 @@ chapterSlug: "06-agents-mcp-compaction"
 locale: "en"
 title: "Agentic Loops, Tools, MCP & Context Engineering"
 subtitle: "Why short prompts can cost more than long ones, dynamic MCP tool drift, AP-15 effort changes, and cache-preserving compaction."
-summary: "Turns prefix caching into a first-class design principle for multi-turn coding and enterprise agents — grounded in real OSS audits."
+summary: "Turns prefix caching into a first-class design principle for multi-turn coding and enterprise agents — grounded in real production harness audits."
 status: "complete"
 readingPaths: ["product", "infra"]
 simulators: ["15-Turn Agent Loop & Compaction Timeline"]
@@ -58,6 +58,8 @@ Three production patterns avoid AP-4 without bloating tool selection:
 + "system": STATIC_SYSTEM_PROMPT,       // zero timestamps, UUIDs, or cwd
 + "messages": [...history, { "role": "user", "content": f"[{now_iso}] {user_msg}" }]
 ```
+
+The same rule applies to `response_format` and Structured Outputs: dynamic `enum` lists or per-request schema edits reset the prefix just like changing `tools` ([AP-2](#ap-2)). Keep the JSON Schema static, pass dynamic allowed values in the user tail, and validate the output on the backend.
 
 The opposite extreme hurts just as much: a **static yet bloated catalog of 200–300 MCP tools** (30–60K tokens on every request) preserves the hash, but devours KV slots across the cluster and accelerates cross-session LRU thrashing even at 100% tool-prefix hit rate. Enforce a hard token budget on the `tools` block at the gateway and apply the deferred-loading or role-toolset patterns above.
 
@@ -113,7 +115,7 @@ When a coding agent approaches the context limit, **how** you compact determines
 
 Two more recurring multi-agent traps:
 - **Cold parallel fan-out ([AP-8](#ap-8)):** firing 10–20 subagents concurrently via `Promise.all` / `asyncio.gather` over an uncached 50K context triggers 10–20 cold prefills and 10–20× paid cache writes (1.25× / 2.0×). Warm the shared prefix with a single lead request (`max_tokens=1` or turn 1) before fanning out.
-- **Server-side continuation & reasoning continuity ([AP-12](#ap-12)):** dropping encrypted `reasoning` / thinking items during manual history replay breaks the prefix right after the first assistant turn; and server-side handles such as `previous_response_id` / `previous_interaction_id` do **not** keep KV free indefinitely — once cache TTL expires, the stored server context bills at full ordinary input price again.
+- **Server-side continuation & reasoning continuity ([AP-12](#ap-12)):** dropping encrypted `reasoning` / thinking items during manual history replay breaks the prefix right after the first assistant turn. Server-side handles such as `previous_response_id` / `previous_interaction_id` do **not** keep KV free indefinitely either: once cache TTL expires, the stored server context bills at full ordinary input price again.
 
 | Harness | Documented cache-preserving pattern | Key operational lesson |
 |---|---|---|
@@ -132,7 +134,10 @@ Even when teams like Manus track hit rate as a primary metric, cache remains a c
 
 $$N > N_* = \frac{(w - r) \cdot R}{r \cdot (H - R)}$$
 
-where $r$ and $w$ are cache read and write multipliers. For `H = 120K` and `R = 15K` at `r = 0.1`: $N_* \approx 1.64$ at `w = 1.25` (pays off from call 2) and $\approx 2.71$ at `w = 2.0` (from call 3); at `r = 0.05` and `w = 1.25`, $N_* \approx 3.4$ (crossing a long-context pricing tier such as `100K` on Haiku 5.5 makes `/clear` pay off even sooner).
+where $r$ and $w$ are cache read and write multipliers. For `H = 120K` and `R = 15K`:
+- at `r = 0.1` and `w = 1.25`: $N_* \approx 1.64$ (pays off from call 2);
+- at `r = 0.1` and `w = 2.0`: $N_* \approx 2.71$ (pays off from call 3);
+- at `r = 0.05` and `w = 1.25`: $N_* \approx 3.4$. Crossing a long-context pricing tier such as `100K` on Haiku 5.5 makes `/clear` pay off even sooner.
 
 Three practical caveats apply:
 1. Extra `1–2K` output/thinking tokens spent re-discovering files (at ~5× base input price) shift break-even by ~1–2 extra calls — noticeable on short 2–3-call tasks, minor on long sessions.

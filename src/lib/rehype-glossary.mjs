@@ -40,11 +40,30 @@ const SKIP_TAGS = new Set([
 ]);
 
 const BLOCK_TAGS = new Set(['p', 'li', 'dd', 'blockquote']);
+const WALK_JSX_CONTAINERS = new Set([
+  'Callout',
+  'MarginNote',
+  'details',
+  'div',
+  'p',
+  'ul',
+  'ol',
+  'li',
+  'blockquote',
+  'dd',
+]);
+const RESET_BLOCK_JSX = new Set(['p', 'li', 'dd', 'blockquote', 'Callout', 'MarginNote']);
 const SKIP_CLASSES = ['katex', 'katex-mathml', 'katex-html', 'citation', 'term', 'sr-only'];
-const MAX_PER_BLOCK = 3;
+const MAX_PER_BLOCK = 4;
 
 function hasSkippedClass(node) {
-  const cls = node.properties?.className;
+  let cls = node.properties?.className;
+  if (!cls && Array.isArray(node.attributes)) {
+    const attr = node.attributes.find(
+      (a) => a && a.type === 'mdxJsxAttribute' && (a.name === 'class' || a.name === 'className'),
+    );
+    if (attr && typeof attr.value === 'string') cls = attr.value;
+  }
   if (!cls) return false;
   const list = Array.isArray(cls) ? cls : String(cls).split(/\s+/);
   return list.some((c) => SKIP_CLASSES.includes(c));
@@ -69,6 +88,25 @@ function makeTermWrapper(id, anchor, currentSectionId, children, extraClass = nu
   };
 }
 
+function makeJsxTermWrapper(id, anchor, currentSectionId, children, extraClass = null) {
+  const classVal = extraClass ? `term ${extraClass}` : 'term';
+  const attributes = [
+    { type: 'mdxJsxAttribute', name: 'role', value: 'button' },
+    { type: 'mdxJsxAttribute', name: 'tabindex', value: '0' },
+    { type: 'mdxJsxAttribute', name: 'class', value: classVal },
+    { type: 'mdxJsxAttribute', name: 'data-term', value: id },
+  ];
+  if (anchor && currentSectionId && currentSectionId === anchor) {
+    attributes.push({ type: 'mdxJsxAttribute', name: 'data-in-section', value: '1' });
+  }
+  return {
+    type: 'mdxJsxTextElement',
+    name: 'span',
+    attributes,
+    children,
+  };
+}
+
 /**
  * Rehype plugin that wraps the FIRST occurrence of each glossary term per chapter
  * in an inline `<span role="button" tabindex="0" class="term" data-term="...">`.
@@ -79,7 +117,7 @@ export default function rehypeGlossary() {
     const seen = new Set();
     let currentSectionId = '';
 
-    function splitTextNode(text, state) {
+    function splitTextNode(text, state, useJsx = false) {
       if (state.blockCount >= MAX_PER_BLOCK) return null;
       let best = null;
       for (const m of matchers) {
@@ -109,21 +147,22 @@ export default function rehypeGlossary() {
       const after = text.slice(best.index + best.match.length);
       if (before) nodes.push({ type: 'text', value: before });
 
+      const wrap = useJsx ? makeJsxTermWrapper : makeTermWrapper;
       nodes.push(
-        makeTermWrapper(best.id, best.anchor, currentSectionId, [
+        wrap(best.id, best.anchor, currentSectionId, [
           { type: 'text', value: best.match },
         ]),
       );
 
       if (after) {
-        const rest = splitTextNode(after, state);
+        const rest = splitTextNode(after, state, useJsx);
         if (rest) nodes.push(...rest);
         else nodes.push({ type: 'text', value: after });
       }
       return nodes;
     }
 
-    function tryWrapExactCode(codeNode, state) {
+    function tryWrapExactCode(codeNode, state, useJsx = false) {
       if (state.blockCount >= MAX_PER_BLOCK) return null;
       if (!Array.isArray(codeNode.children) || codeNode.children.length !== 1) return null;
       const only = codeNode.children[0];
@@ -131,18 +170,19 @@ export default function rehypeGlossary() {
       const trimmed = only.value.trim();
       if (!trimmed) return null;
 
+      const wrap = useJsx ? makeJsxTermWrapper : makeTermWrapper;
       for (const m of matchers) {
         if (seen.has(m.id)) continue;
         if (m.exactRe.test(trimmed)) {
           seen.add(m.id);
           state.blockCount += 1;
-          return makeTermWrapper(m.id, m.anchor, currentSectionId, [codeNode], 'term-code');
+          return wrap(m.id, m.anchor, currentSectionId, [codeNode], 'term-code');
         }
       }
       return null;
     }
 
-    function walk(node, state) {
+    function walk(node, state, insideJsx = false) {
       if (!node || !Array.isArray(node.children)) return;
       const nextChildren = [];
       for (const child of node.children) {
@@ -151,17 +191,28 @@ export default function rehypeGlossary() {
             currentSectionId = String(child.properties.id);
           }
           if (child.tagName === 'code') {
-            const wrapped = tryWrapExactCode(child, state);
+            const wrapped = tryWrapExactCode(child, state, insideJsx);
             nextChildren.push(wrapped || child);
             continue;
           }
           if (!SKIP_TAGS.has(child.tagName) && !hasSkippedClass(child)) {
             const childState = BLOCK_TAGS.has(child.tagName) ? { blockCount: 0 } : state;
-            walk(child, childState);
+            walk(child, childState, insideJsx);
+          }
+          nextChildren.push(child);
+        } else if (child.type === 'mdxJsxFlowElement' || child.type === 'mdxJsxTextElement') {
+          if (child.name === 'code') {
+            const wrapped = tryWrapExactCode(child, state, true);
+            nextChildren.push(wrapped || child);
+            continue;
+          }
+          if (child.name && WALK_JSX_CONTAINERS.has(child.name) && !hasSkippedClass(child)) {
+            const childState = RESET_BLOCK_JSX.has(child.name) ? { blockCount: 0 } : state;
+            walk(child, childState, true);
           }
           nextChildren.push(child);
         } else if (child.type === 'text' && child.value && child.value.trim()) {
-          const replaced = splitTextNode(child.value, state);
+          const replaced = splitTextNode(child.value, state, insideJsx);
           if (replaced) nextChildren.push(...replaced);
           else nextChildren.push(child);
         } else {
@@ -171,6 +222,6 @@ export default function rehypeGlossary() {
       node.children = nextChildren;
     }
 
-    walk(tree, { blockCount: 0 });
+    walk(tree, { blockCount: 0 }, false);
   };
 }

@@ -1,6 +1,5 @@
 import type { Locale } from '@/i18n';
-import rulesEn from '@/data/synced/rules.en.json';
-import rulesRu from '@/data/synced/rules.ru.json';
+import { getHandbookRules } from '@/data/rules';
 
 export interface PermalinkEntry {
   id: string;
@@ -114,7 +113,7 @@ export const PART_SLUGS: Record<string, string> = {
 };
 
 export function getApPermalinks(locale: Locale): PermalinkEntry[] {
-  const rules = locale === 'ru' ? rulesRu.rules : rulesEn.rules;
+  const rules = getHandbookRules(locale);
   return rules.map((r) => {
     const code = r.id.slice(3).toLowerCase();
     return {

@@ -3,8 +3,7 @@ import { Check, ChevronDown, CircleAlert, Search, X, ArrowUpRight } from 'lucide
 import { CatalogSearch, NoMatches } from './CatalogTools';
 import FigureStage, { Choices } from '@/components/figures/FigureStage';
 import type { Locale } from '@/i18n';
-import rulesEn from '@/data/synced/rules.en.json';
-import rulesRu from '@/data/synced/rules.ru.json';
+import { getHandbookRules } from '@/data/rules';
 
 interface Props {
   locale: Locale;
@@ -33,7 +32,7 @@ const RU_CATEGORIES: Record<string, string> = {
 
 export default function AntiPatternCatalog({ locale }: Props) {
   const ru = locale === 'ru';
-  const rules = ru ? rulesRu.rules : rulesEn.rules;
+  const rules = getHandbookRules(locale);
   const [query, setQuery] = useState('');
   const [sev, setSev] = useState<SevFilter>('all');
   const [expanded, setExpanded] = useState(false);

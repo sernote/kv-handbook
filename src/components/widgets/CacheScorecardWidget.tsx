@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Locale } from '@/i18n';
 import { Check, ChevronDown, Copy, Minus, X } from 'lucide-react';
 import FigureStage, { Choices } from '@/components/figures/FigureStage';
-import rulesEn from '@/data/synced/rules.en.json';
-import rulesRu from '@/data/synced/rules.ru.json';
+import { getHandbookRules } from '@/data/rules';
 
 interface Props {
   locale: Locale;
@@ -58,7 +57,7 @@ function buildInitialStates(allIds: string[], preset: PresetId): Record<string, 
 
 export default function CacheScorecardWidget({ locale }: Props) {
   const ru = locale === 'ru';
-  const rules = (ru ? rulesRu : rulesEn).rules;
+  const rules = getHandbookRules(locale);
   const ids = rules.map((r) => r.id);
   const [preset, setPreset] = useState<PresetId | 'custom'>('agent-mvp');
   const [states, setStates] = useState(() => buildInitialStates(ids, 'agent-mvp'));

@@ -32,6 +32,7 @@ const RULES_RU_PATH = path.join(SYNCED_DIR, 'rules.ru.json');
 const MANIFEST_PATH = path.join(SYNCED_DIR, 'manifest.json');
 const PROVIDERS_PATH = path.join(ROOT, 'src', 'data', 'providers.json');
 const CLINIC_DEMO_PATH = path.join(ROOT, 'src', 'data', 'clinic-demo.json');
+const CLINIC_RESPONSES_DEMO_PATH = path.join(ROOT, 'src', 'data', 'clinic-responses-demo.json');
 
 const REQUIRED_RULE_FIELDS = [
   'id',
@@ -304,6 +305,18 @@ if (!checkOnly) {
     }
     if (!Array.isArray(demo.steps) || demo.steps.length !== DEMO_STEPS.length) {
       errors.push(`clinic-demo.json expected ${DEMO_STEPS.length} steps, found ${demo.steps?.length ?? 0}`);
+    }
+  }
+
+  if (!fs.existsSync(CLINIC_RESPONSES_DEMO_PATH)) {
+    errors.push(`Missing ${CLINIC_RESPONSES_DEMO_PATH}`);
+  } else {
+    const respDemo = readJson(CLINIC_RESPONSES_DEMO_PATH);
+    if (String(respDemo.source_dir || respDemo.source || '').includes('/Users/')) {
+      errors.push('clinic-responses-demo.json contains a personal local path');
+    }
+    if (!Array.isArray(respDemo.steps) || respDemo.steps.length !== DEMO_STEPS.length) {
+      errors.push(`clinic-responses-demo.json expected ${DEMO_STEPS.length} steps, found ${respDemo.steps?.length ?? 0}`);
     }
   }
 }

@@ -11,8 +11,8 @@
 An interactive engineering reference on LLM **Prefix & KV Caching** — from 4 KiB NVMe pages (`MFlashKV`), attention co-design (`MLA`, `Mamba/SWA`), and serving engines (`vLLM`, `SGLang`, `TensorRT-LLM`, `CacheBlend`, `LMCache`, `Mooncake`, `DualPath`) to managed provider APIs, multi-turn MCP agents, security (`PROMPTPEEK`, `KVGov`), and unit economics.
 
 - **8 chapters** with live math, diagrams, and **25 interactive figures**
-- **3 reproducible GPU benchmarks** measured on **NVIDIA RTX PRO 6000 Blackwell (95 GiB)** (`vLLM 0.35.0`)
-- **Instant search (`⌘K` / `Ctrl+K`)** across chapters, sections, labs, and anti-pattern rules
+- **3 reproducible GPU benchmarks** measured on **NVIDIA RTX PRO 6000 Blackwell (96 GB)** (`vLLM 0.35.0`)
+- **Instant search (`⌘K` / `Ctrl+K`)** across chapters, sections, terms, labs, and anti-pattern rules
 - **Print-friendly light layout** that preserves active simulator settings and expands margin notes
 - **Agent-ready Markdown & JSON layer** via [`/llms.txt`](https://kvhandbook.tech/llms.txt), per-chapter `index.md`, and reference sheets (`providers.md`, `anti-patterns.md`, `benchmarks.md`)
 
@@ -72,7 +72,6 @@ Requires **Node.js >= 20**.
 ```bash
 npm install               # Install Astro, MDX, React, Tailwind v4, KaTeX
 npm run dev               # Local dev server (http://localhost:4321/en/ and /ru/)
-BASE_PATH="" npm run dev  # Optional: serve at root (http://localhost:4321/en/ and /ru/)
 
 npm run sync:check        # Verify offline snapshot integrity (rules, providers, clinic demo)
 npm run check:i18n        # Verify EN <-> RU chapter, anchor, widget, i18n key, and rule parity
@@ -84,7 +83,7 @@ npm run preview           # Serve the production build locally
 
 ### Skill Sync Configuration
 
-When no local checkout is present, `npm run sync:check` validates the committed snapshot inside `src/data/synced/`, `src/data/providers.json`, and `src/data/clinic-demo.json`. To sync directly from a local [`audit-prompt-caching`](https://github.com/sernote/audit-prompt-caching) checkout:
+When no local checkout is present, `npm run sync:check` validates the committed snapshot inside `src/data/synced/`, `src/data/providers.json`, `src/data/clinic-demo.json`, and `src/data/clinic-responses-demo.json`. To sync directly from a local [`audit-prompt-caching`](https://github.com/sernote/audit-prompt-caching) checkout:
 
 ```bash
 SKILL_SOURCE_DIR=/path/to/audit-prompt-caching npm run sync:skill

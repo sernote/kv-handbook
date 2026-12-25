@@ -44,6 +44,8 @@ Reuse is strictly prefix-only for two reasons. First, from layer 2 onward, every
 Even a 100% HBM prefix hit is not zero-cost: (1) attention over the new suffix $S_{\text{new}}$ still reads the entire cached prefix $S_{\text{prefix}}$ from HBM ($O(S_{\text{new}} \cdot S_{\text{prefix}})$); (2) every generated decode step still streams the full accumulated KV cache out of HBM. A bloated 200K cache therefore still consumes slots and slows decode even at 100% prefix hit. Cloud cache discounts (0.1×–0.5×) reflect skipped prefill matrix FLOPs, while providers still pay to hold KV blocks in scarce HBM, which is why caches carry short TTLs and paid-write surcharges.
 </Callout>
 
+*The rest of Part 1 covers attention architectures and GPU memory math. If you only use managed APIs, you already have the core mental model — feel free to jump to the [interactive hash lab in Part 2](#interactive-hash-lab) or straight to [Part 5](#part-5).*
+
 ## MHA → GQA/MQA → MLA → Sparse Attention
 
 Attention design over the past three years has largely been a campaign against the KV memory wall:
@@ -67,7 +69,7 @@ For a standard Transformer with $L$ layers, $n_{\text{kv}}$ key-value heads, hea
 
 $$M_{\text{KV}} = 2 \cdot L \cdot n_{\text{kv}} \cdot d_{\text{head}} \cdot b_{\text{elem}} \cdot S$$
 
-The practical impact shows up immediately when you compare real 2026 architectures at a **32,768-token** context:
+The practical impact shows up immediately at a **32,768-token** context. Specific flagship models rotate every half-year, while the four underlying levers stay constant: fraction of full-attention layers, latent dimension, KV precision, and cross-layer sharing:
 
 <div class="compact-num-cols">
 
@@ -88,13 +90,13 @@ The practical impact shows up immediately when you compare real 2026 architectur
 *\*For 3:1 hybrids, the figure reflects the main growing KV path across ~1/4 full or sparse-attention layers (indexer keys add ~0.7–6 KiB/tok); the linear layers (KDA, Gated DeltaNet) keep constant $O(1)$ recurrent state per request. On `DeepSeek-V4.1-Flash`, the global KV footprint (890 B/tok per technical report) combines 4 shared KV source layers (CED + CSA2) and native FP4 (E2M1) quantization — over 200× smaller than classic GQA.*
 
 <Callout locale="en" type="tip" title="Why long-context caching is not a temporary hotfix">
-Skepticism on modest local hardware is understandable: dense BF16 GQA caches blow up VRAM quickly. That is precisely why 2026 architectures already redesigned KV storage — the table above shows up to <strong>17× reduction on 3:1 hybrids</strong> and <strong>>200×</strong> on cross-layer FP4 KV (5.875 GiB → 0.625 GiB → 28 MiB at 32K). Yet the prefill compute for 100K–250K input tokens has not vanished: prefix caching and state checkpoints remain a permanent layer of the stack, just <strong>9.4–215× smaller in KV memory</strong>.
+Skepticism on modest local hardware is understandable: dense BF16 GQA caches blow up VRAM quickly. Modern architectures already redesigned KV storage — the table above shows up to <strong>17× reduction on 3:1 hybrids</strong> and <strong>>200×</strong> on cross-layer FP4 KV (5.875 GiB → 0.625 GiB → 0.344 GiB → 28 MiB at 32K). Yet the prefill compute for 100K–250K input tokens has not vanished: prefix caching and state checkpoints remain a permanent layer of the stack, just <strong>9.4–215× smaller in KV memory</strong>.
 </Callout>
 
 **Quick 128K-context capacity estimate (131,072 tokens).** Take an **NVIDIA RTX PRO 6000 Blackwell (96 GB)** with a **60 GiB** KV budget after weights and reserves:
 - Dense BF16 GQA (`Qwen3-4B-Instruct-2507` above — the exact same 144 KiB/tok as `Qwen3-8B`) uses **18 GiB** per full 128K sequence: with no shared blocks, **3** full sequences fit concurrently (6 with FP8 KV). By contrast, hybrid **`Qwen4-35B-A3B`** (20 KiB/tok primary KV) under the same 60 GiB budget uses only **2.5 GiB** of primary KV at 128K — up to **24** sequences before allocator overhead and fixed DeltaNet state.
 - With APC enabled, a shared system/repository prefix is stored once, and only unique per-session tails multiply the memory budget.
-- **Memory capacity ≠ SLO-safe concurrency:** the arithmetic above sets only the VRAM ceiling; real concurrency limits require load testing against p99 ITL. When scaling across multiple GPUs with `TP > n_kv` (e.g., `TP = 4` or `8` on `Qwen4-35B-A3B`'s 10 full layers where `n_kv = 2`), full-attention KV heads are replicated and stop shrinking per GPU beyond `TP = 2`.
+- **Memory capacity ≠ SLO-safe concurrency:** the arithmetic above sets only the VRAM ceiling; real concurrency limits require load testing against p99 ITL. When scaling across multiple GPUs under tensor parallelism (`TP > n_kv`, e.g., `TP = 4` or `8` on `Qwen4-35B-A3B`'s 10 full layers where `n_kv = 2`), full-attention KV heads are replicated and stop shrinking per GPU beyond `TP = 2`.
 
 ## Hybrid & Recurrent Models (SWA, Mamba, Linear Attention)
 
@@ -102,12 +104,21 @@ Add **one single token** to a shared prefix: 831 becomes 832. A warm call to hyb
 
 Unlike pure attention KV blocks, **recurrent Mamba/SSM and DeltaNet states cannot be sliced arbitrarily every 16 or 64 tokens**. In vLLM V1, the Hybrid KV Cache Manager <Cite id="vllm-apc" locale="en" /> separates layer types (including Sliding Window Attention, SWA) into distinct `KVCacheGroups` and expands the attention page size to at least the recurrent state footprint per layer so checkpoints stay aligned across groups.
 
-You can **predict that block threshold directly from `config.json` before ever booting the GPU**. On `Qwen/Qwen3.8-27B` (48 DeltaNet layers, 16 full-attention layers, 48 V / 16 K linear heads of dim 128, FP32 recurrent state, BF16 conv state with kernel 4):
+You can **predict that block threshold directly from `config.json` before ever booting the GPU** — on `Qwen/Qwen3.8-27B` the formula yields **832 tokens**, and vLLM's startup log confirmed it to the exact token (`Setting attention block size to 832 tokens… Padding mamba page size by 6.26%`).
+
+<details class="predict-reveal">
+<summary>How to derive the 832-token grid from config.json (infra deep-dive)</summary>
+<div class="reveal-body">
+
+On `Qwen/Qwen3.8-27B` (48 DeltaNet layers, 16 full-attention layers, 48 V / 16 K linear heads of dim 128, FP32 recurrent state, BF16 conv state with kernel 4):
 - One DeltaNet layer state takes $48 \times 128^2 \times 4 + (2 \times 16 + 48) \times 128 \times 3 \times 2 = \mathbf{3,207,168\text{ B}}$.
 - One token of one full-attention layer (4 KV heads, $d = 256$, BF16) takes $2 \times 4 \times 256 \times 2 = \mathbf{4,096\text{ B}}$.
 - Ratio: $3,207,168 / 4,096 = \mathbf{783}$ tokens — rounded up to the 64-token checkpoint grid gives **832 tokens**.
 
-vLLM's startup log confirmed the calculation to the exact token (`Setting attention block size to 832 tokens… Padding mamba page size by 6.26%`), and the E6B sweep lands right on that grid:
+</div>
+</details>
+
+The E6B sweep lands right on that grid:
 - **831 vs 832 tokens:** at 831 tokens (`B − 1`), `num_cached_tokens = 0` (**136.4 ms** vs 135.4 ms cold); adding one token unlocks block 0 and drops warm latency to **44.9 ms** (**3.02×**), staying flat at 1,664, 3,328, and 4,160 tokens (**45.2 ms**, **12.95×**).
 - **Unaligned tails (1,663 and 4,144 tokens):** warm p50 bounces back up to **138–141 ms**. Even more subtly, the *first* warm call right after cold returned 0 cached tokens, and only calls 2–20 hit the grid — test hybrid caching across multi-turn sequences instead of relying on a single repeat.
 - **Effective memory & opt-in sub-block checkpoints:** the 64 KiB/tok table figure counts only the 16 full-attention layers; including fixed per-sequence recurrent state pages, actual memory at 8K is **~124 KiB/tok**. E6B measured vLLM's default 832-token grid; to shrink the alignment cliff, enable `--enable-mamba-shared-prefix-checkpoint` together with `--prefix-match-unit 64`.
@@ -125,10 +136,10 @@ E6A and E6B ran on a single NVIDIA RTX PRO 6000 Blackwell with vLLM 0.35.0 and t
 Three remaining levers decide how much prefix cache fits in HBM and whether it stays valid:
 1. **FP8 KV quantization (`--kv-cache-dtype fp8`):** on `Qwen/Qwen3-4B-Instruct-2507`, switching from BF16 to FP8 doubled KV capacity **exactly 2.00×** — both on the full pool (530,944 → 1,061,888 tokens) and in a fixed 16 GiB control (116,480 → 232,960 tokens).
    - *Latency trade-off at 64K:* cold prefill gets **4.9% slower** (4,968 → 5,213 ms due to quantized KV writes), while warm reads get **12.8% faster** (21.1 → 18.4 ms — half the KV bytes streamed).
-   - *Quality smoke check:* on 6 needle-in-a-haystack probes (16K and 32K), BF16 matched **6/6** exact answers while uncalibrated FP8 (`scale=1.0`) matched **5/6** (drifting to lowercase on one 32K probe). Validate task quality and calibrate `kv_cache_scales` before enabling FP8 KV in production.
+   - *Quality smoke check:* on 6 needle-in-a-haystack probes (16K and 32K), BF16 returned the target code in **6/6** probes while uncalibrated FP8 (`scale=1.0`) did so in **5/6** (drifting to lowercase on one 32K probe). Validate task quality and calibrate `kv_cache_scales` before enabling FP8 KV in production.
 2. **Lossy eviction (`H2O`, `SnapKV`) vs exact prefix reuse:** token-dropping eviction compresses single-request decode memory, but mutates the cached sequence state — making it incompatible with exact multi-turn prefix caching unless applied strictly outside the shared prefix.
 3. **Multimodal prefix hashing ([AP-3](#ap-3)):** vLLM hashes multimodal inputs by their processed tensor/media identity. Re-encoding a JPEG at a different quality or resizing an image changes tensor bytes and breaks the hash; a rotating signed URL also breaks the prefix whenever the URL string itself appears in the prompt text or media identifier. A separate multimodal failure mode is a silent `encoder cache` stall while the KV pool still looks free (diagnostics in [Part 2](#sglang-trtllm)).
 
 <MarginNote locale="en" label="Practical rule for hybrid models">
-If you deploy a hybrid DeltaNet/Mamba model for agents, check the startup log for <code>block_size</code> and either enable sub-block checkpoints (<code>{'--enable-mamba-shared-prefix-checkpoint'}</code> + <code>{'--prefix-match-unit 64'}</code>) or align your static system + tools prefix to a multiple of <code>B</code> — otherwise up to <code>B − 1</code> tokens are recomputed on every turn.
+On hybrid DeltaNet/Mamba models, check <code>block_size</code> in vLLM's startup log first. Then either enable sub-block checkpoints (<code>{'--enable-mamba-shared-prefix-checkpoint'}</code> + <code>{'--prefix-match-unit 64'}</code>) or align your static prefix to a multiple of <code>B</code> so up to <code>B − 1</code> tokens are not recomputed every turn.
 </MarginNote>

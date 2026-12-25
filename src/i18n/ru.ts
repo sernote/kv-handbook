@@ -33,7 +33,7 @@ export const ru = {
     productDesc: 'API провайдеров, ловушки обёрток, 15-шаговые MCP-агенты, AP-15 и сохраняющая кэш compaction.',
     productFocus: 'Части 0 → 5 → 6 → 7 и разбор AP-1–AP-15',
     infraTitle: 'ML / Inference / Platform Engineer',
-    infraDesc: 'Внимание MLA/Mamba, vLLM/SGLang, MFlashKV 4 KiB NVMe, Dynamo, NIXL и DualPath.',
+    infraDesc: 'Внимание MLA/Mamba, vLLM/SGLang, MFlashKV 4 КиБ NVMe, Dynamo, NIXL и DualPath.',
     infraFocus: 'Сквозное чтение: Части 0 → 7 и живые GPU-бенчмарки',
     recommendedBadge: 'В вашем маршруте',
   },

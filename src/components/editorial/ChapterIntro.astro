@@ -10,18 +10,31 @@ interface Props {
   subtitle: string;
   chapterSlug: string;
   status: 'draft' | 'planned' | 'complete';
+  readingPaths?: string[];
   standalone?: boolean;
 }
-const { locale, partNumber, title, subtitle, chapterSlug, status, standalone } = Astro.props;
+const { locale, partNumber, title, subtitle, chapterSlug, status, readingPaths = [], standalone } = Astro.props;
 const ru = locale === 'ru';
 const dict = t(locale);
 const Heading = standalone ? 'h1' : 'h2';
 const labs = practices.filter(p => p.part === partNumber);
+const hasCto = readingPaths.includes('cto');
+const hasProduct = readingPaths.includes('product');
+const hasInfra = readingPaths.includes('infra');
+const trackLabel =
+  hasCto && hasProduct && hasInfra
+    ? ru ? 'База для всех' : 'Core for all'
+    : hasProduct && hasInfra
+      ? ru ? 'Агенты и прод' : 'Agents & prod'
+      : hasInfra
+        ? ru ? 'Инфраструктура и GPU' : 'Infra & GPU'
+        : '';
 ---
 <header class="opener">
   <div class="opener-meta">
     <span class="eyebrow">
       {dict.ui.partPrefix} {partId(partNumber)}
+      {trackLabel && <span class="eyebrow-track"> · {trackLabel}</span>}
       {status !== 'complete' && <span>{dict.status[status]}</span>}
     </span>
     <a href={standalone ? localeHome(locale) + '#part-' + partNumber : chapterUrl(locale, chapterSlug)}>

@@ -1,0 +1,65 @@
+{
+  "AP-1": {
+    "summary": "Volatile data sits inside the cacheable prefix.",
+    "fix": "Move volatile fields (timestamps, UUIDs, cwd, tenant IDs) to the end of the prompt.",
+    "avoid": "Masking prefix drift with cache keys instead of fixing prompt ordering.",
+    "validation": "Prefix hashes match byte for byte across consecutive requests."
+  },
+  "AP-2": {
+    "summary": "Tool definitions or JSON schemas drift between requests.",
+    "fix": "Sort tool lists and schema keys canonically and strip dynamic constants or defaults.",
+    "avoid": "Embedding tenant, timestamp, or request IDs inside JSON schemas.",
+    "validation": "Canonical tool and schema hashes stay stable across turns."
+  },
+  "AP-3": {
+    "summary": "Prompt rendering drifts between code paths.",
+    "fix": "Route all callers through a single renderer and pin media encoding settings.",
+    "avoid": "Diffing only visible text instead of the serialized wire payload.",
+    "validation": "Rendered provider payloads match byte for byte up to the cache boundary."
+  },
+  "AP-4": {
+    "summary": "The agent mutates its tool list mid-session."
+  },
+  "AP-5": {
+    "summary": "Context management mutates or drops prefix anchors.",
+    "fix": "Keep system instructions, tools, schemas, and early anchor turns unchanged during compaction.",
+    "avoid": "Silently dropping or rewriting the anchored start of the conversation.",
+    "validation": "Early anchor bytes survive compaction unchanged."
+  },
+  "AP-6": {
+    "summary": "Framework or mode metadata mutates the prefix.",
+    "fix": "Keep base instructions static and append mode or environment changes at the tail.",
+    "avoid": "Replacing the system prompt or tool list mid-session when modes switch.",
+    "validation": "Prefix hashes match across mode transitions."
+  },
+  "AP-7": {
+    "fix": "Compare the candidate routing policy against current production via the Routing Outcome Gate on a matched workload."
+  },
+  "AP-8": {
+    "summary": "Parallel requests fan out over a cold prefix.",
+    "fix": "Send one lightweight warm-up call and confirm cache telemetry before launching the fan-out.",
+    "avoid": "Warming prompts or tool sets that mutate on the real calls that follow.",
+    "validation": "Telemetry confirms cache reads on the fanned-out requests after warm-up."
+  },
+  "AP-9": {
+    "summary": "TTL or KV capacity does not match repeat cadence.",
+    "fix": "Align cache TTL and GPU KV budget to actual prefix reuse intervals.",
+    "avoid": "Blindly extending retention windows or KV allocation without measuring reuse.",
+    "validation": "Reuse cadence, KV residency, and TTFT move consistently together."
+  },
+  "AP-9b": {
+    "summary": "Overly narrow isolation fragments the cache pool.",
+    "fix": "Scope isolation to the coarsest safe trust boundary (such as org or workspace).",
+    "avoid": "Weakening tenant privacy or ZDR guarantees just to raise hit rate.",
+    "validation": "Both the trust boundary and any expected reuse loss are documented."
+  },
+  "AP-10": {
+    "summary": "A/B experiment flags fragment shared prefixes.",
+    "fix": "Move experiment differences after the shared prefix or split metrics into separate buckets.",
+    "avoid": "Blending distinct experiment variants inside one cache-hit metric.",
+    "validation": "Cache metrics and prefixes are segmented cleanly per experiment bucket."
+  },
+  "AP-11": {
+    "summary": "Explicit GPT-5.6+ cache settings are misconfigured."
+  }
+}

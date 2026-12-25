@@ -14,8 +14,8 @@ Living bibliography for **The Prefix & KV Caching Handbook**, mapping public aut
 | [«Короткий промпт ≠ дешёвый промпт: как оптимизация ломает prefix cache в LLM-агентах»](https://habr.com/ru/companies/bitrix/articles/1033822/) (Habr) | Part 6 |
 | [«Синдром бесконечного окна»](https://habr.com/ru/companies/bitrix/articles/976528/) & [«Навыки агентов»](https://habr.com/ru/companies/bitrix/articles/980654/) (Habr) | Parts 6, 7 |
 | [«Каждый токен на счету»](https://www.youtube.com/watch?v=X71ZfXMKslo) (YouTube livestream) | Parts 0–7 |
-| [`notebooks/`](../notebooks/README.md) & `src/data/benchmarks/` (`e1-vllm-apc.json`, `e6-fp8-hybrid.json`) | Parts 1, 2 |
-| `src/data/clinic-demo.json` (6-step OpenAI Responses API payload pairs) | Part 7 (`#sim-clinic`) |
+| [`notebooks/`](../notebooks/README.md) & `src/data/benchmarks/` (`e1-vllm-apc.json`, `e6-fp8-hybrid.json`, `e7-streaming-itl.json`) | Parts 1, 2 |
+| `src/data/clinic-responses-demo.json` (6-step OpenAI Responses API payload pairs) | Part 7 (`#sim-clinic`) |
 
 ---
 
@@ -30,7 +30,7 @@ Living bibliography for **The Prefix & KV Caching Handbook**, mapping public aut
 - **vLLM Blog & Architecture** — [vllm.ai/blog/](https://vllm.ai/blog/) (V1 Automatic Prefix Caching, lazy invalidation, block hash chains).
 - **Aleksa Gordić — Inside vLLM** — [aleksagordic.com/blog/vllm](https://www.aleksagordic.com/blog/vllm) (architectural breakdown of vLLM scheduler, PagedAttention, and prefix caching).
 - **SGLang / LMSYS** — RadixAttention, radix-tree prefix indexing, Longest Prefix Match (LPM) scheduling.
-- **NVIDIA TensorRT-LLM** — [kv_cache_reuse.md](https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/kv_cache_reuse.md) (**Early KV Cache Reuse**, **Priority-Based Eviction & retention durations**, SWA `enable_branch_snapshot`).
+- **NVIDIA TensorRT-LLM** — [kvcache.md](https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/features/kvcache.md) (**Partial Reuse** via `enable_partial_reuse`, **Priority-Based Eviction & retention durations**, SWA `enable_branch_snapshot`).
 - **CacheBlend** — non-prefix modular KV reuse via selective cross-attention recomputation.
 
 ### Part 3 — The Memory Hierarchy & Storage–Model Co-Design
@@ -46,7 +46,7 @@ Living bibliography for **The Prefix & KV Caching Handbook**, mapping public aut
 - **DeepSeek `DualPath`** — dual-path KV loading via decode storage NICs + RDMA compute fabric to eliminate prefill storage-NIC saturation.
 
 ### Part 5 — Managed Providers, Gateways & Wrapper Traps
-- Official provider docs tracked via SHA-256 provenance in [`src/data/providers.json`](../src/data/providers.json) (OpenAI, Anthropic, Gemini, Bedrock, Azure, OpenRouter, DeepSeek, Moonshot/Kimi, Qwen, MiniMax, Mistral, xAI, Tencent, Xiaomi, YandexGPT, z.ai, Vercel AI SDK, Mastra).
+- Official provider docs tracked via SHA-256 provenance in [`src/data/providers.json`](../src/data/providers.json) (OpenAI, Anthropic, Gemini, Bedrock, Azure, OpenRouter, DeepSeek, Moonshot/Kimi, Qwen, MiniMax, Mistral, xAI, Tencent, Xiaomi, YandexGPT, z.ai, vLLM, SGLang, Vercel AI SDK, Mastra).
 
 ### Part 6 — Agentic Loops, Tools, MCP & Context Engineering
 - **Manus** — [Context Engineering for AI Agents: Lessons from Building Manus](https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus) (tool masking, append-only context, filesystem pointers, tail recitation).

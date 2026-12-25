@@ -162,7 +162,7 @@ export default function OffloadRooflineSimulator({ locale }: { locale: Locale })
           </span>
         </div>
         <span className="fig-label">
-          {fmt(result.effGBps)} {ru ? 'ГБ/с' : 'GB/s'} · {fmt(result.kvGiB, 3)} GiB
+          {fmt(result.effGBps)} {ru ? 'ГБ/с' : 'GB/s'} · {fmt(result.kvGiB, 3)} {ru ? 'ГиБ' : 'GiB'}
         </span>
       </div>
       {!open && active === -1 && (

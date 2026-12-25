@@ -414,7 +414,7 @@
     "termRu": "MFlashKV",
     "expansion": "4 KiB NVMe KV co-design",
     "defEn": "Co-designs 8-bit shared KV vectors and sparse attention (MSA2) so 16 tokens pack into one native 4 KiB NVMe SSD page per layer.",
-    "defRu": "Связка 8-битного KV и разреженного внимания (MSA2), упаковывающая 16 токенов ровно в одну 4 KiB страницу NVMe на слой.",
+    "defRu": "Связка 8-битного KV и разреженного внимания (MSA2), упаковывающая 16 токенов ровно в одну 4 КиБ страницу NVMe на слой.",
     "chapterSlug": "03-memory-hierarchy-mflashkv",
     "anchor": "mflashkv-case-study",
     "linkLabelEn": "Part 3 · MFlashKV case study",
@@ -636,7 +636,7 @@
     "termRu": "NVMe",
     "expansion": "Non-Volatile Memory Express",
     "defEn": "Low-latency flash SSD protocol directly over PCIe, typically accessed in 4 KiB blocks.",
-    "defRu": "Низколатентный протокол доступа к флеш-SSD поверх PCIe; обычно работает блоками по 4 KiB.",
+    "defRu": "Низколатентный протокол доступа к флеш-SSD поверх PCIe; обычно работает блоками по 4 КиБ.",
     "extUrl": "https://nvmexpress.org/",
     "extLabelEn": "NVM Express",
     "extLabelRu": "NVM Express",
@@ -983,6 +983,286 @@
     "patterns": [
       {
         "regex": "p99|p95",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "prefix-cache",
+    "termEn": "Prefix Cache",
+    "termRu": "Префикс-кэш",
+    "expansion": "Cross-request KV prefix reuse",
+    "defEn": "Keeps computed K/V blocks alive after a request finishes so subsequent requests sharing the same byte-identical start skip redundant prefill.",
+    "defRu": "Оставляет посчитанные K/V-блоки в памяти после ответа, чтобы следующие запросы с тем же началом пропустили повторный prefill.",
+    "chapterSlug": "00-map",
+    "anchor": "two-axes-kv-vs-prefix",
+    "linkLabelEn": "Part 0 · KV vs Prefix reuse",
+    "linkLabelRu": "Часть 0 · KV и переиспользование префикса",
+    "patterns": [
+      {
+        "regex": "prefix caching|prefix cache|префикс-кэш[а-яё]*",
+        "flags": "giu"
+      }
+    ]
+  },
+  {
+    "id": "paged-attention",
+    "termEn": "PagedAttention",
+    "termRu": "PagedAttention",
+    "expansion": "Virtual-memory KV paging",
+    "defEn": "Stores a request's KV cache in fixed-size non-contiguous GPU memory blocks (pages), cutting fragmentation and enabling block-level prefix sharing.",
+    "defRu": "Хранит KV-кэш в несмежных блоках-страницах фиксированного размера, убирая фрагментацию VRAM и позволяя делить общие блоки префикса.",
+    "chapterSlug": "02-engine-kv",
+    "anchor": "vllm-apc",
+    "linkLabelEn": "Part 2 · vLLM PagedAttention",
+    "linkLabelRu": "Часть 2 · vLLM PagedAttention",
+    "extUrl": "https://arxiv.org/abs/2309.06180",
+    "extLabelEn": "PagedAttention paper",
+    "extLabelRu": "Статья PagedAttention",
+    "patterns": [
+      {
+        "regex": "PagedAttention",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "swa",
+    "termEn": "SWA",
+    "termRu": "SWA",
+    "expansion": "Sliding Window Attention",
+    "defEn": "Attention layer that keeps KV only for the last W tokens, capping per-layer memory but complicating shared-prefix checkpoints alongside full layers.",
+    "defRu": "Слой внимания с кэшем только за последние W токенов: память ограничена окном, но снимки префикса нужно согласовывать с полными слоями.",
+    "chapterSlug": "01-silicon-attention",
+    "anchor": "hybrid-mamba-swa",
+    "linkLabelEn": "Part 1 · Hybrids & SWA",
+    "linkLabelRu": "Часть 1 · Гибриды и SWA",
+    "patterns": [
+      {
+        "regex": "SWA",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "tp-pp",
+    "termEn": "TP / PP",
+    "termRu": "TP / PP",
+    "expansion": "Tensor & Pipeline Parallelism",
+    "defEn": "Splits model weights across GPUs by tensor shards (TP) or layer stages (PP); when TP exceeds KV head count, KV heads are replicated on extra GPUs.",
+    "defRu": "Разделение модели между GPU по матрицам (TP) или по слоям (PP); когда TP больше числа KV-голов, эти головы приходится дублировать на лишних картах.",
+    "chapterSlug": "01-silicon-attention",
+    "anchor": "kv-memory-math",
+    "linkLabelEn": "Part 1 · KV capacity & TP",
+    "linkLabelRu": "Часть 1 · Объём KV и TP",
+    "patterns": [
+      {
+        "regex": "TP\\s*/\\s*PP|TP|PP",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "moe",
+    "termEn": "MoE",
+    "termRu": "MoE",
+    "expansion": "Mixture of Experts",
+    "defEn": "Architecture that routes each token through a small subset of FFN experts; cuts active compute per token without eliminating attention KV memory.",
+    "defRu": "Архитектура, где каждый токен идёт только через часть FFN-экспертов: снижает вычисления на токен, но не отменяет KV-кэш слоёв внимания.",
+    "extUrl": "https://arxiv.org/abs/2401.04088",
+    "extLabelEn": "Mixtral MoE paper",
+    "extLabelRu": "Статья Mixtral MoE",
+    "patterns": [
+      {
+        "regex": "MoE",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "ffn",
+    "termEn": "FFN",
+    "termRu": "FFN",
+    "expansion": "Feed-Forward Network",
+    "defEn": "The per-token MLP block inside each Transformer layer that runs after attention and stores no cross-token KV cache.",
+    "defRu": "Полносвязный MLP-блок внутри слоя трансформера: обрабатывает каждый токен отдельно после внимания и не копит KV-кэш.",
+    "patterns": [
+      {
+        "regex": "FFN",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "tpm-rpm",
+    "termEn": "TPM / RPM",
+    "termRu": "TPM / RPM",
+    "expansion": "Tokens / Requests Per Minute",
+    "defEn": "Provider API rate-limit quotas measured per minute; depending on vendor policy, cached reads may still draw on or bypass input TPM limits.",
+    "defRu": "Минутные квоты API на токены (TPM) и запросы (RPM): у одних провайдеров чтения из кэша экономят лимит TPM, у других входят в общий потолок.",
+    "chapterSlug": "00-map",
+    "anchor": "applicability-gate",
+    "linkLabelEn": "Part 0 · Applicability Gate",
+    "linkLabelRu": "Часть 0 · Порог применимости",
+    "patterns": [
+      {
+        "regex": "TPM\\s*/\\s*RPM|RPM\\s*/\\s*TPM|TPM|RPM",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "ptu",
+    "termEn": "PTU",
+    "termRu": "PTU",
+    "expansion": "Provisioned Throughput Units",
+    "defEn": "Reserved fixed-capacity deployment quota (e.g., on Azure OpenAI) billed by capacity rather than per token, with its own caching rules.",
+    "defRu": "Зарезервированная мощность API (например, в Azure OpenAI) с оплатой за выделенный объём, а не за токены, и со своими правилами кэша.",
+    "chapterSlug": "05-providers-wrappers",
+    "anchor": "wrappers-gateways",
+    "linkLabelEn": "Part 5 · Gateways & Azure PTU",
+    "linkLabelRu": "Часть 5 · Шлюзы и Azure PTU",
+    "patterns": [
+      {
+        "regex": "PTU",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "eagle",
+    "termEn": "EAGLE",
+    "termRu": "EAGLE",
+    "expansion": "Speculative decoding drafter",
+    "defEn": "Lightweight draft head used in speculative decoding to propose multiple future tokens; its KV on a block edge depends on the following token.",
+    "defRu": "Лёгкий драфтер спекулятивного декодирования для предсказания нескольких токенов вперёд; его KV на границе блока зависит от следующего токена.",
+    "chapterSlug": "02-engine-kv",
+    "anchor": "sglang-trtllm",
+    "linkLabelEn": "Part 2 · Drafter KV & APC",
+    "linkLabelRu": "Часть 2 · KV драфтера и APC",
+    "extUrl": "https://arxiv.org/abs/2401.15077",
+    "extLabelEn": "EAGLE paper",
+    "extLabelRu": "Статья EAGLE",
+    "patterns": [
+      {
+        "regex": "EAGLE",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "roofline",
+    "termEn": "Roofline",
+    "termRu": "Roofline",
+    "expansion": "Compute vs bandwidth ceiling model",
+    "defEn": "Performance model comparing compute limits (FLOPS) against memory or I/O bandwidth (GB/s) to show when KV transfer beats recomputation.",
+    "defRu": "Модель потолка производительности: сравнивает вычисления (FLOPS) и полосу передачи (ГБ/с), показывая, когда чтение KV быстрее пересчёта.",
+    "chapterSlug": "03-memory-hierarchy-mflashkv",
+    "anchor": "recompute-vs-transfer",
+    "linkLabelEn": "Part 3 · Recompute vs transfer",
+    "linkLabelRu": "Часть 3 · Пересчёт vs перенос",
+    "extUrl": "https://en.wikipedia.org/wiki/Roofline_model",
+    "extLabelEn": "Roofline model",
+    "extLabelRu": "Модель Roofline",
+    "patterns": [
+      {
+        "regex": "Roofline|roofline",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "serde",
+    "termEn": "SERDE",
+    "termRu": "SERDE",
+    "expansion": "Serialization / Deserialization",
+    "defEn": "Format conversion layer used when packing GPU KV tensors for external DRAM, disk, Redis, or object storage and restoring them back.",
+    "defRu": "Слой упаковки и распаковки KV-тензоров при выгрузке из VRAM в RAM, на диск, в Redis или объектное хранилище и обратно.",
+    "chapterSlug": "03-memory-hierarchy-mflashkv",
+    "anchor": "external-kv-ecosystems",
+    "linkLabelEn": "Part 3 · External KV tiers",
+    "linkLabelRu": "Часть 3 · Внешние уровни KV",
+    "patterns": [
+      {
+        "regex": "SERDE",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "cxl",
+    "termEn": "CXL",
+    "termRu": "CXL",
+    "expansion": "Compute Express Link",
+    "defEn": "High-speed cache-coherent interconnect for pooled DRAM expansion beyond a host's local DIMM channels without traversing a network NIC.",
+    "defRu": "Высокоскоростная шина для подключения общих пулов DRAM сверх локальной памяти сервера без сетевого хопа через NIC.",
+    "chapterSlug": "03-memory-hierarchy-mflashkv",
+    "anchor": "external-kv-ecosystems",
+    "linkLabelEn": "Part 3 · External KV tiers",
+    "linkLabelRu": "Часть 3 · Внешние уровни KV",
+    "extUrl": "https://computeexpresslink.org/",
+    "extLabelEn": "CXL Consortium",
+    "extLabelRu": "Консорциум CXL",
+    "patterns": [
+      {
+        "regex": "CXL",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "3fs",
+    "termEn": "3FS",
+    "termRu": "3FS",
+    "expansion": "Fire-Flyer File System",
+    "defEn": "DeepSeek's distributed NVMe file system designed for high-throughput random reads across GPU clusters, including external KV storage.",
+    "defRu": "Распределённая NVMe-файловая система DeepSeek для быстрых случайных чтений в GPU-кластерах, включая внешнее хранение KV-кэша.",
+    "chapterSlug": "04-distributed-routing-dualpath",
+    "anchor": "pd-disaggregation-dualpath",
+    "linkLabelEn": "Part 4 · DualPath & storage NICs",
+    "linkLabelRu": "Часть 4 · DualPath и Storage NIC",
+    "extUrl": "https://github.com/deepseek-ai/3FS",
+    "extLabelEn": "DeepSeek 3FS GitHub",
+    "extLabelRu": "DeepSeek 3FS GitHub",
+    "patterns": [
+      {
+        "regex": "3FS",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "p50",
+    "termEn": "p50",
+    "termRu": "p50",
+    "expansion": "Median latency (50th percentile)",
+    "defEn": "The latency half of requests finish faster than; useful for typical speed, but pair it with p95/p99 to catch queueing and cold-miss spikes.",
+    "defRu": "Медианная задержка: половина запросов быстрее этого порога; удобна для оценки типичного отклика, но очереди и промахи видны в p95/p99.",
+    "chapterSlug": "02-engine-kv",
+    "anchor": "benchmark-e1",
+    "linkLabelEn": "Part 2 · Benchmark E1",
+    "linkLabelRu": "Часть 2 · Эксперимент E1",
+    "patterns": [
+      {
+        "regex": "p50",
+        "flags": "gu"
+      }
+    ]
+  },
+  {
+    "id": "caio",
+    "termEn": "CAIO",
+    "termRu": "CAIO",
+    "expansion": "Chief AI Officer",
+    "defEn": "Executive owner of AI strategy, model vendor budgets, compliance boundaries, and build-vs-buy decisions across products.",
+    "defRu": "Руководитель по ИИ, отвечающий за стратегию, бюджеты моделей, границы комплаенса и выбор между API и своим железом.",
+    "chapterSlug": "00-map",
+    "anchor": "reading-paths",
+    "linkLabelEn": "Part 0 · Reading paths",
+    "linkLabelRu": "Часть 0 · Маршруты чтения",
+    "patterns": [
+      {
+        "regex": "CAIO",
         "flags": "gu"
       }
     ]

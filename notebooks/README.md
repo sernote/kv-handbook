@@ -1,12 +1,12 @@
 # Reproducible GPU Benchmarks
 
-Standalone Python scripts for the live GPU measurements cited in **The Prefix & KV Caching Handbook**. All primary results were measured on a single **NVIDIA RTX PRO 6000 Blackwell Server Edition (95 GiB VRAM, 600 W, `sm_120`)** with **CUDA `13.0`**, **PyTorch `2.14.0+cu130`**, **vLLM `0.35.0`**, **FlashInfer `0.7.6.post1`**, and CUDA Graphs enabled (`enforce_eager=False`).
+Standalone Python scripts for the live GPU measurements cited in **The Prefix & KV Caching Handbook**. All primary results were measured on a single **NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB, 95.6 GiB usable VRAM, 600 W, `sm_120`)** with **CUDA `13.0`**, **PyTorch `2.14.0+cu130`**, **vLLM `0.35.0`**, **FlashInfer `0.7.6.post1`**, and CUDA Graphs enabled (`enforce_eager=False`).
 
 | Script | Handbook Part | Models | Stored Output |
 |---|---|---|---|
-| [`e1_vllm_apc_block_sweep.py`](./e1_vllm_apc_block_sweep.py) | [Part 2 — Engine KV](https://notevskii.tech/kv-handbook/en/chapters/02-engine-kv/#exp-e1) | `Qwen/Qwen3-4B-Instruct-2507` (+ `Qwen/Qwen3-Coder-30B-A3B-Instruct` 64K control) | [`src/data/benchmarks/e1-vllm-apc.json`](../src/data/benchmarks/e1-vllm-apc.json) |
-| [`e6_fp8_hybrid_kv.py`](./e6_fp8_hybrid_kv.py) | [Part 1 — Silicon & Attention](https://notevskii.tech/kv-handbook/en/chapters/01-silicon-attention/#exp-e6) | `Qwen/Qwen3-4B-Instruct-2507` (Part A), `Qwen/Qwen3.8-27B` (Part B) | [`src/data/benchmarks/e6-fp8-hybrid.json`](../src/data/benchmarks/e6-fp8-hybrid.json) |
-| [`e7_streaming_itl_interference.py`](./e7_streaming_itl_interference.py) | [Part 2 — Engine KV](https://notevskii.tech/kv-handbook/en/chapters/02-engine-kv/#exp-e7) | `Qwen/Qwen3-4B-Instruct-2507` (`vllm serve`) | [`src/data/benchmarks/e7-streaming-itl.json`](../src/data/benchmarks/e7-streaming-itl.json) |
+| [`e1_vllm_apc_block_sweep.py`](./e1_vllm_apc_block_sweep.py) | [Part 2 — Engine KV](https://kvhandbook.tech/en/chapters/02-engine-kv/#exp-e1) | `Qwen/Qwen3-4B-Instruct-2507` (+ `Qwen/Qwen3-Coder-30B-A3B-Instruct` 64K control) | [`src/data/benchmarks/e1-vllm-apc.json`](../src/data/benchmarks/e1-vllm-apc.json) |
+| [`e6_fp8_hybrid_kv.py`](./e6_fp8_hybrid_kv.py) | [Part 1 — Silicon & Attention](https://kvhandbook.tech/en/chapters/01-silicon-attention/#exp-e6) | `Qwen/Qwen3-4B-Instruct-2507` (Part A), `Qwen/Qwen3.8-27B` (Part B) | [`src/data/benchmarks/e6-fp8-hybrid.json`](../src/data/benchmarks/e6-fp8-hybrid.json) |
+| [`e7_streaming_itl_interference.py`](./e7_streaming_itl_interference.py) | [Part 2 — Engine KV](https://kvhandbook.tech/en/chapters/02-engine-kv/#exp-e7) | `Qwen/Qwen3-4B-Instruct-2507` (`vllm serve`) | [`src/data/benchmarks/e7-streaming-itl.json`](../src/data/benchmarks/e7-streaming-itl.json) |
 
 Historical **NVIDIA L4 (24 GB)** snapshots are archived untouched in `src/data/benchmarks/e1-vllm-apc-l4.json` and `src/data/benchmarks/e6-fp8-hybrid-l4.json`.
 

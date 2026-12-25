@@ -35,7 +35,7 @@ import DrylayEmbed from '@/components/editorial/DrylayEmbed';
 Sharing physical KV blocks across tenants turns an observable prefill speedup into a **timing side-channel**. Research such as **PROMPTPEEK** (NDSS 2025) <Cite id="promptpeek" locale="en" />, **EarlyBird**, and **InputSnatch** demonstrates that an attacker sharing a cache pool can probe candidate prompt prefixes and detect whether another tenant recently sent that text simply by measuring TTFT.
 
 Keep three separately verifiable security assurances distinct:
-- **Who can reuse an entry (`cache_salt`, `CacheSolidarity`, `KVGov`, AP-9b):** vLLM mixes a per-principal `cache_salt` into the root block hash `H_0`, **CacheSolidarity** (`arXiv:2603.10726`) proposes multi-tenant isolation defenses against cache-timing probes, and **KVGov** (`arXiv:2608.09225`, evaluated in simulation) explores placing the separation boundary where principal-specific content begins. Choose the largest *safe* trust boundary (e.g., organization/workspace rather than a per-request UUID) and verify that every external KV store or connector enforces the same boundary.
+- **Who can reuse an entry (`cache_salt`, `CacheSolidarity`, `KVGov`, AP-9b):** vLLM mixes a per-principal `cache_salt` into the root block hash `H_0`, and **CacheSolidarity** (`arXiv:2603.10726`) proposes multi-tenant defenses against cache-timing probes. **KVGov** (`arXiv:2608.09225`, evaluated in simulation) explores placing the separation boundary where principal-specific content begins. Choose the largest *safe* trust boundary (e.g., organization/workspace rather than a per-request UUID) and verify that every external KV store or connector enforces the same boundary.
 - **What state may persist and for how long (ZDR):** verify whether a managed provider supports ZDR-eligible caching, what retention defaults apply per model, and whether cache writes/entries expire strictly within your compliance window.
 - **Where cached state may reside (regional residency):** confirm that deployment geography (e.g., Azure deployment region, Bedrock cross-region inference profiles, OpenAI regional processing) keeps cached prefixes inside your allowed jurisdiction.
 
@@ -101,6 +101,8 @@ Never collapse a caching audit into an arbitrary single letter grade (“B+”).
 In the [cache clinic](#sim-clinic), compare two **OpenAI Responses API** requests from the same tenant. Across six steps from Original JSON to Shared key, the common JSON prefix grows from **74 B (1%)** to **5,891 B (99%)**. Only `input` differs at the end. Byte parity verifies request construction; verify actual cache reads in `usage`.
 
 <PrefixClinicWidget client:visible locale="en" />
+
+Below is the hands-on self-audit paired with those seven dimensions: all **16 anti-patterns (`AP-1`–`AP-15`, including `AP-9b`)** grouped into four domains. Mark each item to generate a prioritized Markdown checklist for your stack:
 
 <CacheScorecardWidget client:visible locale="en" />
 

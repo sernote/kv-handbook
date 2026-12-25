@@ -1,0 +1,280 @@
+---
+import { ArrowLeft, ArrowUpRight, Search } from 'lucide-react';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { GLOSSARY_TERMS } from '@/data/glossary';
+import { chapterUrl, localeHome, withBase } from '@/lib/paths';
+import type { Locale } from '@/i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const ru = locale === 'ru';
+const home = localeHome(locale);
+const title = ru ? 'Глоссарий' : 'Glossary';
+const subtitle = ru
+  ? 'Короткие определения основных терминов и сокращений из хэндбука — со ссылками на разделы и первоисточники.'
+  : 'Concise definitions of the core terms and abbreviations used across the handbook, with links to sections and primary sources.';
+
+const terms = [...GLOSSARY_TERMS].sort((a, b) =>
+  (ru ? a.termRu : a.termEn).localeCompare(ru ? b.termRu : b.termEn, ru ? 'ru' : 'en'),
+);
+
+const formatRuCount = (n: number) => {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return `${n} термин`;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} термина`;
+  return `${n} терминов`;
+};
+const countLabel = ru ? formatRuCount(terms.length) : `${terms.length} terms`;
+const altPath = {
+  en: withBase('/en/glossary/'),
+  ru: withBase('/ru/glossary/'),
+};
+---
+
+<BaseLayout
+  locale={locale}
+  title={title}
+  description={subtitle}
+  altPath={altPath}
+  glossary={false}
+>
+  <article class="shell glossary-page">
+    <header class="glossary-header">
+      <a href={home} class="glossary-back">
+        <ArrowLeft size={15} /> {ru ? 'К началу книги' : 'Back to handbook'}
+      </a>
+      <h1>{title}</h1>
+      <p>{subtitle}</p>
+      <div class="glossary-controls">
+        <label class="glossary-search">
+          <Search size={17} />
+          <input
+            type="search"
+            id="glossary-filter"
+            autocomplete="off"
+            placeholder={ru ? 'Найти термин или сокращение…' : 'Filter terms or abbreviations…'}
+            aria-label={ru ? 'Фильтр глоссария' : 'Filter glossary'}
+          />
+        </label>
+        <span class="glossary-count" id="glossary-count" data-total={terms.length}>{countLabel}</span>
+      </div>
+    </header>
+
+    <ul class="glossary-list" id="glossary-list">
+      {terms.map((item) => {
+        const label = ru ? item.termRu : item.termEn;
+        const def = ru ? item.defRu : item.defEn;
+        const intHref =
+          item.chapterSlug && item.anchor
+            ? `${chapterUrl(locale, item.chapterSlug)}#${item.anchor}`
+            : null;
+        const intLabel = ru ? item.linkLabelRu : item.linkLabelEn;
+        const extLabel = (ru ? item.extLabelRu : item.extLabelEn) || (ru ? 'Первоисточник' : 'Primary docs');
+        const haystack = [item.termEn, item.termRu, item.expansion, def].filter(Boolean).join(' ').toLowerCase();
+        return (
+          <li id={item.id} data-search={haystack}>
+            <div class="glossary-term-head">
+              <strong>{label}</strong>
+              {item.expansion && item.expansion.toLowerCase() !== label.toLowerCase() && (
+                <span>{item.expansion}</span>
+              )}
+            </div>
+            <p>{def}</p>
+            {(intHref || item.extUrl) && (
+              <div class="glossary-term-links">
+                {intHref && intLabel && (
+                  <a href={intHref}>{intLabel}</a>
+                )}
+                {item.extUrl && (
+                  <a href={item.extUrl} target="_blank" rel="noopener noreferrer">
+                    {extLabel} <ArrowUpRight size={14} />
+                  </a>
+                )}
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+
+    <p class="glossary-empty" id="glossary-empty" hidden>
+      {ru ? 'Ничего не нашлось. Попробуйте другое слово.' : 'No matching terms. Try another query.'}
+    </p>
+  </article>
+</BaseLayout>
+
+<script>
+  const input = document.getElementById('glossary-filter') as HTMLInputElement | null;
+  const list = document.getElementById('glossary-list');
+  const countEl = document.getElementById('glossary-count');
+  const emptyEl = document.getElementById('glossary-empty');
+  if (input && list && countEl && emptyEl) {
+    const items = Array.from(list.querySelectorAll<HTMLLIElement>('li'));
+    const total = items.length;
+    const isRu = document.documentElement.lang === 'ru';
+    const normalize = (s: string) => s.toLowerCase().replaceAll('ё', 'е');
+    const formatRu = (n: number) => {
+      const m10 = n % 10;
+      const m100 = n % 100;
+      if (m10 === 1 && m100 !== 11) return `${n} термин`;
+      if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} термина`;
+      return `${n} терминов`;
+    };
+    const update = () => {
+      const q = normalize(input.value.trim());
+      let visible = 0;
+      for (const li of items) {
+        const match = !q || normalize(li.dataset.search ?? '').includes(q);
+        li.hidden = !match;
+        if (match) visible += 1;
+      }
+      countEl.textContent = isRu
+        ? q ? `${formatRu(visible)} из ${total}` : formatRu(total)
+        : q ? `${visible} of ${total}` : `${total} terms`;
+      emptyEl.hidden = visible > 0;
+    };
+    const revealHashTarget = () => {
+      const id = location.hash.slice(1);
+      if (!id) return;
+      const target = document.getElementById(id);
+      if (target instanceof HTMLLIElement && target.hidden) {
+        input.value = '';
+        update();
+        target.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+    };
+    input.addEventListener('input', update);
+    window.addEventListener('hashchange', revealHashTarget);
+    update();
+    revealHashTarget();
+  }
+</script>
+
+<style>
+  .glossary-page {
+    max-width: 884px;
+    margin-block: clamp(40px, 5vw, 72px) clamp(64px, 8vw, 108px);
+  }
+  .glossary-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    color: var(--text-muted);
+    margin-bottom: 18px;
+  }
+  .glossary-back:hover {
+    color: var(--accent);
+  }
+  .glossary-header h1 {
+    font: 600 clamp(36px, 3.8vw, 52px)/1.08 var(--font-serif);
+    letter-spacing: -.036em;
+    margin-bottom: 14px;
+  }
+  .glossary-header > p {
+    max-width: 66ch;
+    font-size: clamp(16.5px, 1.35vw, 19px);
+    line-height: 1.56;
+    color: var(--text-secondary);
+  }
+  .glossary-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 20px;
+    margin-top: 26px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--text-primary);
+  }
+  .glossary-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1 1 280px;
+    padding: 10px 14px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    background: var(--bg-surface);
+    color: var(--text-muted);
+  }
+  .glossary-search:focus-within {
+    border-color: var(--accent);
+  }
+  .glossary-search input {
+    flex: 1;
+    min-width: 0;
+    color: var(--text-primary);
+    font-size: 15px;
+    outline: none;
+  }
+  .glossary-count {
+    font: 500 13px/1 var(--font-mono);
+    color: var(--text-muted);
+  }
+  .glossary-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .glossary-list li {
+    padding: 20px 0;
+    border-bottom: 1px solid var(--border-subtle);
+    scroll-margin-top: calc(var(--header-h) + 20px);
+  }
+  .glossary-list li:target {
+    background: var(--tint);
+    box-shadow: 12px 0 var(--tint), -12px 0 var(--tint);
+  }
+  .glossary-term-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+    margin-bottom: 6px;
+  }
+  .glossary-term-head strong {
+    font-size: 17px;
+    font-weight: 640;
+    letter-spacing: -.015em;
+  }
+  .glossary-term-head span {
+    font: 500 12.5px/1.3 var(--font-mono);
+    color: var(--text-muted);
+  }
+  .glossary-list p {
+    font-size: 15.5px;
+    line-height: 1.62;
+    color: var(--text-secondary);
+    max-width: 72ch;
+  }
+  .glossary-term-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin-top: 9px;
+    font-size: 13.5px;
+    font-weight: 530;
+  }
+  .glossary-term-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+    text-decoration-color: var(--draft);
+  }
+  .glossary-term-links a:hover {
+    text-decoration-color: currentColor;
+  }
+  .glossary-empty {
+    padding: 40px 0;
+    text-align: center;
+    font-size: 15px;
+    color: var(--text-muted);
+  }
+</style>

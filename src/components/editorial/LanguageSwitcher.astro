@@ -1,10 +1,10 @@
 ---
 import type { Locale } from '@/i18n';
 import { chapterUrl, localeHome } from '@/lib/paths';
-interface Props { locale: Locale; chapterSlug?: string }
-const { locale, chapterSlug } = Astro.props;
-const enLink = chapterSlug ? chapterUrl('en', chapterSlug) : localeHome('en');
-const ruLink = chapterSlug ? chapterUrl('ru', chapterSlug) : localeHome('ru');
+interface Props { locale: Locale; chapterSlug?: string; altPath?: { en: string; ru: string } }
+const { locale, chapterSlug, altPath } = Astro.props;
+const enLink = altPath ? altPath.en : chapterSlug ? chapterUrl('en', chapterSlug) : localeHome('en');
+const ruLink = altPath ? altPath.ru : chapterSlug ? chapterUrl('ru', chapterSlug) : localeHome('ru');
 ---
 
 <div class="language-switch" role="group" aria-label={locale === 'ru' ? 'Язык' : 'Language'}>

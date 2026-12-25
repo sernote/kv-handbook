@@ -55,7 +55,7 @@ Try predicting the outcome before sliding `R`: **1× NVIDIA H100 SXM**, `Qwen3-8
 </div>
 </details>
 
-**Model vs live silicon (E1 validation):** plugging `Qwen3-4B-Instruct-2507` ($N = 4\text{B}$, $L = 36$, $d = 4,096$) into the simulator's roofline formula at 359 TFLOPS effective throughput (calibrated to the cold Blackwell baseline) tracks the 32K drift curve well up to 75% cached, while underestimating latency near the 95% tail due to fixed per-request overhead:
+**Model vs live silicon (E1 validation):** plugging `Qwen3-4B-Instruct-2507` ($N = 4\text{B}$, $L = 36$, $d_{\text{attn}} = n_q \cdot d_{\text{head}} = 4,096$) into the simulator's roofline formula at 359 TFLOPS effective throughput (calibrated to the cold Blackwell baseline) tracks the 32K drift curve well up to 75% cached, while underestimating latency near the 95% tail due to fixed per-request overhead:
 
 | Edit position on 32K | Roofline model | Measured E1 (p50) |
 |---|---|---|
@@ -65,6 +65,8 @@ Try predicting the outcome before sliding `R`: **1× NVIDIA H100 SXM**, `Qwen3-8
 | 95% (31,104 cached) | 127 ms | 162 ms |
 
 ## Case Study: MiniMax MFlashKV (Storage–Model Co-Design)
+
+*Infrastructure deep-dive: if you only call managed APIs, you can skip this section without losing the thread.*
 
 Standard KV offloading treats the model and the SSD as two unrelated layers, which leads to tiny unaligned random reads, Linux VFS overhead, and GPU stalls. **MiniMax MFlashKV** <Cite id="mflashkv" locale="en" /> solves million-token contexts by co-designing quantized KV layout, sparse attention, and direct NVMe I/O:
 
@@ -115,5 +117,5 @@ Aligning <code>prefix_caching_hash_algo</code> and a shared seed lets authorized
 </Callout>
 
 Before enabling any shared external KV tier, verify two contracts:
-- **Within an authorized sharing group:** align hash algorithm (`prefix_caching_hash_algo`), effective seed (in vLLM `0.35.0`, when `PYTHONHASHSEED` is unset, cryptographic hashes use a compatible fixed default seed whereas non-crypto hashes use a random per-process seed), vLLM/connector version and serialization format, model weights/revision, block size, and TP/PP layout.
+- **Within an authorized sharing group:** align hash algorithm (`prefix_caching_hash_algo`), effective seed, vLLM/connector version, serialization format, model weights/revision, block size, and TP/PP layout. In vLLM `0.35.0`, when `PYTHONHASHSEED` is unset, cryptographic hashes use a compatible fixed default seed whereas non-crypto hashes use a random per-process seed.
 - **Verification by transport:** for **P2P** transfers, verify handshake compatibility, reject-on-mismatch, config fingerprint/block length, and an actual cross-worker read; for **FS/OBJ** pools, independently verify config parity and confirm a real cross-process read without exposing the raw seed in logs or metrics.

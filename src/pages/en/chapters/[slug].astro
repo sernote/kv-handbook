@@ -26,6 +26,7 @@ const allChapters = (await getCollection('chapters', (c) => c.data.locale === 'e
   title={entry.data.title}
   subtitle={entry.data.subtitle}
   status={entry.data.status}
+  readingPaths={entry.data.readingPaths}
   simulators={entry.data.simulators}
   experiments={entry.data.experiments}
   allChapters={allChapters}

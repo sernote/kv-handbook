@@ -3,7 +3,7 @@ partNumber: 5
 chapterSlug: "05-providers-wrappers"
 locale: "en"
 title: "Managed Providers, Gateways & Wrapper Traps"
-subtitle: "Implicit vs explicit caching across 20 providers and wrappers, Batch API, and the Usage Evidence Contract."
+subtitle: "Implicit vs explicit caching across 20 providers, gateways, and engines, Batch API, and the Usage Evidence Contract."
 summary: "Breaks down provider-specific caching semantics, paid writes, proxy fallback traps, and inclusive vs additive usage accounting."
 status: "complete"
 readingPaths: ["cto", "product", "infra"]
@@ -24,13 +24,13 @@ import UsageJsonAuditor from '@/components/widgets/UsageJsonAuditor';
   cost="Paid cache writes (e.g., 1.25× on OpenAI 30m or Anthropic 5m TTL, 2.0× on Anthropic 1h TTL, 2.5× on OpenAI 12h) increase your bill if prefixes expire before reaching break-even reads."
   latency="Multi-provider gateways (OpenRouter fallback, cross-region Bedrock) can break cache locality when traffic shifts to a cold upstream."
   risk="Confusing inclusive vs additive usage counters or treating missing/null fields as zero invalidates every ROI calculation."
-  takeaway="Verify the exact wire endpoint, normalize usage under one contract, and check each row's review date against official vendor docs before locking an architecture."
+  takeaway="Verify the exact wire endpoint, normalize usage under one contract, and confirm current pricing and vendor docs via the link inside each matrix row before locking an architecture."
 />
 
 ## Implicit vs Explicit Caching Across Major Providers
 
 Managed LLM APIs fall into two operational modes — and several flagship providers support **both**, scoped to specific models and endpoints:
-- **Automatic (implicit) caching:** the provider hashes the prefix automatically with no extra request syntax (OpenAI automatic mode, DeepSeek disk-backed cache, Gemini 4 and Interactions API, xAI, Mistral). Classic tiers usually carry no write surcharge, with shorter best-effort TTL and a strict minimum length (e.g., **1,024 tokens** on OpenAI GPT-5.6+); always verify the exact model's pricing table (newer OpenAI GPT-5.6+ tiers can apply paid write multipliers, and `prompt_cache_key` acts primarily as a routing/accounting bucket rather than hard node pinning).
+- **Automatic (implicit) caching:** the provider hashes the prefix automatically with no extra request syntax (OpenAI automatic mode, DeepSeek disk-backed cache, Gemini 4 and Interactions API, xAI, Mistral). Classic tiers usually carry no write surcharge, with shorter best-effort TTL and a strict minimum length (e.g., **1,024 tokens** on OpenAI GPT-5.6+). Always verify the exact model's pricing table: newer OpenAI GPT-5.6+ tiers can apply paid write multipliers.
 - **Explicit caching:** you place explicit breakpoints or create cache objects:
   - **Anthropic:** `cache_control` breakpoints (top-level auto mode uses 1 of 4 slots and composes with explicit breakpoints); read multipliers vary by model (0.05× on Opus/Sonnet 5.5, 0.1× on Haiku 5.5, 0.025× on Fable 5.2). On `bedrock-runtime`, top-level `cache_control` returns `400`, so use explicit breakpoints; on Google Cloud, verify the platform docs and run a smoke test on your target endpoint before shipping.
   - **OpenAI GPT-5.6+ Responses:** `prompt_cache_options.ttl` (30m 1.25×, 12h `2.5×`) and `prompt_cache_breakpoint` (distinct from legacy `prompt_cache_retention: "24h"` on pre-5.6 models).
@@ -53,9 +53,9 @@ Managed LLM APIs fall into two operational modes — and several flagship provid
 
 Even when your application code sends a byte-identical prefix, **gateways and client SDKs** can silently break caching between your process and the model:
 - **OpenRouter:** sticky routing, `provider.order` / `only` / `ignore`, and automatic upstream fallback govern whether Turn 2 hits the same warm upstream (fallback may occasionally hit another already-warm endpoint, or miss completely). Keep gateway response caching strictly separate from upstream prefix reuse.
-- **Amazon Bedrock & Azure OpenAI:** caching is scoped to the exact deployment, region, and inference profile. On Bedrock, `Converse` uses `cachePoint`, native Claude `InvokeModel` uses `cache_control`, and Amazon Nova also offers implicit reuse. On Azure, GPT-5.6 Standard supports explicit breakpoints while GPT-5.6 Provisioned (PTU) uses automatic caching, and GPT-6+ PTU supports breakpoints with capacity accounting; deployment geography governs data residency. Never copy direct-API flags blindly.
+- **Amazon Bedrock & Azure OpenAI:** caching is scoped to the exact deployment, region, and inference profile. On Bedrock, `Converse` uses `cachePoint`, native Claude `InvokeModel` uses `cache_control`, and Amazon Nova also offers implicit reuse. On Azure, GPT-5.6 Standard supports explicit breakpoints while GPT-5.6 Provisioned Throughput (PTU) uses automatic caching, and GPT-6+ PTU supports breakpoints with capacity accounting; deployment geography governs data residency. Never copy direct-API flags blindly.
 - **Vercel AI SDK & Mastra:** inspect `providerOptions`, `convertToModelMessages`, and `prepareStep` `activeTools` (AP-4) for silent schema or tool-order rewrites; in Mastra, never count `ResponseCache` hits (which replay a response without calling the model) as provider prefix hits.
-- **LiteLLM & custom proxies:** verify whether the proxy forwards provider-specific cache headers/fields (`prompt_cache_key`, `cache_control`, beta headers) and preserves raw `usage` details untouched. Note that `prompt_cache_key` improves routing affinity and separates accounting — it does not hard-pin a physical GPU machine.
+- **LiteLLM & custom proxies:** verify whether the proxy forwards provider-specific cache headers/fields (`prompt_cache_key`, `cache_control`, beta headers) and preserves raw `usage` details untouched.
 
 ## Batch API & Prefix Caching
 
@@ -69,13 +69,17 @@ Compare finished task cost on the same model and dataset: standard API with meas
 
 ## The Usage Evidence Contract
 
-Even after fixing the prompt, engine, and router on our agent service, a broken usage denominator or stripped `prompt_tokens_details` field can still make a healthy 90% cache look like `0%` on a dashboard — or hide a broken one. Also separate *cumulative session input tokens* (sum across calls, $\sum L_t$) from *current context-window fill* ($L_N$): the cumulative sum can exceed the context limit in a few turns even when each prompt fits easily. Enforce four rules in your usage normalizer:
+Even after fixing the prompt, engine, and router on our agent service, a broken usage denominator or stripped `prompt_tokens_details` field can still make a healthy 90% cache look like `0%` on a dashboard — or hide a broken one. Also separate *cumulative session input tokens* (sum across calls, $\sum L_t$) from *current context-window fill* ($L_N$): the cumulative sum can exceed the context limit in a few turns even when each prompt fits easily. Enforce five rules in your usage normalizer:
 1. **Separate inclusive from additive denominators:**
-   - **Inclusive (`OpenAI` <Cite id="openai-cache" locale="en" />, `Gemini` <Cite id="gemini-cache" locale="en" />, `DeepSeek`):** `prompt_tokens_details.cached_tokens` (OpenAI Chat), `input_tokens_details.cached_tokens` (OpenAI Responses), `usageMetadata.cachedContentTokenCount` (Gemini `generateContent`), `usage.total_cached_tokens` (Gemini Interactions), and `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens` (DeepSeek, summing to total prompt tokens) all partition total input tokens. When OpenAI reports paid writes (`cache_write_tokens` where exposed), ordinary input = total input − cached reads − cache writes.
+   - **Inclusive (`OpenAI` <Cite id="openai-cache" locale="en" />, `Gemini` <Cite id="gemini-cache" locale="en" />, `DeepSeek`):** fields already partition total input tokens.
+     - OpenAI: `prompt_tokens_details.cached_tokens` (Chat) and `input_tokens_details.cached_tokens` (Responses). When paid writes are reported (`cache_write_tokens` where exposed), ordinary input = total input − cached reads − cache writes.
+     - Gemini: `usageMetadata.cachedContentTokenCount` (`generateContent`) and `usage.total_cached_tokens` (Interactions).
+     - DeepSeek: `prompt_cache_hit_tokens` and `prompt_cache_miss_tokens` (summing to total prompt tokens).
    - **Additive (`Anthropic` <Cite id="anthropic-cache" locale="en" />):** `cache_read_input_tokens` and `cache_creation_input_tokens` are reported *on top of* uncached `input_tokens`. Total input = `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`.
 2. **Never coerce `null` or absent fields to `0`:** an SDK adapter that strips `prompt_tokens_details` or `input_tokens_details` produces missing telemetry, not a 0% hit rate.
 3. **Distinguish provider-reported counters from tokenizer estimates:** observability tools (such as Langfuse) can estimate token counts from prompt/response text when provider usage is absent — useful for rough cost tracking, **useless** for proving cache reads.
-4. **Record the wire endpoint and vendor explicitly** alongside every usage row so OpenAI-compatible wrappers (Moonshot, Qwen, DeepSeek, OpenRouter) resolve under the right denominator contract.
+4. **Record the wire endpoint and vendor explicitly** alongside every usage row so OpenAI-compatible wrappers (Moonshot, Qwen, DeepSeek, OpenRouter) resolve under the right denominator contract. On dashboards, always aggregate hit rate by tokens ($\sum \text{cache\_read\_tokens} / \sum \text{total\_input\_tokens}$) rather than averaging per-request rates, and chart `cache_write_tokens` share right beside it.
+5. **Account for streaming (`stream: true`):** OpenAI-compatible APIs (OpenAI Chat Completions, vLLM, DeepSeek, Qwen, Moonshot, LiteLLM) omit `usage` from the final SSE chunk unless you pass `stream_options: {"include_usage": true}` — producing silent zeros on dashboards. Anthropic splits input cache counters into the `message_start` event and output tokens into `message_delta` (in some modes, such as server-side tool use, `message_delta` can also carry cumulative cache fields). A mid-stream abort or retry after prefill can still bill the cache write even when the client never received a reply.
 
 ```json
 // OpenAI (inclusive): hit = 14336 / 16000 = 89.6%
@@ -94,6 +98,6 @@ Even after fixing the prompt, engine, and router on our agent service, a broken 
 
 <UsageJsonAuditor client:visible locale="en" />
 
-<MarginNote locale="en" label="Source review dates">
-Provider thresholds, TTL tiers, and paid-write multipliers change quarterly. Always check the Reviewed date in each row of the matrix above and confirm against official vendor pricing docs before locking a multi-month architecture.
+<MarginNote locale="en" label="Current pricing and thresholds">
+Provider thresholds, TTL tiers, and paid-write multipliers evolve. Before locking a multi-month architecture, confirm current docs and pricing via the link inside each row of the matrix above.
 </MarginNote>

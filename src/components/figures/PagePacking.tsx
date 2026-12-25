@@ -21,7 +21,7 @@ export default function PagePacking({ locale }: { locale: Locale }) {
           items={[
             [0, ru ? 'По границе' : 'Aligned'],
             [1, '+256 ' + bytes],
-            [8, '+2 KiB'],
+            [8, ru ? '+2 КиБ' : '+2 KiB'],
             [15, '+3 840 ' + bytes],
           ]}
         />
@@ -30,8 +30,8 @@ export default function PagePacking({ locale }: { locale: Locale }) {
         split ? (
           ru ? (
             <>
-              На второй странице тоже есть данные блока (<b>{offset} из 16</b> токенов). Чтобы получить 4 KiB
-              данных, придётся прочитать <b>8 KiB</b>.
+              На второй странице тоже есть данные блока (<b>{offset} из 16</b> токенов). Чтобы получить 4 КиБ
+              данных, придётся прочитать <b>8 КиБ</b>.
             </>
           ) : (
             <>
@@ -41,7 +41,7 @@ export default function PagePacking({ locale }: { locale: Locale }) {
           )
         ) : ru ? (
           <>
-            Блок начинается на границе страницы и занимает её целиком. Одно чтение даёт ровно <b>4 KiB</b> нужных
+            Блок начинается на границе страницы и занимает её целиком. Одно чтение даёт ровно <b>4 КиБ</b> нужных
             данных.
           </>
         ) : (
@@ -53,7 +53,7 @@ export default function PagePacking({ locale }: { locale: Locale }) {
       }
       caption={
         ru
-          ? 'Формат MFlashKV для одного слоя. Мелкая ячейка — один байт, квадрат с номером — один токен. Для сравнения считаем, что накопитель читает целые страницы по 4 KiB. Смещение условное.'
+          ? 'Формат MFlashKV для одного слоя. Мелкая ячейка — один байт, квадрат с номером — один токен. Для сравнения считаем, что накопитель читает целые страницы по 4 КиБ. Смещение условное.'
           : 'MFlashKV layout for one layer. One small cell per byte, one numbered square per token. This example assumes full 4 KiB page reads and uses hypothetical offsets.'
       }
     >
@@ -78,7 +78,7 @@ export default function PagePacking({ locale }: { locale: Locale }) {
           return (
             <div key={page} className="packing-page" data-active={!!tokens}>
               <div className="fig-label">
-                {ru ? 'Страница' : 'Page'} {page ? 'B' : 'A'} · 4 KiB
+                {ru ? 'Страница' : 'Page'} {page ? 'B' : 'A'} · {ru ? '4 КиБ' : '4 KiB'}
               </div>
               <div className="packing-block" aria-hidden="true">
                 {Array.from({ length: 16 }, (_, i) => {
@@ -97,7 +97,7 @@ export default function PagePacking({ locale }: { locale: Locale }) {
                       {tokens} × 256 {bytes}
                     </b>
                     <br />
-                    {ru ? 'читаем 4 KiB' : 'read 4 KiB'}
+                    {ru ? 'читаем 4 КиБ' : 'read 4 KiB'}
                   </>
                 ) : (
                   <>

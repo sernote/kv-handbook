@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { ArrowUpRight, Check, ChevronDown, Minus } from 'lucide-react';
 import type { Locale } from '@/i18n';
 import providersData from '@/data/providers.json';
-import manifest from '@/data/synced/manifest.json';
 import FigureStage, { Choices } from '@/components/figures/FigureStage';
 import { CatalogSearch, NoMatches } from './CatalogTools';
 
@@ -59,11 +58,6 @@ export default function ProviderMatrixWidget({ locale }: { locale: Locale }) {
       id="sim-providers"
       label={ru ? 'Справочник' : 'Directory'}
       title={ru ? 'Какие режимы кэширования доступны?' : 'Which cache modes are available?'}
-      settingsToggle={
-        <span className="fig-label">
-          {ru ? 'Снимок' : 'Snapshot'} · {manifest.synced_at.slice(0, 10)}
-        </span>
-      }
       tabs={
         <Choices<Plane>
           label={ru ? 'Слой' : 'Layer'}
@@ -77,8 +71,8 @@ export default function ProviderMatrixWidget({ locale }: { locale: Locale }) {
       }
       caption={
         ru
-          ? 'Режимы относятся к API. Строка KV обозначает локальный кэш движка. Раскройте строку, чтобы проверить ограничения для конкретной модели и дату сверки с документацией.'
-          : 'Modes apply to APIs. KV identifies an inference engine’s local cache. Expand a row for model restrictions, review date and official documentation.'
+          ? 'Режимы относятся к API. Строка KV обозначает локальный кэш движка. Раскройте строку, чтобы проверить ограничения для конкретной модели и ссылку на документацию.'
+          : 'Modes apply to APIs. KV identifies an inference engine’s local cache. Expand a row for model restrictions and official documentation.'
       }
     >
       <CatalogSearch
@@ -142,9 +136,7 @@ export default function ProviderMatrixWidget({ locale }: { locale: Locale }) {
           <div className="directory-note">
             <div>{ru ? p.notes_ru : p.notes_en}</div>
             <div>
-              <span>
-                {planes.find(([v]) => v === p.plane)?.[1]} · {ru ? 'Проверено' : 'Reviewed'} {p.last_reviewed}
-              </span>
+              <span>{planes.find(([v]) => v === p.plane)?.[1]}</span>
               <a href={p.official_doc_url} target="_blank" rel="noopener noreferrer">
                 {ru ? 'Документация' : 'Documentation'} <ArrowUpRight size={14} />
               </a>
